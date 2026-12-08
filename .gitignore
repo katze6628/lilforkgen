@@ -4,3 +4,4 @@ tests/test_pack
 tests/pack.tmp
 source/gen/blob.o
 source/gen/blob.elf
+__pycache__/

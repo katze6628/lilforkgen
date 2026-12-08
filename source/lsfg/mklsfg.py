@@ -26,14 +26,13 @@ NONE = os.environ.get('LSFG_NONE', '0') == '1'
 MIHAWKG = os.environ.get('LSFG_MIHAWK', '0') == '1'  # MihawkGen + Guard (o MihawkGen gera no lugar do Lossless)
 GUARD = os.environ.get('LSFG_GUARD', '0') == '1' or MIHAWKG    # Lossless + Guard (confere e so corrige o pixel inventado)
 HYB = os.environ.get('LSFG_HYB', '0') == '1' or GUARD        # hibrido: Lossless + bordas refeitas com os vetores do jogo
-VG = os.environ.get('LSFG_VG', '0') == '1'          # frame gen com os vetores do jogo (fg/vg), sem o LSFG      # so captura (bancada da frame gen com vetores do jogo), sem o LSFG   # secao de captura (diagnostico) no fim do generate
 # ids dos shaders: qualidade = performance - 23 (lsfg-vk)
 SID = (lambda s: s - 23 if QUALITY and s >= 280 else s)
 cd = lambda a, b: -(-a // b)
 
 # ---- kernels
 MIHAWK = os.path.join(HERE, '..', 'gen')
-EXTRA = {'overlay': (3, [3]), 'menu': (0, [3, 7]), 'ovmenu': (0, [3, 7, 7]), 'boxcopy': (6, [3, 3]), 'raw32': (2, [3, 3]), 'rawmv': (2, [2, 3]), 'rawdp': (2, [2, 3]), 'down4k': (0, [3, 3]), 'rawcol': (2, [2, 3]), 'rawmvf': (2, [2, 3]), 'rawdpf': (2, [2, 3]), 'vg_clear': (2, [7, 7, 7]), 'vg_ext': (2, [2, 2, 2, 2, 7]), 'vg_splat1': (2, [2, 2, 7, 7]), 'vg_splat2': (2, [2, 2, 7, 7, 7]), 'vg_fill_fg': (2, [2, 7, 7, 7]), 'vg_fill_32': (2, [2, 7, 7, 7]), 'vg_fill_16': (2, [2, 7, 7, 7]), 'vg_fill_8': (2, [2, 7, 7, 7]), 'vg_fill_4': (2, [2, 7, 7, 7]), 'vg_fill_2': (2, [2, 7, 7, 7]), 'vg_fill_1': (2, [2, 7, 7, 7]), 'vg_compose': (2, [0, 2, 2, 2, 2, 2, 2, 7, 7, 3]), 'vg_hybrid': (2, [0, 2, 2, 2, 2, 2, 2, 7, 7, 3]), 'vg_guard': (2, [0, 2, 2, 2, 2, 2, 2, 7, 7, 3, 7]), 'vg_blur': (2, [2, 2, 7, 7, 3, 2]), 'vg_maska': (2, [0, 2, 2, 2, 7, 7]), 'vg_maskb': (2, [7]), 'vg_maskc': (2, [7]), 'vg_pers': (2, [0, 2, 2, 2, 2, 2, 2, 7, 3]), 'vg_savedp': (2, [2, 3]), 'reccol': (2, [2, 3])}           # kernels do LPZ (contador, menu): push dwords, tipos
+EXTRA = {'overlay': (3, [3]), 'menu': (0, [3, 7]), 'ovmenu': (0, [3, 7, 7]), 'boxcopy': (6, [3, 3]), 'raw32': (2, [3, 3]), 'rawmv': (2, [2, 3]), 'rawdp': (2, [2, 3]), 'down4k': (0, [3, 3]), 'rawcol': (2, [2, 3]), 'rawmvf': (2, [2, 3]), 'rawdpf': (2, [2, 3]), 'vg_clear': (2, [7, 7, 7]), 'vg_ext': (2, [2, 2, 2, 2, 7]), 'vg_guard': (2, [0, 2, 2, 2, 2, 2, 2, 7, 7, 3, 7]), 'vg_blur': (2, [2, 2, 7, 7, 3, 2]), 'vg_maska': (2, [0, 2, 2, 2, 7, 7]), 'vg_maskb': (2, [7]), 'vg_maskc': (2, [7]), 'vg_savedp': (2, [2, 3]), 'reccol': (2, [2, 3])}           # kernels do LPZ (contador, menu): push dwords, tipos
 VGDIR = os.path.join(HERE, '..', 'vg', 'out')
 # kernels cujo codigo depende do tamanho da saida: versoes 1440p (mesmas ligacoes e push)
 S1440 = {k: k + '_' + (OUTR or '1440') for k in ('vg_maska', 'vg_maskb', 'vg_maskc', 'vg_guard', 'vg_blur', 'ovmenu', 'down4k')}
@@ -229,34 +228,6 @@ if NONE:   # sem LSFG: o 3o buffer recebe uma copia do atual; captura em resoluc
     PB(0, 0, 0, 0, EW, EH, PREVD, CAP[4]); passes[-1]['cap'] = 1
     passes.append(dict(k=K('rawdpf'), gx=cd(EW, 8), gy=cd(EH, 8), binds=[T(-21), S(PREVD)], mode=2, push=[EW, EH]))
     CAPW, CAPH = 1600, 1000
-if VG:     # frame gen com os vetores e a profundidade do jogo (-20, -21: descritores do proprio jogo)
-    passes.clear(); del images[3:]; CAP = []
-    MW, MH = 2624, 1452                                    # maior textura do jogo prevista (res 67%)
-    KEY, IDXA, IDXB = IMG(MW, MH, FMT_R32F, lin=True), IMG(MW, MH, FMT_R32F, lin=True), IMG(MW, MH, FMT_R32F, lin=True)
-    EXTB = IMG(64, 1, FMT_R32F, lin=True)
-    PREVD = IMG(MW, MH, FMT_R32F)                         # profundidade do quadro anterior
-    EWH = [0xEEEE0001, 0xEEEE0002]                          # trocados na hora pelo tamanho da textura do jogo
-    Bf = lambda i: ('B', i)
-    def V(name, binds, w=MW, h=MH):
-        passes.append(dict(k=K(name), gx=cd(w, 8), gy=cd(h, 8), binds=binds, mode=2, push=list(EWH)))
-    PB(0, 0, OVX, OVY, OVW_, OVH_, SAVE_OV, GAME_PREV); PB(0, 0, MNX, MNY, MNW_, MNH_, SAVE_MN, GAME_PREV)
-    V('vg_clear', [Bf(KEY), Bf(IDXA), Bf(EXTB)])
-    V('vg_ext', [T(-20), T(-21), T(PREVD), T(-26), Bf(EXTB)])   # -26: a outra candidata a profundidade
-    V('vg_splat1', [T(-20), T(-21), Bf(KEY), Bf(EXTB)])
-    V('vg_splat2', [T(-20), T(-21), Bf(KEY), Bf(IDXA), Bf(EXTB)])
-    a, b = IDXA, IDXB
-    V('vg_fill_fg', [T(-21), Bf(a), Bf(b), Bf(EXTB)]); a, b = b, a       # buracos pequenos dentro da silhueta (cabelo)
-    for st in (32, 16, 8, 4, 2, 1):
-        V('vg_fill_%d' % st, [T(-21), Bf(a), Bf(b), Bf(EXTB)]); a, b = b, a
-    PB(0, 0, 0, 0, W, H, GAME_CUR, GAME_GEN); passes[-1]['mode'] = 8      # etapa 1 (teste): o gerado e uma copia do atual
-    V('vg_compose', [SAMP_EDGE, T(GAME_PREV), T(GAME_CUR), T(-20), T(-21), T(PREVD), T(-22), Bf(a), Bf(EXTB), S(GAME_GEN)], W, H)
-    passes[-1]['mode'] = 9                                                  # etapa 2: a montagem de verdade
-    CAP = []                                                                # captura (diagnostico), 960x540
-    for ref in (GAME_PREV, GAME_CUR, GAME_GEN, -22, -23, -24, -25):                                       # candidatas a cena sem HUD (texturas 4K do jogo)
-        CAP.append(IMG(960, 540, lin=True))
-        passes.append(dict(k=K('rawcol'), gx=cd(960, 8), gy=cd(540, 8), binds=[T(ref), S(CAP[-1])], mode=2, push=[3840, 2160], cap=1))
-    CAPW, CAPH = 1600, 1000
-    VG_TAIL = lambda: V('vg_savedp', [T(-21), S(PREVD)])
 WINIT = None
 if MIHAWKG:   # o MihawkGen (rede neural de fluxo, removed from LILFORKgen) gera o quadro no lugar do Lossless
     import runpy
@@ -296,22 +267,16 @@ if HYB:    # depois do generate do Lossless: so as bordas de profundidade sao re
     Bf = lambda i: ('B', i)
     def V(name, binds, w=MW, h=MH):
         passes.append(dict(k=K(name), gx=cd(w, 8), gy=cd(h, 8), binds=binds, mode=2, push=list(EWH)))
-    if False:     # (vg_pers fora do pipe: trocar o fundo pelo vetor quebrava as sombras) MIHAWKGEN + PERSONAGEM (30/11): o gerador puro + um passe so na personagem; sem projecao, sem Guard
-        DUM = IMG(MW, 8, FMT_R32F, lin=True)               # o vg_clear so zera as medidas (as 8 primeiras linhas dele)
-        V('vg_clear', [Bf(DUM), Bf(DUM), Bf(EXTB)], 8, 1)
-        V('vg_ext', [T(-20), T(-21), T(PREVD), T(-26), Bf(EXTB)])   # -26: a outra candidata a profundidade
-        V('vg_pers', [SAMP_EDGE, T(GAME_PREV), T(GAME_CUR), T(-20), T(-21), T(PREVD), T(-22), Bf(EXTB), S(GAME_GEN)], W, H)
-    else:
-        # SEM PROJECAO (30/11): o Guard acha sozinho a origem do pixel; saem vg_splat1/2 e os 7 vg_fill
-        DUM = IMG(MW, 8, FMT_R32F, lin=True)               # o vg_clear so zera as medidas (as 8 primeiras linhas dele)
-        V('vg_clear', [Bf(DUM), Bf(DUM), Bf(EXTB)], 8, 1)
-        V('vg_ext', [T(-20), T(-21), T(PREVD), T(-26), Bf(EXTB)])   # -26: a outra candidata a profundidade
-        b = IMG(1024, MSKH, FMT_R32F, lin=True)            # mascara em blocos de 8x8 (288x162): resumo, horizontal, vertical
-        V('vg_maska', [SAMP_EDGE, T(-20), T(-21), T(-22), Bf(EXTB), Bf(b)], MTW, MTH)
-        V('vg_maskb', [Bf(b)], MTW, MTH)
-        V('vg_maskc', [Bf(b)], MTW, MTH)
-        V('vg_guard', [SAMP_EDGE, T(GAME_PREV), T(GAME_CUR), T(-20), T(-21), T(PREVD), T(-22), Bf(b), Bf(EXTB), S(GAME_GEN), ('B', -11)], W, H)   # -11: buffer do menu (chaves na palavra 12)
-        V('vg_blur', [T(-20), T(-22), Bf(EXTB), ('B', -11), S(GAME_GEN), T(-21)], W, H)   # motion blur no gerado (liga pelos bits 8-9 da palavra 12)
+    # SEM PROJECAO (30/11): o Guard acha sozinho a origem do pixel; saem vg_splat1/2 e os 7 vg_fill
+    DUM = IMG(MW, 8, FMT_R32F, lin=True)               # o vg_clear so zera as medidas (as 8 primeiras linhas dele)
+    V('vg_clear', [Bf(DUM), Bf(DUM), Bf(EXTB)], 8, 1)
+    V('vg_ext', [T(-20), T(-21), T(PREVD), T(-26), Bf(EXTB)])   # -26: a outra candidata a profundidade
+    b = IMG(1024, MSKH, FMT_R32F, lin=True)            # mascara em blocos de 8x8 (288x162): resumo, horizontal, vertical
+    V('vg_maska', [SAMP_EDGE, T(-20), T(-21), T(-22), Bf(EXTB), Bf(b)], MTW, MTH)
+    V('vg_maskb', [Bf(b)], MTW, MTH)
+    V('vg_maskc', [Bf(b)], MTW, MTH)
+    V('vg_guard', [SAMP_EDGE, T(GAME_PREV), T(GAME_CUR), T(-20), T(-21), T(PREVD), T(-22), Bf(b), Bf(EXTB), S(GAME_GEN), ('B', -11)], W, H)   # -11: buffer do menu (chaves na palavra 12)
+    V('vg_blur', [T(-20), T(-22), Bf(EXTB), ('B', -11), S(GAME_GEN), T(-21)], W, H)   # motion blur no gerado (liga pelos bits 8-9 da palavra 12)
     VG_TAIL = lambda: V('vg_savedp', [T(-21), S(PREVD)])
     # gravacao (diagnostico), 640x360 cada, memoria propria (o que ficasse no espaco reusado seria sobrescrito no quadro
     # seguinte, antes da copia): anterior, atual e gerado inteiros (reduzidos 6x) + gerado em resolucao cheia no carro
@@ -351,7 +316,7 @@ PB(OVX, OVY, 0, 0, OVW_, OVH_, GAME_CUR, SAVE_OV, 4); PB(MNX, MNY, 0, 0, MNW_, M
 P('overlay', cd(OVW, 8), cd(OVH, 8), [S(GAME_CUR)], 4)
 MENU(GAME_CUR, 4)
 
-if VG or HYB: VG_TAIL()                                           # depois de tudo: profundidade deste quadro para o proximo
+if HYB: VG_TAIL()                                           # depois de tudo: profundidade deste quadro para o proximo
 # confere as ligacoes com os tipos de cada shader
 TYPE = {'U': 6, 'P': 0, 'T': 2, 'I': 3, 'B': 7, 'S': 1}
 for p in passes:
@@ -446,7 +411,7 @@ with open(os.path.join(HERE, 'lsfg_pipe_%s.h' % N.lower()), 'w', newline='\n') a
     f.write('  %#x, %#x, %#x, %#x, %#x, %#x, %#x,\n' % (L['TABLES'], L['MARK'], L['CONST'], L['STREAM'], L['UI'], L['IMAGES'], L['TOTAL']))
     f.write('  %d, %d, %d, %d, %d, %d,\n' % (flow_w, flow_h, NULL, NVAR, TABLE_SZ, int(round(FLOW_SCALE * 100))))
     f.write('  %#x, %d, %d, %d,\n' % (L['SCRATCH'], SCR_WAVES, SCR_WAVE, 1 if QUALITY else 0))
-    f.write('  {%s}, %d, %d, %d, %d, %d' % (','.join(str(c) for c in (CAP + [0] * 8)[:8]), CAPW if CAP else 0, CAPH if CAP else 0, CAPX, CAPY, 1 if (VG or NONE or HYB) else 0))
+    f.write('  {%s}, %d, %d, %d, %d, %d' % (','.join(str(c) for c in (CAP + [0] * 8)[:8]), CAPW if CAP else 0, CAPH if CAP else 0, CAPX, CAPY, 1 if (NONE or HYB) else 0))
     if WINIT: f.write(',\n  %s_XPUSH, %s_INIT, %d, %d' % (N, N, len(WINIT[1]), WINIT[0]))
     f.write('\n};\n')
 if os.environ.get('LSFG_PACK', '0') == '1':   # pacote binario do pipe (o elf publico carrega de /data/lfg/lossless.pack)
@@ -457,7 +422,7 @@ if os.environ.get('LSFG_PACK', '0') == '1':   # pacote binario do pipe (o elf pu
     head += struct.pack('<7Q', L['TABLES'], L['MARK'], L['CONST'], L['STREAM'], L['UI'], L['IMAGES'], L['TOTAL'])
     head += struct.pack('<6i', flow_w, flow_h, NULL, NVAR, TABLE_SZ, int(round(FLOW_SCALE * 100)))
     head += struct.pack('<Q4I', L['SCRATCH'], SCR_WAVES, SCR_WAVE, 1 if QUALITY else 0, 0)
-    head += struct.pack('<8i', *((CAP + [0] * 8)[:8])) + struct.pack('<6i', CAPW if CAP else 0, CAPH if CAP else 0, CAPX, CAPY, 1 if (VG or NONE or HYB) else 0, 0)
+    head += struct.pack('<8i', *((CAP + [0] * 8)[:8])) + struct.pack('<6i', CAPW if CAP else 0, CAPH if CAP else 0, CAPX, CAPY, 1 if (NONE or HYB) else 0, 0)
     body = b''.join(struct.pack('<9I', koff[i], k['rsrc1'], k['rsrc2'], k['ls'][0], k['ls'][1], k['ls'][2], k['npush'], k['scratch'], k.get('psbc', 0)) for i, k in enumerate(kernels))
     body += b''.join(struct.pack('<6I', im['off'], im['size'], im['w'], im['h'], im['fmt'], im['sw']) for im in images)
     for p in passes:
