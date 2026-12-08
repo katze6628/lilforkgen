@@ -16,3 +16,19 @@ injected into PPSA38500 on a jailbroken base PS5. Goal: as light, stable, privat
 - LILFORKgen's own folder on the PS5 is `/data/lfg/` (the owner asked for this). Nothing is copied from the old `/data/lpz/`:
   the launcher creates a fresh `config.txt`, the player copies `lossless.pack`. Never write to `/data/lpz/` (only an old `id.txt` there is deleted). The payload file is `lilforkgen.elf`.
 - GPL-3.0: keep all copyright notices and credits; LILFORKgen stays GPL-3.0-or-later.
+
+## How to choose and propose changes (the owner's rule)
+
+Improving for the sake of improving is not the goal; every change must be useful. Look for changes that demonstrably help
+performance and frame pacing, GPU and memory use, file size, stability and reliability, or remove needless complexity.
+Do not remove or change anything only to have less code. Keep existing behaviour unless there is a demonstrable reason.
+If something already works well and no meaningful improvement is possible, leave it alone.
+
+**Discuss every proposed change with the owner before making it**, and explain:
+1. Which problem it solves.
+2. What it concretely brings.
+3. Which risks it carries.
+4. How we prove the result is at least as good as before.
+5. How we go back to the old situation if it goes wrong.
+
+The aim is not the smallest codebase but the most purposeful, efficient and reliable implementation.
