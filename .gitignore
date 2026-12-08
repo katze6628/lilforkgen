@@ -5,3 +5,5 @@ tests/pack.tmp
 source/gen/blob.o
 source/gen/blob.elf
 __pycache__/
+tests/gpu_work
+tests/pack.out/

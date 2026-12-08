@@ -3,6 +3,7 @@
  * Included in main.c after tdesc/sh/barrier. */
 #pragma once
 #include "../lsfg/lsfg_types.h"
+#include "gpu_plan.h"   /* (LILFORKgen) passes left out and barriers only where needed */
 static struct lp_pipe LG50;   /* Lossless + Guard: empty until the player's pack is loaded (lp_pack_load) */
 /* Loads /data/lfg/lossless.pack (built on a PC from the player's own Lossless.dll). 1 = ready.
  * (06/12) 1440p/1080p without breaking already released versions: the pack is still ONE 4K pack (old versions check
@@ -177,7 +178,8 @@ static void lp_build_table(uint32_t *t, const struct lp_pass *p, int k) {
     else { lp_image_desc(d, ref, k); at += 32; }
   }
 }
-static uint32_t *lp_emit(uint32_t *at, const struct lp_pass *p, uint64_t table, uint64_t mk, uint32_t val, const uint32_t *push, int npush) {
+/* one pass; the barrier is not here any more: lp_build_stream puts one BEFORE a pass only when gp_before says so */
+static uint32_t *lp_emit(uint32_t *at, const struct lp_pass *p, uint64_t table, const uint32_t *push, int npush) {
   struct lp_kernel ko; const struct lp_kernel *kk = &g_lp->kernels[p->k];
   if (g_ovk >= 0 && p->k == (uint32_t)g_ovk) { ko = *kk; ko.off = (uint32_t)g_ovk_off; ko.rsrc1 = OVK_SEL(R1); ko.rsrc2 = OVK_SEL(R2); kk = &ko; }   /* (0019) new counter */
   else if (g_gdk >= 0 && p->k == (uint32_t)g_gdk) { ko = *kk; ko.off = (uint32_t)g_gdk_off; ko.rsrc1 = GDK_SEL(R1); ko.rsrc2 = GDK_SEL(R2); kk = &ko; }   /* (0021) Guard novo */
@@ -197,7 +199,7 @@ static uint32_t *lp_emit(uint32_t *at, const struct lp_pass *p, uint64_t table, 
   at[0] = 0xc0000000u | (3u << 16) | (0x15u << 8);
   at[1] = p->gx; at[2] = p->gy; at[3] = 1; at[4] = 0x1u | 0x40u | 0x8000u; at += 5;
   at[0] = 0xc0000000u | (0x46u << 8); at[1] = 0x407u; at += 2;
-  return barrier(at, mk, val);
+  return at;
 }
 /* one frame's list: k = current buffer, h = history variant (frame % 3); solo = only counter+menu */
 /* GPU clock (64 bits) written when the previous work ends: RELEASE_MEM with DATA_SEL = 3 */
@@ -228,6 +230,8 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
     v[0] = g_lp->scr_waves | ((g_lp->scr_wave >> 10) << 12); at = sh(at, 0xb860, 1, v);
   }
   *ovn = 0; cap[0] = cap[1] = 0; int ts_mid = 0;
+  struct gp_hz hz = {{0}, {0}, 0, 0};   /* what the passes since the last barrier read and write */
+  #define GP_WAIT(p) do { if (gp_before(&hz, (p))) at = barrier(at, mk, val++); } while (0)
   /* (0019) counter on the CURRENT frame first: the previous one already has the same counter, the frame gen sees a still box */
   if (!solo) { int got_ov = 0, got_mn = 0;   /* (0027) and the menu too: the first of each on the current frame */
     for (uint32_t i = 0; i < g_lp->npasses; i++) { const struct lp_pass *p = &g_lp->passes[i];
@@ -235,7 +239,8 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
       int ovp = lp_is_ov(p), mn = !ovp && lp_is_menu(p);
       if ((!ovp || got_ov) && (!mn || got_mn)) continue;
       static const uint32_t z3[3] = {0, 0, 0};
-      at = lp_emit(at, p, g_va + g_lp->off_tables + ((uint64_t)(k * LP_NVAR + h) * g_lp->npasses + i) * (uint64_t)g_lp->table_sz, mk, val++, z3, ovp ? 3 : (int)g_lp->kernels[p->k].npush);
+      GP_WAIT(p);
+      at = lp_emit(at, p, g_va + g_lp->off_tables + ((uint64_t)(k * LP_NVAR + h) * g_lp->npasses + i) * (uint64_t)g_lp->table_sz, z3, ovp ? 3 : (int)g_lp->kernels[p->k].npush);
       if (ovp) { got_ov = 1; if (*ovn < 3) ov[(*ovn)++] = (uint32_t)(g_push_at - w); } else got_mn = 1;
     } }
   for (uint32_t i = 0; i < g_lp->npasses; i++) {
@@ -244,6 +249,7 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
     if (!solo && lp_ov_skip(p)) continue;   /* (0019) */
     if (p->mode == 8) continue;                          /* game vectors: mode 8 = test stage only, 9 = full */
     if (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + h) continue;
+    if (gp_left_out(p)) continue;                        /* (LILFORKgen) motion blur (always off) and the capture section */
     uint64_t table = g_va + g_lp->off_tables + ((uint64_t)(k * LP_NVAR + h) * g_lp->npasses + i) * (uint64_t)g_lp->table_sz;
     static const uint32_t zero3[3] = {0, 0, 0};
     int npush = (int)g_lp->kernels[p->k].npush;           /* overlay: 3 pushes (values go in every frame) */
@@ -254,18 +260,19 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
       if (j == g_prof_n) g_prof_pass[g_prof_n++] = (int)i;
       at = gpu_ts(at, mk + 0x300 + 8 * j);
     }
-    if (p->cap && !cap[0]) cap[0] = (uint32_t)(at - w);              /* start of the capture section */
     uint32_t pext[6] = {2560, 1440, 0, 0, 0, 0};
     if (npush > 0 && npush <= 6) for (int j = 0; j < npush; j++) {    /* size of the game texture, swapped at runtime */
       uint32_t v = p->push[j]; pext[j] = v == 0xEEEE0001u ? g_ext_w[0] : v == 0xEEEE0002u ? g_ext_h[0] : v;
     }
-    if (npush == 2 && (p->push[0] & 0xffff0000u) == 0xEEEE0000u) { at = lp_emit(at, p, table, mk, val++, pext, npush); continue; }
+    GP_WAIT(p);
+    if (npush == 2 && (p->push[0] & 0xffff0000u) == 0xEEEE0000u) { at = lp_emit(at, p, table, pext, npush); continue; }
     pext[0] = p->push[0] ? p->push[0] : 2560; pext[1] = p->push[1] ? p->push[1] : 1440;   /* fixed push of the pass */
     if (npush == 2 && p->ref[0] <= -20 && p->ref[0] >= -21 && !(p->push[0] & 0x80000000u)) {   /* bit 31: push fixo (gravacao) */ int e = -20 - p->ref[0]; if (g_ext_w[e]) { pext[0] = g_ext_w[e]; pext[1] = g_ext_h[e]; } }
-    at = lp_emit(at, p, table, mk, val++, npush == 6 ? p->push : npush == 2 ? pext : zero3, npush);   /* boxcopy: 6 push fixos */
-    if (p->cap) cap[1] = (uint32_t)(at - w) - cap[0];
+    at = lp_emit(at, p, table, npush == 6 ? p->push : npush == 2 ? pext : zero3, npush);   /* boxcopy: 6 fixed pushes */
     if (npush == 3 && *ovn < 3) ov[(*ovn)++] = (uint32_t)(g_push_at - w);
   }
+  #undef GP_WAIT
+  at = barrier(at, mk, val++);                         /* all our work done before the game goes on (and before the restore below) */
   if (!solo) at = gpu_ts(at, mk + 0x210);              /* time: end of our list */
   if (g_lp->scr_wave && !solo) {                       /* LOAD_SH_REG: restores the game's value */
     at[0] = 0xc0035f00u; at[1] = (uint32_t)save; at[2] = (uint32_t)(save >> 32); at[3] = (0xb860u - 0xb000u) >> 2; at[4] = 1; at += 5;

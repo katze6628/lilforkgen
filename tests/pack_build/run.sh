@@ -20,4 +20,5 @@ check() { got=$(sha256sum "$1" | cut -d' ' -f1); if [ "$got" = "$2" ]; then echo
 check lsfg_pipe_lg1440.pack 10af4df05c269446e667370fda6ebd69c95da4fdbaab3f1c97979f66294b75b1
 check lsfg_pipe_lg1080.pack 7dd550b7541d01683a4692cea9025a063963cf60b7fa0a40d22d2d465d81e530
 check lsfg_pipe_lg50.pack 92577116626cbfe4e5fc58cb92c8c9f5c4130d649d56b0925cef263501e8dd3b
+[ -n "${PACK_OUT:-}" ] && cp lsfg_pipe_lg1440.pack lsfg_pipe_lg1080.pack "$PACK_OUT/"   # for tests/gpu_work.c
 exit $fail
