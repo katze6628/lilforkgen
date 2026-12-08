@@ -61,9 +61,8 @@ struct mh_state {
   uint32_t sp_hist[16], sp_min, margin;   /* sp_hist[i]: frames with space in [i*1024, (i+1)*1024) */
   uint64_t cb_dump[16]; uint32_t cb_dumped, use_grow;   /* use_grow: asks for more space through the game's own routine */
   uint32_t grow_calls, grow_ok;
-  /* capture (diagnostics): list section that only runs when cap_req; otherwise it becomes NOP */
-  uint32_t slot_cap[8][2];                /* [slot]: position and size (words) of the section */
-  uint32_t cap_req, cap_done;
+  /* (LILFORKgen) the menu passes of each list: position (low 20 bits) and size (high 12 bits) in words; NOP while the menu is closed */
+  uint32_t slot_mn[8][3];
   /* extra frame (Private): when the game is late, 2 generated frames (t = 1/3 in the 3rd buffer, 2/3 in the 4th) instead of 1.
    * Own lists at va + off_dbl + k * MH_DBL_SLOT (the 8 normal lists stay as they are). */
   uint64_t off_dbl, dbl_ticks;           /* dbl_ticks: one screen refresh (16.67 ms) in rdtsc */

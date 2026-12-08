@@ -6,6 +6,7 @@
  *   - LPZ Framegen v1.3.6: every pass is followed by a full barrier (wait for the whole GPU + cache flush); motion blur
  *     runs (and returns at once); the capture section is copied into the game's list and skipped by a jump;
  *   - LILFORKgen: the same order, with source/gen/gpu_plan.h deciding which passes are left out and where barriers go.
+ * With the menu closed its passes become a NOP (source/gen/blob.c), so they are counted out on that line.
  * Then it checks, with its own pairwise test (not the gpu_plan.h code), that no two passes between two barriers touch
  * the same resource where one of them writes it. Fails if that ever happens. */
 #include <stdio.h>
@@ -22,8 +23,12 @@ static int ov_skip(const struct lp_pass *p) {
   if ((is_ov(p) || is_menu(p)) && p->ref[0] == -1) return 1;
   return K[p->k].npush == 6 && p->nbind == 2 && p->ref[1] == -1;
 }
-/* the frame list for history slot h: pass indexes in order */
-static int order(int h, int *out) {
+static int H;   /* history slot of the list being walked */
+static int in_list(uint32_t i) { const struct lp_pass *p = &PS[i];
+  return !(p->mode == 4 || ov_skip(p) || p->mode == 8 || (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + H)) && !gp_left_out(p); }
+/* the frame list for history slot h: pass indexes in order. lf = 1: LILFORKgen's list (copies nobody reads left out) */
+static int order(int h, int *out, int lf) {
+  H = h;
   int n = 0, got_ov = 0, got_mn = 0;
   for (uint32_t i = 0; i < NP; i++) { const struct lp_pass *p = &PS[i];   /* counter and menu on the current frame first */
     if (p->mode == 4 || p->ref[0] != -2) continue;
@@ -32,6 +37,7 @@ static int order(int h, int *out) {
     out[n++] = (int)i; if (ovp) got_ov = 1; else got_mn = 1; }
   for (uint32_t i = 0; i < NP; i++) { const struct lp_pass *p = &PS[i];
     if (p->mode == 4 || ov_skip(p) || p->mode == 8 || (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + h)) continue;
+    if (lf && in_list(i) && gp_unread_copy(PS, NP, i, (int)K[p->k].npush, in_list)) continue;
     out[n++] = (int)i; }
   return n;
 }
@@ -54,15 +60,16 @@ static void part(const char *path, const char *name) {
   if (sz < sizeof hd || memcmp(hd.magic, LPZ_PACK_MAGIC, 8)) { printf("FAIL %s: not a pack\n", path); fails++; return; }
   K = (const struct lp_kernel *)(b + sizeof hd);
   PS = (const struct lp_pass *)((const unsigned char *)(K + hd.nkernels) + hd.nimages * sizeof(struct lp_image)); NP = hd.npasses;
-  double up_d = 0, up_b = 0, up_t = 0, up_w = 0, lf_d = 0, lf_b = 0, lf_t = 0, lf_w = 0, maxbatch = 0;
+  double up_d = 0, up_b = 0, up_t = 0, up_w = 0, lf_d = 0, lf_b = 0, lf_t = 0, lf_w = 0, lf_mt = 0, maxbatch = 0;
   int ord[4096];
   for (int h = 0; h < 3; h++) {
-    int n = order(h, ord);
+    int n = order(h, ord, 0);
     up_b += 1; up_w += BARRIER_WORDS;   /* barrier at the start of the list */
     for (int x = 0; x < n; x++) { const struct lp_pass *p = &PS[ord[x]];
       up_w += words(p) + BARRIER_WORDS;              /* copied every frame, the capture section too */
       if (p->cap) continue;                           /* skipped on the GPU by a jump */
       up_d++; up_b++; up_t += threads(p); }
+    n = order(h, ord, 1);
     lf_b += 1; lf_w += BARRIER_WORDS;
     struct gp_hz hz = {{0}, {0}, 0, 0}; int start = -1;
     for (int x = 0; x < n; x++) { const struct lp_pass *p = &PS[ord[x]];
@@ -72,14 +79,15 @@ static void part(const char *path, const char *name) {
       for (int y = start; y < x; y++) if (!gp_left_out(&PS[ord[y]]) && clash(&PS[ord[y]], p)) {
         printf("FAIL %s h=%d: passes %d and %d run together but share a resource\n", name, h, ord[y], ord[x]); fails++; }
       if (x - start + 1 > maxbatch) maxbatch = x - start + 1;
-      lf_d++; lf_t += threads(p); lf_w += words(p); }
+      lf_d++; lf_t += threads(p); lf_w += words(p); if (is_menu(p)) lf_mt += threads(p); }
     lf_b += 1; lf_w += BARRIER_WORDS;   /* barrier at the end of the list */
   }
-  up_d /= 3; up_b /= 3; up_t /= 3; up_w /= 3; lf_d /= 3; lf_b /= 3; lf_t /= 3; lf_w /= 3;
+  up_d /= 3; up_b /= 3; up_t /= 3; up_w /= 3; lf_d /= 3; lf_b /= 3; lf_t /= 3; lf_w /= 3; lf_mt /= 3;
   printf("%s, per generated frame         LPZ Framegen 1.3.6   LILFORKgen   change\n", name);
   printf("  GPU passes                        %10.0f   %10.0f   %+5.0f%%\n", up_d, lf_d, 100 * (lf_d / up_d - 1));
   printf("  full GPU waits (barriers)         %10.0f   %10.0f   %+5.0f%%\n", up_b, lf_b, 100 * (lf_b / up_b - 1));
   printf("  GPU threads (millions)            %10.2f   %10.2f   %+5.0f%%\n", up_t / 1e6, lf_t / 1e6, 100 * (lf_t / up_t - 1));
+  printf("  GPU threads, menu closed (millions) %8.2f   %10.2f   %+5.0f%%\n", up_t / 1e6, (lf_t - lf_mt) / 1e6, 100 * ((lf_t - lf_mt) / up_t - 1));
   printf("  command words copied into the game %9.0f   %10.0f   %+5.0f%%\n", up_w, lf_w, 100 * (lf_w / up_w - 1));
   printf("  most passes between two waits     %10d   %10.0f\n", 1, maxbatch);
   if (lf_b > up_b || lf_d > up_d) { printf("FAIL %s: more work than LPZ Framegen\n", name); fails++; }

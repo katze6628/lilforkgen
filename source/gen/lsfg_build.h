@@ -209,7 +209,19 @@ static uint32_t *gpu_ts(uint32_t *at, uint64_t a) {
   return at + 8;
 }
 static int g_prof_pass[24], g_prof_n;   /* per-pass profile: pass index of each mark */
-static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *ov, uint32_t *ovn, uint32_t *cap) {
+/* the passes one list runs (the filters below); lp_in_list reads them for gp_unread_copy */
+static int g_il_solo, g_il_h;
+static int lp_in_list(uint32_t i) {
+  const struct lp_pass *p = &g_lp->passes[i];
+  if (g_il_solo != (p->mode == 4)) return 0;
+  if (!g_il_solo && lp_ov_skip(p)) return 0;                                   /* (0019) */
+  if (p->mode == 8) return 0;                                                  /* game vectors: mode 8 = test stage only, 9 = full */
+  if (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + g_il_h) return 0;
+  return !gp_left_out(p);                                                      /* (LILFORKgen) motion blur (always off) and the capture section */
+}
+/* mnp[3]: the menu passes of this list, position (low 20 bits) and size (high 12 bits) in words; blob.c turns each into a NOP
+ * that skips it while the menu is closed (the shader only returned then, but its ~0.8 million threads still ran) */
+static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *ov, uint32_t *ovn, uint32_t *mnp) {
   uint64_t mk = g_va + g_lp->off_mark;
   uint32_t *at = w, v[4], val = 0x1000;
   at = barrier(at, mk, val++);
@@ -229,7 +241,8 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
     at[4] = (uint32_t)save; at[5] = (uint32_t)(save >> 32); at += 6;            /* COPY_DATA register -> memory */
     v[0] = g_lp->scr_waves | ((g_lp->scr_wave >> 10) << 12); at = sh(at, 0xb860, 1, v);
   }
-  *ovn = 0; cap[0] = cap[1] = 0; int ts_mid = 0;
+  *ovn = 0; mnp[0] = mnp[1] = mnp[2] = 0; int ts_mid = 0, nmn = 0; g_il_solo = solo; g_il_h = h;
+  #define MN_MARK(s) do { if (nmn < 3) mnp[nmn++] = (uint32_t)((s) - w) | ((uint32_t)(at - (s)) << 20); } while (0)
   struct gp_hz hz = {{0}, {0}, 0, 0};   /* what the passes since the last barrier read and write */
   #define GP_WAIT(p) do { if (gp_before(&hz, (p))) at = barrier(at, mk, val++); } while (0)
   /* (0019) counter on the CURRENT frame first: the previous one already has the same counter, the frame gen sees a still box */
@@ -240,16 +253,14 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
       if ((!ovp || got_ov) && (!mn || got_mn)) continue;
       static const uint32_t z3[3] = {0, 0, 0};
       GP_WAIT(p);
+      uint32_t *s0 = at;
       at = lp_emit(at, p, g_va + g_lp->off_tables + ((uint64_t)(k * LP_NVAR + h) * g_lp->npasses + i) * (uint64_t)g_lp->table_sz, z3, ovp ? 3 : (int)g_lp->kernels[p->k].npush);
-      if (ovp) { got_ov = 1; if (*ovn < 3) ov[(*ovn)++] = (uint32_t)(g_push_at - w); } else got_mn = 1;
+      if (ovp) { got_ov = 1; if (*ovn < 3) ov[(*ovn)++] = (uint32_t)(g_push_at - w); } else { got_mn = 1; MN_MARK(s0); }
     } }
   for (uint32_t i = 0; i < g_lp->npasses; i++) {
     const struct lp_pass *p = &g_lp->passes[i];
-    if (solo != (p->mode == 4)) continue;
-    if (!solo && lp_ov_skip(p)) continue;   /* (0019) */
-    if (p->mode == 8) continue;                          /* game vectors: mode 8 = test stage only, 9 = full */
-    if (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + h) continue;
-    if (gp_left_out(p)) continue;                        /* (LILFORKgen) motion blur (always off) and the capture section */
+    if (!lp_in_list(i)) continue;
+    if (gp_unread_copy(g_lp->passes, g_lp->npasses, i, (int)g_lp->kernels[p->k].npush, lp_in_list)) continue;   /* (LILFORKgen) saves nothing reads */
     uint64_t table = g_va + g_lp->off_tables + ((uint64_t)(k * LP_NVAR + h) * g_lp->npasses + i) * (uint64_t)g_lp->table_sz;
     static const uint32_t zero3[3] = {0, 0, 0};
     int npush = (int)g_lp->kernels[p->k].npush;           /* overlay: 3 pushes (values go in every frame) */
@@ -265,6 +276,7 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
       uint32_t v = p->push[j]; pext[j] = v == 0xEEEE0001u ? g_ext_w[0] : v == 0xEEEE0002u ? g_ext_h[0] : v;
     }
     GP_WAIT(p);
+    if (lp_is_menu(p)) { uint32_t *s0 = at; at = lp_emit(at, p, table, zero3, npush); MN_MARK(s0); continue; }
     if (npush == 2 && (p->push[0] & 0xffff0000u) == 0xEEEE0000u) { at = lp_emit(at, p, table, pext, npush); continue; }
     pext[0] = p->push[0] ? p->push[0] : 2560; pext[1] = p->push[1] ? p->push[1] : 1440;   /* fixed push of the pass */
     if (npush == 2 && p->ref[0] <= -20 && p->ref[0] >= -21 && !(p->push[0] & 0x80000000u)) {   /* bit 31: push fixo (gravacao) */ int e = -20 - p->ref[0]; if (g_ext_w[e]) { pext[0] = g_ext_w[e]; pext[1] = g_ext_h[e]; } }
@@ -272,6 +284,7 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
     if (npush == 3 && *ovn < 3) ov[(*ovn)++] = (uint32_t)(g_push_at - w);
   }
   #undef GP_WAIT
+  #undef MN_MARK
   at = barrier(at, mk, val++);                         /* all our work done before the game goes on (and before the restore below) */
   if (!solo) at = gpu_ts(at, mk + 0x210);              /* time: end of our list */
   if (g_lp->scr_wave && !solo) {                       /* LOAD_SH_REG: restores the game's value */
