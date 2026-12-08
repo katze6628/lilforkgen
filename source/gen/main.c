@@ -679,12 +679,26 @@ static int lsfg_rebuild(pid_t pid, FILE *f, struct mh_state *s) {
 /* GPU time of our list (GPU clock written at the start, before the assembly and at the end) */
 static uint64_t g_ts_last0, g_ts_n, g_ts_sum, g_ts_max, g_ts_cmp_sum, g_ts_per_sum, g_ts_per_n;
 static uint64_t g_prof_sum[24], g_prof_cnt[24];
+/* (LILFORKgen) the whole session, to compare versions: GPU time of our list in 0.05 ms steps (last step: 25 ms or more) */
+#define GH_N 500
+static uint32_t g_gh[GH_N]; static uint64_t g_gh_n, g_gh_sum, g_gh_max;
+static double gh_pct(double q) {
+  uint64_t want = (uint64_t)(q * g_gh_n), seen = 0;
+  for (int i = 0; i < GH_N; i++) { seen += g_gh[i]; if (seen > want) return (i + 0.5) * 0.05; }
+  return GH_N * 0.05;
+}
+static void gpu_time_summary(FILE *f, int t, const char *when) {
+  if (!g_gh_n) return;
+  fprintf(f, "t=%d GPU summary (%s, %s, %s): %lu frames, avg %.2f ms, p50 %.2f, p95 %.2f, p99 %.2f, max %.2f ms\n", t, when, LPZ_VERSION,
+          lp_out_1440() ? "1440p" : "1080p", g_gh_n, g_gh_sum / (double)g_gh_n / 100000.0, gh_pct(0.50), gh_pct(0.95), gh_pct(0.99), g_gh_max / 100000.0);
+}
 static void gpu_time_sample(pid_t pid, struct mh_state *s) {
   uint64_t v[3]; if (kernel_proc_copyout(pid, s->va + g_lp->off_mark + 0x200, v, sizeof v)) return;
   if (!v[0] || v[0] == g_ts_last0 || v[2] < v[0] || v[2] - v[0] > 100000000ULL) return;
   if (g_ts_last0 && v[0] > g_ts_last0 && v[0] - g_ts_last0 < 10000000ULL) { g_ts_per_sum += v[0] - g_ts_last0; g_ts_per_n++; }
   g_ts_last0 = v[0];
   uint64_t d = v[2] - v[0]; g_ts_n++; g_ts_sum += d; if (d > g_ts_max) g_ts_max = d;
+  { uint64_t bin = d / 5000; g_gh[bin < GH_N ? bin : GH_N - 1]++; g_gh_n++; g_gh_sum += d; if (d > g_gh_max) g_gh_max = d; }
   if (v[1] > v[0] && v[1] < v[2]) g_ts_cmp_sum += v[2] - v[1];
   /* per-pass profile (30/11): marks at mk + 0x300; duration = until the next mark of this frame (or the end of the list) */
   uint64_t pt[24];
@@ -1006,7 +1020,7 @@ int main(void) {
         if (s.stage == 5 && (q & 1) == 0) gpu_time_sample(pid, &s);
       }
       if (t % 5 == 4 && !g_game_paused) { fflush(f); fsync(fileno(f)); }   /* (0051) no disk with the game suspended */   /* (0023: fflush first; the lines stayed in the process buffer) (0010) to disk every 5 s: the last lines survive a panic */
-      if (g_gone_pid == pid) { fprintf(f, "t=%d game closing: stopped touching its memory, generated=%lu\n", t, s.gen_frames); fclose(f); return 0; }
+      if (g_gone_pid == pid) { gpu_time_summary(f, t, "session"); fprintf(f, "t=%d game closing: stopped touching its memory, generated=%lu\n", t, s.gen_frames); fclose(f); return 0; }
       if (rest_stop) { g_rest_stop = 1;   /* (0070) */
         remove(MODE_GUARD); remove("/data/lfg/ib_em_teste");   /* not a crash: the protection does not switch the mode next time */
         fprintf(f, "t=%d the PS5 started going to rest mode: turning frame gen off before suspend\n", t); fflush(f); break; }
@@ -1020,6 +1034,7 @@ int main(void) {
         else if (t - t_calls >= 3 && !still_logged) { still_logged = 1; game_state(pid);
           fprintf(f, "t=%d game has not flipped a frame for %d s (stat=%d flag=%#lx)\n", t, t - t_calls, g_last_stat, g_last_flag); } }
       if (t % 10 == 9) gpu_time_report(f);
+      if (t % 60 == 59) gpu_time_summary(f, t, "so far");
       { static uint32_t last_held; if (s.game_rate_held != last_held && t % 10 == 0) {   /* (0009) */
           fprintf(f, "t=%d the game asked for 30 Hz (menu/cutscene): kept at 60 Hz (%u of %u requests, last=%d)\n", t, s.game_rate_held, s.game_rate_calls, s.game_rate_last);
           last_held = s.game_rate_held; } }
