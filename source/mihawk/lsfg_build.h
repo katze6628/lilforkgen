@@ -75,11 +75,11 @@ static void lp_set_output(uint32_t w, uint32_t h) { g_out_w = w; g_out_h = h; }
 /* Guard and FPS counter swapped at runtime (0021): the ones compiled for the output size (guard_k_1440.h / _1080.h) */
 #define GDK_IS1440() lp_out_1440()
 #define GDK_IS1080() lp_out_1080()
-#define GDK_SEL(x) (GDK_IS1440() ? GDK1440_##x : GDK_IS1080() ? GDK1080_##x : GDK_##x)
-#define OVK_SEL(x) (GDK_IS1440() ? OVK1440_##x : GDK_IS1080() ? OVK1080_##x : OVK_##x)
-#define OUT_SZ(a) (GDK_IS1440() ? sizeof a##1440_CODE : GDK_IS1080() ? sizeof a##1080_CODE : sizeof a##_CODE)
-#define OUT_NHI(a) (GDK_IS1440() ? sizeof a##1440_HI / 2 : GDK_IS1080() ? sizeof a##1080_HI / 2 : sizeof a##_HI / 2)
-/* (0019) FPS counter: the pass (1 target image, 3 pushes) and the swap of its code for the new one (overlay_k.h) */
+#define GDK_SEL(x) (GDK_IS1440() ? GDK1440_##x : GDK1080_##x)
+#define OVK_SEL(x) (GDK_IS1440() ? OVK1440_##x : OVK1080_##x)
+#define OUT_SZ(a) (GDK_IS1440() ? sizeof a##1440_CODE : sizeof a##1080_CODE)
+#define OUT_NHI(a) (GDK_IS1440() ? sizeof a##1440_HI / 2 : sizeof a##1080_HI / 2)
+/* (0019) FPS counter: the pass (1 target image, 3 pushes) and the swap of its code for the new one (overlay_k_*.h) */
 static int g_ovk = -1; static uint64_t g_ovk_off;
 /* (0021) Guard: the pass (sampler, 6 textures, 2 buffers, the generated frame, the menu buffer) and the swap for the new one */
 static int g_gdk = -1; static uint64_t g_gdk_off;

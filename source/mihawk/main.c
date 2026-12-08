@@ -25,12 +25,10 @@ static uint64_t g_blob_addr;
 #include "blob_bin.h"
 #include "blob_off.h"
 #include "font_bin.h"
-#include "overlay_k.h"   /* (0019) new FPS counter */
-#include "overlay_k_1440.h"   /* (1440p) the same counter at 2/3 (overlay.comp -DOVS) */
-#include "overlay_k_1080.h"   /* (1080p) the same counter at 1/2 */
-#include "guard_k.h"     /* (0021) Guard with the HUD that changes at 60 FPS */
-#include "guard_k_1440.h" /* (1440p) the same Guard compiled for the 2560x1440 output */
-#include "guard_k_1080.h" /* (1080p) the same Guard compiled for the 1920x1080 output */
+#include "overlay_k_1440.h"   /* (0019) FPS counter at 1440p (overlay.comp -DOVS: 4K pixels at 2/3) */
+#include "overlay_k_1080.h"   /* the same counter at 1080p (1/2) */
+#include "guard_k_1440.h" /* (0021) Guard (HUD that changes at 60 FPS) compiled for the 2560x1440 output */
+#include "guard_k_1080.h" /* the same Guard compiled for the 1920x1080 output */
 
 typedef struct { uint32_t app_id; uint64_t u1; uint32_t app_type; char title_id[10]; char u2[0x3c]; } app_info_t;
 int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
@@ -433,8 +431,7 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
     remove("/data/lfg/modo_em_teste");   /* refused on purpose: not a crash (the protection should not switch modes) */
     return 0; }
   /* (0019) new counter: the code goes into a free space of the allocation (after the font; else, the rest of the code area) */
-  static uint32_t ovk[(sizeof OVK_CODE > sizeof OVK1440_CODE ? sizeof OVK_CODE : sizeof OVK1440_CODE) / 4];
-  _Static_assert(sizeof OVK1080_CODE <= sizeof ovk, "OVK1080");
+  static uint32_t ovk[(sizeof OVK1440_CODE > sizeof OVK1080_CODE ? sizeof OVK1440_CODE : sizeof OVK1080_CODE) / 4];
   const size_t ovk_len = OUT_SZ(OVK);   /* (1440p/1080p) */
   g_ovk = -1;
   for (uint32_t i = 0; i < g_lp->npasses; i++) if (lp_is_ov(&g_lp->passes[i])) { g_ovk = g_lp->passes[i].k; break; }
@@ -451,9 +448,7 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
   }
   fprintf(f, "FPS counter: %s\n", g_ovk >= 0 ? "new" : "the one in the pack (no room for the new one)");
   /* (0021) new Guard: right after the counter, in the same free space; only if the pass and the kernel match Guard v1.2.1 */
-  /* (1440p) with the 1440p pipe the swapped Guard is the one compiled for 2560x1440 (GDK1440), never the 4K one */
-  static uint32_t gdk[(sizeof GDK_CODE > sizeof GDK1440_CODE ? sizeof GDK_CODE : sizeof GDK1440_CODE) / 4];
-  _Static_assert(sizeof GDK1080_CODE <= sizeof gdk, "GDK1080");
+  static uint32_t gdk[(sizeof GDK1440_CODE > sizeof GDK1080_CODE ? sizeof GDK1440_CODE : sizeof GDK1080_CODE) / 4];
   const uint32_t *gdk_code = GDK_SEL(CODE); const uint16_t *gdk_hi = GDK_SEL(HI);
   const size_t gdk_len = OUT_SZ(GDK), gdk_nhi = OUT_NHI(GDK);
   g_gdk = -1;

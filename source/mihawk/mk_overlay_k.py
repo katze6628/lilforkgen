@@ -3,8 +3,8 @@ s_movk_i32 0x8000 (parte alta do endereco, trocada na hora como no hipatch do pa
 contador dos pacotes lossless.pack ja gerados pelo novo, sem o jogador precisar gerar o pacote de novo."""
 import struct, re, os, sys
 H = os.path.dirname(os.path.abspath(__file__))
-# (1440p) python mk_overlay_k.py overlay_1440 OVK1440 overlay_k_1440.h
-SRC, PFX, OUT = (sys.argv[1:4] if len(sys.argv) > 3 else ('overlay', 'OVK', 'overlay_k.h'))
+# python mk_overlay_k.py overlay_1440 OVK1440 overlay_k_1440.h   (and overlay_1080 OVK1080 overlay_k_1080.h)
+SRC, PFX, OUT = sys.argv[1:4]
 code = open(os.path.join(H, SRC + '.bin'), 'rb').read()
 d = open(os.path.join(H, SRC + '.cache'), 'rb').read()
 i = d.find(code[:32]); assert i > 0

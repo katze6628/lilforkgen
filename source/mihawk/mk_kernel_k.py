@@ -1,7 +1,7 @@
 """(0021) gera um <nome>_k.h para o injetor trocar um kernel dos pacotes ja gerados pelo novo (como o contador da 0019):
 codigo (.bin), rsrc1/rsrc2 (do .cache do RADV) e as palavras com s_movk_i32 0x8000 (parte alta do endereco).
 Uso: python mk_kernel_k.py <pasta com .bin/.cache/.txt> <nome> <PREFIXO> <saida.h>
-     ex.: python mk_kernel_k.py ../vg/out vg_guard GDK guard_k.h"""
+     ex.: python mk_kernel_k.py ../vg/out vg_guard_1440 GDK1440 guard_k_1440.h"""
 import struct, re, os, sys
 src, name, P, out = sys.argv[1:5]
 code = open(os.path.join(src, name + '.bin'), 'rb').read()
