@@ -147,6 +147,9 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lpz/` folder.
 
 ## Building from source
 
+**Quick build:** install the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and clang/lld 18, then run `PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh`. The payload lands in `out/lpz_framegen.elf` (stable + offline profile; `PROFILE=upstream` builds without those flags). Every push is also compiled by GitHub Actions (*Actions* tab), with the `.elf` attached to each run. A green build only means the code compiles: **it is not tested on a PS5.**
+
+
 `source/` has everything needed to rebuild the payloads and the builder (no Lossless Scaling code or data):
 
 - `source/mihawk`: the injector (`main.c`, menu, GPU command lists), the in-game blob, and the MihawkGen shaders and network.
