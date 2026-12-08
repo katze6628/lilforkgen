@@ -13,7 +13,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 ## What is different from LPZ Framegen
 
 - **Offline build** (`-DLPZ_OFFLINE`): no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. `network=1` in `config.txt` cannot turn it back on. Everything is set from the in-game menu.
-- **Only 1440p and 1080p output** (no 4K): less work per frame for steadier pacing.
+- **Only 1440p and 1080p output, SDR only** (no 4K, no HDR): less work per frame for steadier pacing. HDR is dropped because the PS5 always outputs 4K in HDR.
 - **Stable build** (`-DLPZ_STABLE`): starts with *Input lag* on *Smoother* (frame queue of 3) for steadier pacing, at the cost of a little more input delay.
 - **Fixes:** the browser menu (when it is on) only answers requests to the console's IP and only takes setting changes from its own page; a slow client can no longer stall the frame generation loop; a memory leak and a possible endless loop in the game detection are fixed; uploads to the GPU stop at once when the game closes.
 - **Planned:** a lightweight generator of its own that uses only the game's motion vectors and depth, with a fixed GPU cost per frame.
@@ -23,7 +23,7 @@ Settings and logs stay in `/data/lpz/`, so an existing LPZ Framegen setup keeps 
 ### For the steadiest 60 FPS
 
 - *Performance* preset, *Render resolution* 60%, *Lighter graphics* on, *Output resolution* 1440p (or 1080p on a 1080p screen).
-- SDR, a 60 Hz TV or monitor with 120 Hz off.
+- HDR off (required), a 60 Hz TV or monitor with 120 Hz off.
 - No other FPS, resolution or motion blur patch running at the same time.
 
 ## Requirements
@@ -33,7 +33,7 @@ Settings and logs stay in `/data/lpz/`, so an existing LPZ Framegen setup keeps 
 | Console | Base PS5 (Fat or Slim), jailbroken. Developed on firmware 13.60; testers report it running on 4.03, 7.61, 10.20, 11.60 and 13.40 too. **PS5 Pro is not supported.** |
 | Homebrew | **kstuff** (kernel patches), **elfldr** listening on port **9021**, and **PS5 Payload Manager** to load payloads automatically. |
 | Game | **PPSA38500**, version **01.002.001** (tested). Testers report 01.002.002 working too. Other regions or versions are untested. |
-| Display | A 60 Hz TV or monitor. HDR on or off. SDR has more presets (see [HDR](#hdr)). |
+| Display | A 60 Hz TV or monitor, **HDR off** (see [HDR](#hdr)), 1440p or 1080p output. |
 
 **On a PS5 Pro?** Check out [ps5-mvfg](https://github.com/Swordpdf/ps5-mvfg) by Sword, with 40 → 120 frame generation for the Pro.
 
@@ -123,10 +123,7 @@ The pack is made for your copy and for this version of LILFORKgen. **Do not shar
 
 ## HDR
 
-Nothing to set up: if HDR is on in the PS5 settings, LILFORKgen just works in HDR (10-bit, the same picture the game outputs).
-
-- In HDR the game does not provide its motion vectors, so only the **Performance** preset is available: the character and subtitle fixes. In HDR the character fix keeps her animation at 30 while the scenery runs at 60.
-- Turning HDR on while the game is already running does not give real HDR: the console only converts the picture.
+**HDR is not supported.** In HDR the PS5 always sends 4K to the screen, and LILFORKgen only supports 1440p and 1080p output, for stability. When the game starts in HDR, frame generation does not start, the game keeps running at 30 FPS, and a notification asks you to turn HDR off (PS5 settings > Screen and video > Video output > HDR: Off) and restart the game.
 
 ## Known issues
 
@@ -137,7 +134,6 @@ Nothing to set up: if HDR is on in the PS5 settings, LILFORKgen just works in HD
 - **Hair** can still look a little soft in motion; the game gives no motion vectors for it.
 - Firmware 9.60: generated frames may never reach the screen (not fixed yet).
 - **The 1440p and 1080p outputs still have display bugs from the original project:** the in-game phone screen fills only part of the phone, 3D prompts are out of place, and the map pointer is off center. These are not fixed yet.
-- **HDR:** in HDR the PS5 always outputs 4K. At 1080p the game then stays at 4K output; at 1440p it renders at 1440p inside a 4K screen. Use SDR to get a real 1440p or 1080p output.
 
 ## Reporting a problem
 

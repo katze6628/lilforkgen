@@ -1353,7 +1353,10 @@ int main(void) {
   }
   if (g_guard_msg != -2) fprintf(f, "protecao: a montagem do tipo %d caiu na sessao anterior; voltando para o modo %d\n", g_guard_msg, g_set.modo);
   guard_set(s.pipe_kind);
-  int ok = s.stage == 3 && g_stg ? pipe_upload(pid, f, &s) : 0;
+  /* (LILFORKgen) sem HDR: em HDR o PS5 manda sempre 4K para a tela, e o LILFORKgen so suporta 1440p/1080p (estabilidade).
+   * A frame gen nao monta: o mesmo caminho de qualquer outra recusa, o jogo segue a 30 FPS e o aviso diz o motivo. */
+  if (g_hdr) { fprintf(f, "HDR: nao suportado no LILFORKgen (so SDR 1440p/1080p), frame gen nao monta\n"); g_why = " - HDR is not supported: turn HDR off in the PS5 settings and restart the game"; }
+  int ok = s.stage == 3 && g_stg && !g_hdr ? pipe_upload(pid, f, &s) : 0;
   if (ok && MODE == 1) {
     uint32_t mark = 0;
     uint32_t prog = 0, lastprog = 0;
