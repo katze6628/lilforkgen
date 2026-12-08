@@ -1,7 +1,5 @@
 # LILFORKgen
 
-# LILFORKgen
-
 ## Warning
 
 **This fork is vibe-coded. Use it entirely at your own risk.**
