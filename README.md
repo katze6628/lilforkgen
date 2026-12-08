@@ -2,7 +2,7 @@
 
 > [!WARNING]
 > **This fork is vibe-coded. Use it entirely at your own risk.**
-> The changes in LILFORKgen were written with an AI assistant (Claude) and have **not been built or tested on a PS5** before being pushed. They can freeze the game, crash or kernel-panic the console, corrupt saves or break your jailbreak setup. Back up your saves, test offline only, and do not use it if you are not prepared to recover your console yourself. There is **no warranty** of any kind (GPL-3.0, sections 15 and 16).
+> The changes in LILFORKgen were written with an AI assistant (Claude) and are **not tested on a PS5 before being pushed**. They can freeze the game, crash or kernel-panic the console, corrupt saves or break your jailbreak setup. Back up your saves, test offline only, and do not use it if you are not prepared to recover your console yourself. There is **no warranty** of any kind (GPL-3.0, sections 15 and 16).
 
 **Light, stable 60 FPS frame generation for a PS5 game, running fully on the console.**
 
@@ -18,6 +18,13 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **Few choices:** one generator, one preset, two output resolutions. Fixed values that are known to work replace switches that could be set wrong; what LILFORKgen always does is listed here in the README instead of in the menu.
 - **Less code, less risk:** every line that is not there cannot crash, leak or conflict with another patch.
 - **Leave the rest alone:** what is not about frame generation stays as the game (or another patch such as VI-Patch) has it.
+
+## Test status
+
+| Build | Status |
+| --- | --- |
+| Up to [`c8125a2`](https://github.com/katze6628/lilforkgen/commit/c8125a247113de8de24d98be33f17825cc720cda) ([Actions build](https://github.com/katze6628/lilforkgen/actions/runs/48090215031)) | **The in-game menu is tested on a base PS5 (firmware 13.60) and works.** |
+| Later commits | Not tested yet. |
 
 ## What is different from LPZ Framegen
 
