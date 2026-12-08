@@ -2,9 +2,9 @@
 # U.S. National Bureau of Standards, 1967). No font file and no font license needed.
 #   python3 -I mkfont.py      (needs Pillow)
 # Writes:
-#   ../mihawk/menu_font.h  - panel menu glyphs (ASCII 32..126, 8-bit coverage) in 9 sizes
+#   ../gen/menu_font.h  - panel menu glyphs (ASCII 32..126, 8-bit coverage) in 9 sizes
 #   font.bin               - old text menu font: 192 cells of 16x32 (ASCII 32..127, Latin-1 160..255; only ASCII and the
-#                            middle dot are drawn); mihawk/build.sh turns it into font_bin.h (same size and layout as before)
+#                            middle dot are drawn); gen/main.c includes it as into font_bin.h (same size and layout as before)
 # The strokes are drawn 4x larger with round ends and scaled down, which gives smooth (anti-aliased) edges.
 import os
 from PIL import Image, ImageDraw
@@ -84,7 +84,7 @@ def panel_fonts(fonts):
     for name, _, asc, desc, size in out:
         L.append('static const struct mf_font %s = {%s_G, %d, %d, %d};' % (name, name, asc, desc, size))
     L += ['#define MF_FIRST %d' % FIRST, '#define MF_LAST %d' % LAST, '']
-    with open(os.path.join(HERE, '..', 'mihawk', 'menu_font.h'), 'w', newline='\n') as fh:
+    with open(os.path.join(HERE, '..', 'gen', 'menu_font.h'), 'w', newline='\n') as fh:
         fh.write('\n'.join(L))
     print('menu_font.h: %d bytes of glyphs' % len(data))
 

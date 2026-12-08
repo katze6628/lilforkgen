@@ -2,14 +2,14 @@
 # LILFORKgen: the shaders that depend on the output size, compiled for a 2560x1440 (or 1920x1080) swapchain
 # (gfx1030 wave32, RADV with RADV_FORCE_FAMILY=navi21). Writes only the *_$SX files:
 #   source/vg/out/vg_{maska,maskb,maskc,guard,blur}_$SX.{bin,cache,txt}
-#   source/mihawk/{ovmenu,overlay}_$SX.{bin,cache,txt}
-# Then: cd source/mihawk && python mk_kernel_k.py ../vg/out vg_guard_$SX GDK1440 guard_k_$SX.h
+#   source/gen/{ovmenu,overlay}_$SX.{bin,cache,txt}
+# Then: cd source/gen && python mk_kernel_k.py ../vg/out vg_guard_$SX GDK1440 guard_k_$SX.h
 # Rodar no WSL/Linux: bash source/shaders/compile1440.sh
 set -e
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 T=$(mktemp -d)
-cp -r "$SRC/vg" "$SRC/mihawk" "$SRC/shaders" "$T/"
-sed -i 's/\r$//' "$T"/vg/*.comp "$T"/vg/common.glsl "$T"/mihawk/*.comp
+cp -r "$SRC/vg" "$SRC/gen" "$SRC/shaders" "$T/"
+sed -i 's/\r$//' "$T"/vg/*.comp "$T"/vg/common.glsl "$T"/gen/*.comp
 export RADV_PERFTEST=cswave32 RADV_FORCE_FAMILY=navi21 VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json
 OW=${1:-2560}; OH=${2:-1440}; SX=${3:-1440}; OVS=${4:-0.6667}   # (1080p) bash compile1440.sh 1920 1080 1080 0.5
 D="-DOUT_W=$OW -DOUT_H=$OH"
@@ -26,9 +26,9 @@ c "$SRC/vg/out" vg_maskb_$SX $T/vg_maskb.spv 7 8 ""
 c "$SRC/vg/out" vg_maskc_$SX $T/vg_maskc.spv 7 8 ""
 c "$SRC/vg/out" vg_guard_$SX $T/vg_guard.spv 0,2,2,2,2,2,2,7,7,3,7 8 ""
 c "$SRC/vg/out" vg_blur_$SX  $T/vg_blur.spv  2,2,7,7,3,2 8 ""
-cd "$T/mihawk"
+cd "$T/gen"
 glslangValidator -V $D ovmenu.comp -o $T/ovmenu.spv > /dev/null
-c "$SRC/mihawk" ovmenu_$SX $T/ovmenu.spv 3,7,7 0 ""
+c "$SRC/gen" ovmenu_$SX $T/ovmenu.spv 3,7,7 0 ""
 glslangValidator -V -DOVS=$OVS overlay.comp -o $T/overlay.spv > /dev/null   # FPS counter at 2/3 (4K pixels -> 1440p)
-c "$SRC/mihawk" overlay_$SX $T/overlay.spv 3 12 ""
+c "$SRC/gen" overlay_$SX $T/overlay.spv 3 12 ""
 rm -rf "$T"

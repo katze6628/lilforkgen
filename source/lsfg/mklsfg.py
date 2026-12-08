@@ -32,7 +32,7 @@ SID = (lambda s: s - 23 if QUALITY and s >= 280 else s)
 cd = lambda a, b: -(-a // b)
 
 # ---- kernels
-MIHAWK = os.path.join(HERE, '..', 'mihawk')
+MIHAWK = os.path.join(HERE, '..', 'gen')
 EXTRA = {'overlay': (3, [3]), 'menu': (0, [3, 7]), 'ovmenu': (0, [3, 7, 7]), 'boxcopy': (6, [3, 3]), 'raw32': (2, [3, 3]), 'rawmv': (2, [2, 3]), 'rawdp': (2, [2, 3]), 'down4k': (0, [3, 3]), 'rawcol': (2, [2, 3]), 'rawmvf': (2, [2, 3]), 'rawdpf': (2, [2, 3]), 'vg_clear': (2, [7, 7, 7]), 'vg_ext': (2, [2, 2, 2, 2, 7]), 'vg_splat1': (2, [2, 2, 7, 7]), 'vg_splat2': (2, [2, 2, 7, 7, 7]), 'vg_fill_fg': (2, [2, 7, 7, 7]), 'vg_fill_32': (2, [2, 7, 7, 7]), 'vg_fill_16': (2, [2, 7, 7, 7]), 'vg_fill_8': (2, [2, 7, 7, 7]), 'vg_fill_4': (2, [2, 7, 7, 7]), 'vg_fill_2': (2, [2, 7, 7, 7]), 'vg_fill_1': (2, [2, 7, 7, 7]), 'vg_compose': (2, [0, 2, 2, 2, 2, 2, 2, 7, 7, 3]), 'vg_hybrid': (2, [0, 2, 2, 2, 2, 2, 2, 7, 7, 3]), 'vg_guard': (2, [0, 2, 2, 2, 2, 2, 2, 7, 7, 3, 7]), 'vg_blur': (2, [2, 2, 7, 7, 3, 2]), 'vg_maska': (2, [0, 2, 2, 2, 7, 7]), 'vg_maskb': (2, [7]), 'vg_maskc': (2, [7]), 'vg_pers': (2, [0, 2, 2, 2, 2, 2, 2, 7, 3]), 'vg_savedp': (2, [2, 3]), 'reccol': (2, [2, 3])}           # kernels do LPZ (contador, menu): push dwords, tipos
 VGDIR = os.path.join(HERE, '..', 'vg', 'out')
 # kernels cujo codigo depende do tamanho da saida: versoes 1440p (mesmas ligacoes e push)
@@ -258,7 +258,7 @@ if VG:     # frame gen com os vetores e a profundidade do jogo (-20, -21: descri
     CAPW, CAPH = 1600, 1000
     VG_TAIL = lambda: V('vg_savedp', [T(-21), S(PREVD)])
 WINIT = None
-if MIHAWKG:   # o MihawkGen (rede neural de fluxo, fg/mihawk/mkpipe.py) gera o quadro no lugar do Lossless
+if MIHAWKG:   # o MihawkGen (rede neural de fluxo, removed from LILFORKgen) gera o quadro no lugar do Lossless
     import runpy
     mp = runpy.run_path(os.path.join(MIHAWK, 'mkpipe.py'))
     passes.clear(); del images[3:]; CAP = []; kernels.clear(); kidx.clear()   # sem nenhum kernel do Lossless

@@ -1,4 +1,4 @@
-/* LILFORKgen PC tests: settings and menu logic (source/mihawk/menu_logic.h) compiled for the PC.
+/* LILFORKgen PC tests: settings and menu logic (source/gen/menu_logic.h) compiled for the PC.
  * Run with tests/run.sh. They use a real /data/lfg/config.txt, so run them in CI or a throwaway machine. */
 #include <stdint.h>
 #include <stdio.h>
@@ -8,9 +8,9 @@
 #include <sys/stat.h>
 #include <ps5/kernel.h>
 #define NO_LSFG
-#include "../source/mihawk/state.h"
+#include "../source/gen/state.h"
 static void notify(const char *m) { (void)m; }
-#include "../source/mihawk/menu_logic.h"
+#include "../source/gen/menu_logic.h"
 
 static int fails, checks;
 #define CHECK(c, ...) do { checks++; if (!(c)) { fails++; printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)

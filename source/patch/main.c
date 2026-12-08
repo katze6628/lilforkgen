@@ -278,7 +278,7 @@ static int apply_saida(pid_t pid, int out) {   /* frozen, before the swapchain e
  * exactly the bytes of the supported version (PPSA38500 01.002.001/002). Before, the pool could be written and only then the
  * registration call (CAVE_HOOK) refused, leaving the game half changed. Now: everything matches or nothing is written. */
 static int game_fingerprint_ok(pid_t pid) {
-  static const uint8_t HOOK_ORIG[5] = {0xe8, 0xd0, 0x70, 0xa4, 0x00};   /* frame gen hook (mihawk/main.c ORIG at BASE+0x852213b) */
+  static const uint8_t HOOK_ORIG[5] = {0xe8, 0xd0, 0x70, 0xa4, 0x00};   /* frame gen hook (gen/main.c ORIG at BASE+0x852213b) */
   uint8_t b[8];
   for (int i = 0; i < 10; i++) { uint64_t v = 0;
     if (kernel_proc_copyout(pid, BASE + POOL_RVAS[i], &v, 8) || v != POOL_STOCK) { fprintf(g_log, "check: pool location %d = %#lx\n", i, v); return 0; } }

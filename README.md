@@ -59,12 +59,12 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **Offline, one build:** the network code is **not in the file at all**: no browser menu on port 7979, no GitHub version check, no *Report a problem*. There is only one build (the old `PROFILE=upstream` variant with the browser menu is gone). The only connection left is the local one to elfldr on the console itself (127.0.0.1:9021), used to start the frame generation part. Everything is set from the in-game menu.
 - **No player ID:** the random ID (`id.txt`) is gone and an old one is deleted. Logs no longer contain an ID or an IP address; they keep only the firmware version (needed to find compatibility problems) and never leave the PS5.
 - **Smaller logs:** `LFG_LOG.txt` rolls over at 512 KB (was 2 MB), with one previous log kept.
-- **All-or-nothing game check:** before writing anything, boot3 checks that every place it and the frame generation will change still has the exact bytes of the supported game version. If one does not match (other game version, another patch), nothing at all is written and the game runs at 30 FPS. Before, a few changes could already be written before a later check failed.
+- **All-or-nothing game check:** before writing anything, the game patch (`source/patch`) checks that every place it and the frame generation will change still has the exact bytes of the supported game version. If one does not match (other game version, another patch), nothing at all is written and the game runs at 30 FPS. Before, a few changes could already be written before a later check failed.
 
 **Lighter**
 - **1.5 MB instead of 8.6 MB:** the MihawkGen weights were stored four times in the file; they are removed, and so is all the rest of MihawkGen (its pipeline, about 140 shader files and the code that built it).
 - **7 MB less memory for the menu:** the menu is drawn straight into its own buffer instead of through a second 7 MB copy.
-- **Unused code removed:** `ptwalk.c`; all code for *Report a problem* and the player ID; the GitHub version check; the frame capture and 60 s recording debug tools (the `capturar` and `gravar` trigger files do nothing any more); the old debug tools `rescue.c` and `le3.c`; leftover build files; the two comparison GIFs (11 MB) that nothing used; the "snapshot" test mode, switching between generators while playing, the "extra frame" for a 4th display buffer, the HDR test switches and the debug switch files `sem_vsync`, `sem_piso`, `diag_texturas`, `quadro_extra`, `hdr_sem_guard` and `hdr_com_vetores` (they do nothing any more and are deleted on the first start); the unused boot3 test builds (4th buffer, skip intro, wait forever); the 4K copies of Guard and the FPS counter (4K output is refused anyway). `config.txt` now only holds the settings LILFORKgen still uses; older keys are ignored and dropped.
+- **Unused code removed:** `ptwalk.c`; all code for *Report a problem* and the player ID; the GitHub version check; the frame capture and 60 s recording debug tools (the `capturar` and `gravar` trigger files do nothing any more); the old debug tools `rescue.c` and `le3.c`; leftover build files; the two comparison GIFs (11 MB) that nothing used; the "snapshot" test mode, switching between generators while playing, the "extra frame" for a 4th display buffer, the HDR test switches and the debug switch files `sem_vsync`, `sem_piso`, `diag_texturas`, `quadro_extra`, `hdr_sem_guard` and `hdr_com_vetores` (they do nothing any more and are deleted on the first start); the unused game patch test builds (4th buffer, skip intro, wait forever); the 4K copies of Guard and the FPS counter (4K output is refused anyway). `config.txt` now only holds the settings LILFORKgen still uses; older keys are ignored and dropped.
 
 **Project**
 - **Shorter credits:** LILFORKgen is presented as *based on LPZ Framegen*, and the credits list only people whose code is actually included (plus the builder's bundled libraries). Thanks for ideas or tools without included code are gone.
@@ -198,15 +198,15 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lfg/` folder (a
 
 `source/` has everything needed to rebuild the payloads and the builder (no Lossless Scaling code or data):
 
-- `source/menu`: the menu font data (`hershey.txt`, public domain) and `mkfont.py`, which writes `source/mihawk/menu_font.h` and `font.bin` from them (`python3 mkfont.py`, needs Pillow).
-- `source/mihawk`: the injector (`main.c`, menu, GPU command lists) and the in-game blob.
+- `source/menu`: the menu font data (`hershey.txt`, public domain) and `mkfont.py`, which writes `source/gen/menu_font.h` and `font.bin` from them (`python3 mkfont.py`, needs Pillow).
+- `source/gen`: the frame generation injector (`main.c`, menu, GPU command lists) and the in-game blob.
 - `source/vg`: Guard, the block mask, the motion blur and the game-vector shaders (`*.comp`; compiled binaries in `vg/out`).
 - `source/lsfg`: builds the GPU sequence. The Lossless pack: `LSFG_PSBC=1 LSFG_GUARD=1 LSFG_PACK=1` (what the builder runs).
-- `source/boot3`: prepares the game at launch (third display buffer and memory, resolution, lighter graphics, motion blur off, close fix).
-- `source/auto`: the resident launcher. It embeds the other two payloads: build boot3 and the injector first, then the launcher with `-DBOOT3_ELF=<path> -DMIHAWK_ELF=<path>`.
+- `source/patch`: prepares the game at launch (third display buffer and memory, resolution, lighter graphics, motion blur off, close fix).
+- `source/launcher`: the resident launcher. It embeds the other two payloads: build `patch` and `gen` first, then the launcher with `-DPATCH_ELF=<path> -DGEN_ELF=<path>` (`build.sh` does all three).
 - `source/packer`: the Lossless Builder. `opengnm-psbc` (SPIR-V to PS5 shader compiler) is compiled to WebAssembly with Emscripten (`build_wasm.sh`, with the OS-only adjustments in `patch_psbc_wasm.py`); `make_bundle.py` packs the scripts and LILFORKgen's own shaders for the page.
 
-Shaders are compiled for gfx1030 with Mesa RADV. The payloads build with the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk): set `PS5_PAYLOAD_SDK` and compile the injector with `-DMODE=2 -DAUTO -DNO_LSFG`.
+Shaders are compiled for gfx1030 with Mesa RADV. The payloads build with the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk): set `PS5_PAYLOAD_SDK` and run `./build.sh`.
 
 ## Credits and license
 

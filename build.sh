@@ -2,7 +2,7 @@
 # LILFORKgen: builds the payload with the ps5-payload-sdk.
 #   PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh            -> out/lilforkgen.elf
 # One build, no variants: offline, one game session, stable defaults.
-# Steps: boot3 (prepares the game) and the injector (frame gen) first, then the launcher that embeds both.
+# Steps: source/patch (prepares the game) and source/gen (frame gen) first, then source/launcher, which embeds both.
 set -eu
 S="${PS5_PAYLOAD_SDK:?set PS5_PAYLOAD_SDK to your ps5-payload-sdk folder}"
 CC="$S/bin/prospero-clang"
@@ -13,7 +13,7 @@ CFLAGS="-O2 -Wall -Werror=implicit-function-declaration -Werror=return-type -Wer
 LIBS="-lSceLibcInternal -lSceNet -lSceNotification -lSceRegMgr -lkernel_web"
 mkdir -p "$OUT"
 echo "== LILFORKgen $VERSION"
-echo "-- boot3";    (cd "$ROOT/source/boot3"  && $CC $CFLAGS -o "$OUT/boot3.elf" main.c $LIBS)
-echo "-- injector"; (cd "$ROOT/source/mihawk" && $CC $CFLAGS -o "$OUT/mihawk.elf" main.c $LIBS)
-echo "-- launcher"; (cd "$ROOT/source/auto"   && $CC $CFLAGS -DBOOT3_ELF="$OUT/boot3.elf" -DMIHAWK_ELF="$OUT/mihawk.elf" -o "$OUT/lilforkgen.elf" main.c $LIBS)
+echo "-- patch";    (cd "$ROOT/source/patch"    && $CC $CFLAGS -o "$OUT/patch.elf" main.c $LIBS)
+echo "-- gen";      (cd "$ROOT/source/gen"      && $CC $CFLAGS -o "$OUT/gen.elf" main.c $LIBS)
+echo "-- launcher"; (cd "$ROOT/source/launcher" && $CC $CFLAGS -DPATCH_ELF="$OUT/patch.elf" -DGEN_ELF="$OUT/gen.elf" -o "$OUT/lilforkgen.elf" main.c $LIBS)
 ls -l "$OUT"

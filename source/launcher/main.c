@@ -43,13 +43,13 @@ static intptr_t sym(pid_t pid, const char *lib, const char *name) {
 #include <arpa/inet.h>
 static FILE *g_log;
 static void logf2(const char *msg) { if (g_log) { fprintf(g_log, "[launcher] %s\n", msg); fflush(g_log); } }
-/* the two embedded payloads (paths passed by the build: -DBOOT3_ELF / -DMIHAWK_ELF) */
+/* the two embedded payloads (paths passed by the build: -DPATCH_ELF / -DGEN_ELF) */
 #define STR2(x) #x
 #define STR(x) STR2(x)
 #define EMBED(name, file) __asm__(".section .rodata\n.balign 16\n.global " #name "\n" #name ":\n.incbin \"" file "\"\n" \
   ".global " #name "_end\n" #name "_end:\n.previous\n"); extern const unsigned char name[], name##_end[];
-EMBED(elf_boot3, STR(BOOT3_ELF))
-EMBED(elf_mihawk, STR(MIHAWK_ELF))
+EMBED(elf_patch, STR(PATCH_ELF))
+EMBED(elf_gen, STR(GEN_ELF))
 /* sends an ELF (from memory) to the local loader (elfldr) */
 static int launch(const unsigned char *p, const unsigned char *end) {
   int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) return -2;
@@ -106,8 +106,8 @@ static int unlocker_running(void) {
 }
 #include <time.h>
 #include <sys/time.h>
-#include "../mihawk/state.h"
-#include "../mihawk/menu_logic.h"   /* the same menu as in the game, for the page */
+#include "../gen/state.h"
+#include "../gen/menu_logic.h"   /* the same menu as in the game, for the page */
 /* (v1.2.1) first run of a new version: old test/diagnostic files in /data/lfg change the behaviour
  * (no vsync, recordings...) and a config from old versions can hold values that break things (65/67%).
  * Deletes the test files and writes the config again, already fixed. */
@@ -220,7 +220,7 @@ int main(void) {
     { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q); }   /* (0042) boot3 always quiet on "ready": the launcher gives the notification */
     remove("/data/lfg/boot3_avisou");                                       /* (0042) failure already notified: only for this cycle */
     if (lpz_framegen_running()) { logf2("LPZ Framegen is running too: stopping, nothing applied"); notify(LPZ_BOTH_MSG); break; }
-    int r = launch_retry(elf_boot3, elf_boot3_end, 10, -1);   /* (0058) */
+    int r = launch_retry(elf_patch, elf_patch_end, 10, -1);   /* (0058) */
     snprintf(line, sizeof line, "cycle %d: boot3 started rc=%d", ciclo, r); logf2(line);
     if (r) { if (find_game() > 0) last_pid = find_game(); idle(10); continue; }
     /* 2. wait for the game to open and the 3rd buffer to be registered */
@@ -232,7 +232,7 @@ int main(void) {
       for (;;) { pid = find_game(); if (pid > 0) break; idle(1);
         if (!lpz_power_ok()) { t0 = time(NULL); continue; }   /* (0070) does not start boot3 in rest mode; counts again after waking up */
         if (time(NULL) - t0 >= 601) { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q);   /* (0035) no notification */
-          r = launch(elf_boot3, elf_boot3_end); t0 = time(NULL);
+          r = launch(elf_patch, elf_patch_end); t0 = time(NULL);
           snprintf(line, sizeof line, "cycle %d: 10 min without the game, boot3 started again rc=%d", ciclo, r); logf2(line); } } }
     int ok = 0;
     /* safety net: boot3 freezes the game (SIGSTOP) to apply the fixes; if it dies in the middle, the game
@@ -269,7 +269,7 @@ int main(void) {
     } else if (ok) {
       idle(8);                                     /* deixa a abertura assentar */
       if (find_game() == pid) {
-        r = launch_retry(elf_mihawk, elf_mihawk_end, 30, pid);   /* (0058) */
+        r = launch_retry(elf_gen, elf_gen_end, 30, pid);   /* (0058) */
         snprintf(line, sizeof line, "cycle %d: frame gen started rc=%d", ciclo, r); logf2(line);
       }
     } else {

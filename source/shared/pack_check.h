@@ -1,5 +1,5 @@
 /* LILFORKgen - quick check of /data/lfg/lossless.pack in the launcher, before the game starts.
- * Same rules as lp_pack_load (mihawk/lsfg_build.h): magic, ABI, size == header, and the 1440p and 1080p parts that
+ * Same rules as lp_pack_load (gen/lsfg_build.h): magic, ABI, size == header, and the 1440p and 1080p parts that
  * sit inside the 4K head (the head's "reserved" says where they start; each part's "reserved" is its height).
  * Only reads the file. Returns 1 when the pack is usable at 1440p and 1080p, else 0 with a short reason in 'why'. */
 #pragma once
