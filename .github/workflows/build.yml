@@ -11,6 +11,16 @@ permissions:
   contents: read
 
 jobs:
+  tests:
+    # PC tests of the menu and settings logic (tests/run.sh). No PS5 involved.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Allow the tests to write /data/lpz
+        run: sudo mkdir -p /data/lpz && sudo chown -R "$USER" /data
+      - name: Run tests
+        run: CC=gcc tests/run.sh
+
   build:
     runs-on: ubuntu-24.04
     strategy:

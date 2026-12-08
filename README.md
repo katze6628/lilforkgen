@@ -43,6 +43,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings and logs stay in `/data/lpz/`, so your existing settings keep working. **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
 - **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
+- **PC tests for the menu and settings:** `tests/run.sh` checks on a PC, for both build profiles, that old settings land inside LILFORKgen's scope (1440p/1080p, Lossless only, no network in the offline build), that saving and loading keeps your choices, that no ID is written, and that the menu only toggles 1440p/1080p. They run in GitHub Actions on every push. They test the logic, not the game or the PS5.
 - **Repository:** [github.com/katze6628/lilforkgen](https://github.com/katze6628/lilforkgen).
 - **Problem reports** go to the issues of this fork, not to Lilpez.
 
