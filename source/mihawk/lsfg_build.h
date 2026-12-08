@@ -366,7 +366,7 @@ static uint32_t lp_build_dbl(uint32_t *w, int k, uint32_t *ov) {
   #define TBL4(i) (g_va + MH_OFF_DBL_TABLES + ((uint64_t)k * g_lp->npasses + (i)) * (uint64_t)g_lp->table_sz)
   for (uint32_t i = 0; i < g_lp->npasses; i++) {
     const struct lp_pass *p = &g_lp->passes[i];
-    if (p->mode == 4) continue;                          /* so contador+menu (lista "so o jogo") */
+    if (p->mode == 4) continue;                          /* so contador+menu (lista "game only") */
     if (lp_ov_skip(p)) continue;                         /* (0019) */
     if (p->mode == 8 && g_vg_stage >= 2) continue;
     if (p->mode == 9 && g_vg_stage < 2) continue;
@@ -410,7 +410,7 @@ static int lp_dbl_setup(pid_t pid, FILE *f, struct mh_state *s) {
   s->dbl_words[0] = s->dbl_words[1] = 0; memset(s->dbl_ov, 0, sizeof s->dbl_ov);
   if (!g_gen2 || !g_lp->xpush) return 0;
   uint64_t tb = 2ULL * g_lp->npasses * g_lp->table_sz;
-  if (MH_OFF_DBL_TABLES + tb > g_lp->off_images || MH_OFF_DBL < g_lp->off_ui + 4096 + FONT_LEN) { fprintf(f, "quadro extra: sem espaco na alocacao\n"); return 0; }
+  if (MH_OFF_DBL_TABLES + tb > g_lp->off_images || MH_OFF_DBL < g_lp->off_ui + 4096 + FONT_LEN) { fprintf(f, "extra frame: no room in the allocation\n"); return 0; }
   uint8_t *tables = calloc(1, tb), *streams = calloc(1, 2 * MH_DBL_SLOT);
   if (!tables || !streams) { free(tables); free(streams); return 0; }
   g_dbl_tbl = 1;
@@ -420,10 +420,10 @@ static int lp_dbl_setup(pid_t pid, FILE *f, struct mh_state *s) {
   uint32_t wds[2];
   for (int k = 0; k < 2; k++) wds[k] = lp_build_dbl((uint32_t *)(streams + k * MH_DBL_SLOT), k, s->dbl_ov[k]);
   int ok = wds[0] && wds[1] && wds[0] * 4 <= MH_DBL_SLOT && wds[1] * 4 <= MH_DBL_SLOT &&
-           upload(pid, g_va + MH_OFF_DBL_TABLES, tables, tb, f, "tabelas4") == 0 &&
-           upload(pid, g_va + MH_OFF_DBL, streams, 2 * MH_DBL_SLOT, f, "duplas") == 0;
+           upload(pid, g_va + MH_OFF_DBL_TABLES, tables, tb, f, "tables4") == 0 &&
+           upload(pid, g_va + MH_OFF_DBL, streams, 2 * MH_DBL_SLOT, f, "double") == 0;
   free(tables); free(streams);
-  fprintf(f, "quadro extra: listas duplas %u %u palavras ok=%d\n", wds[0], wds[1], ok);
+  fprintf(f, "extra frame: double lists %u %u words ok=%d\n", wds[0], wds[1], ok);
   if (!ok) return 0;
   s->dbl_words[0] = wds[0]; s->dbl_words[1] = wds[1]; s->off_dbl = MH_OFF_DBL;
   return 1;

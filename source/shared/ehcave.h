@@ -53,10 +53,10 @@ static int eh_main_obj(pid_t pid, struct eh_obj *o) {
 /* VA del inicio de la cueva (16 alineado), o 0 si no se puede garantizar. No escribe nada. */
 static uint64_t eh_cave_base(pid_t pid, FILE *log) {
   struct eh_obj o; memset(&o, 0, sizeof o);
-  if (eh_main_obj(pid, &o)) { if (log) fprintf(log, "eh-cave: modulo principal no encontrado\n"); return 0; }
+  if (eh_main_obj(pid, &o)) { if (log) fprintf(log, "eh-cave: main module not found\n"); return 0; }
   uint64_t ehe = o.eh_frame + o.eh_frame_size;
   if (!o.eh_frame || o.eh_frame_size < EH_MIN_SIZE || o.eh_frame < o.mapbase || ehe > o.mapbase + o.mapsize) {
-    if (log) fprintf(log, "eh-cave: .eh_frame no valido (%#lx +%#lx, mapa %#lx +%#lx)\n", o.eh_frame, o.eh_frame_size, o.mapbase, o.mapsize);
+    if (log) fprintf(log, "eh-cave: .eh_frame not valid (%#lx +%#lx, map %#lx +%#lx)\n", o.eh_frame, o.eh_frame_size, o.mapbase, o.mapsize);
     return 0;
   }
   uint64_t base = (ehe - EH_TAIL_KEEP - EH_SPAN) & ~0xFULL;

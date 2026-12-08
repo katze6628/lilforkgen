@@ -28,14 +28,14 @@ static void rt_procs(char *out, size_t n, int *game_stat) {
     int pl = strstr(k->ki_comm, ".elf") || !strcmp(k->ki_comm, "payload.elf");
     if (!pl || !strncmp(k->ki_comm, "Sce", 3) || strstr(k->ki_comm, "orbis_") || strstr(k->ki_comm, "AgcCompositor") ||
         strstr(k->ki_comm, "fs_cleaner") || strstr(k->ki_comm, "webrtc")) continue;
-    int w = snprintf(out + o, n - o, "%d:%s%s ", k->ki_pid, k->ki_comm, k->ki_stat == 4 ? "(parado)" : "");
+    int w = snprintf(out + o, n - o, "%d:%s%s ", k->ki_pid, k->ki_comm, k->ki_stat == 4 ? "(stopped)" : "");
     if (w < 0 || (size_t)w >= n - o) break; o += (size_t)w; }
   free(b);
 }
 static void *rt_thread(void *arg) {
   (void)arg;
   FILE *f = fopen("/data/lfg/repouso_trace.txt", "a"); if (!f) return NULL;
-  fprintf(f, "===== rastro do repouso (%s) inicio=%ld abertas=%d =====\n", LPZ_VERSION, (long)time(NULL), g_pw_open); fflush(f);
+  fprintf(f, "===== rest mode trace (%s) start=%ld readable=%d =====\n", LPZ_VERSION, (long)time(NULL), g_pw_open); fflush(f);
   uint64_t lv[2] = {~0ull, ~0ull}; int lrc[2] = {1, 1}, lgs = -2; char lp[1024] = "", cp[1024]; int tick = 0;
   for (;;) {
     uint64_t v[2] = {0, 0}; int rc[2] = {-1, -1};

@@ -467,7 +467,7 @@ static uint32_t g_taps;   /* (0020) botoes vistos pelo gancho do controle desde 
 static void menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
   uint32_t cm = COMBOS[g_set.c_menu].mask, cf = COMBOS[g_set.c_fg].mask;
   uint32_t cm2 = (cm & BT_L1) ? (BT_L3 | BT_R3 | BT_RIGHT) : 0;   /* (v1.2.1) segundo atalho do menu, sem L1+R1 */
-  static int seen; if (!seen && b && log) { seen = 1; fprintf(log, "controle: botoes chegando (%#x)\n", b); }   /* diagnostico: menu que nao abre */
+  static int seen; if (!seen && b && log) { seen = 1; fprintf(log, "controller: buttons arriving (%#x)\n", b); }   /* diagnostico: menu que nao abre */
   uint32_t pressed = (b | g_taps) & ~g_prev_b;
   int changed = 0, live = 0;
   /* combinacoes: segurar 400 ms */
@@ -480,12 +480,12 @@ static void menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
     g_combo_fired = 1; g_menu_open = !g_menu_open; g_msg[0] = 0; g_page = 0; g_sel = 0;
     if (!g_menu_open) settings_save();
     changed = live = 1;
-    if (log) fprintf(log, "menu %s\n", g_menu_open ? "aberto" : "fechado");
+    if (log) fprintf(log, "menu %s\n", g_menu_open ? "open" : "closed");
   } else if (!g_combo_fired && g_hold_fg_ms && now_ms - g_hold_fg_ms >= 400) {
     g_combo_fired = 1; g_set.fg = !g_set.fg; settings_save();
     changed = live = 1;
     notify(g_set.fg ? "LILFORKgen: 60 FPS ON" : "LILFORKgen: 60 FPS OFF (30 FPS)");
-    if (log) fprintf(log, "atalho: frame gen %d\n", g_set.fg);
+    if (log) fprintf(log, "shortcut: frame gen %d\n", g_set.fg);
   } else if (g_menu_open && !(b & (BT_L1 | BT_R1 | BT_L3 | BT_R3))) {   /* (com os botoes do atalho apertados, nao navega) */
     /* navegacao (com repeticao ao segurar cima/baixo) */
     uint32_t nav = pressed;
@@ -502,7 +502,7 @@ static void menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
       if (g_page) { g_page = 0; g_sel = IT_ADV; changed = 1; }
       else { g_menu_open = 0; settings_save(); changed = live = 1; }
     }
-    if (!g_menu_open && log) fprintf(log, "menu fechado (salvo)\n");
+    if (!g_menu_open && log) fprintf(log, "menu closed (saved)\n");
   }
   g_prev_b = b;
   if (live) apply_live(pid);

@@ -17,11 +17,11 @@ static void lpz_power_open(FILE *log) {
   static const char *const names[2] = {"SceSystemStateMgrInfo", "SceSystemStateMgrStatus"};
   int rc[2];
   for (int i = 0; i < 2; i++) { rc[i] = sceKernelOpenEventFlag(&g_pw_ef[i], names[i]); if (!rc[i]) g_pw_open |= 1 << i; }
-  if (log) fprintf(log, "repouso: flags do sistema info=%#x status=%#x (%s)\n", (unsigned)rc[0], (unsigned)rc[1],
-                   g_pw_open == 3 ? "o LPZ se desliga antes de o PS5 suspender" : "nao abriram: segue como antes");
+  if (log) fprintf(log, "rest mode: system flags info=%#x status=%#x (%s)\n", (unsigned)rc[0], (unsigned)rc[1],
+                   g_pw_open == 3 ? "LILFORKgen turns off before the PS5 suspends" : "not readable: continuing as before");
 }
 /* (0073) aviso falso: as mascaras vieram de dois consoles (FW 12.00 e 13.60). Num console onde esses bits ficam ligados
- * jogando, o LPZ ficava parado para sempre (boot3 sem achar o jogo, frame gen e menu em pausa: "o menu nao abre" no v1.3.5).
+ * jogando, o LPZ ficava parado para sempre (boot3 sem achar o jogo, frame gen e menu em pausa: "the menu does not open" no v1.3.5).
  * Duas travas: (1) so vale um "suspendendo" depois de ter visto o sistema normal ao menos uma vez; se as primeiras leituras
  * ja dizem suspendendo, esse firmware fala outra lingua e o sinal e desligado (como antes do 0070).
  * (2) lpz_power_false_alarm(): o injetor chama quando o jogo NAO congelou 3 s depois do aviso; os bits ligados naquele
