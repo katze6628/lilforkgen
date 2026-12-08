@@ -1,6 +1,6 @@
 /* Menoli - menu de configuracao da frame gen (logica no injetor; desenho no menu.comp).
  * O injetor le o controle (gancho no scePadReadState do jogo), cuida das combinacoes de 3 botoes,
- * monta o texto do menu em mh_state.ui e grava as escolhas em /data/lpz/config.txt.
+ * monta o texto do menu em mh_state.ui e grava as escolhas em /data/lfg/config.txt.
  * Incluido em main.c (usa kernel_proc_copyin/out, MH_STATE_ADDR e a struct mh_state). */
 #pragma once
 #include <stdio.h>
@@ -73,7 +73,7 @@ static const struct preset PRESETS[] = {
 #define PRESET_CUSTOM 2
 #define PRESET_PADRAO 1   /* Performance */
 #ifdef NO_LSFG
-static int g_has_lsfg = 0;   /* versao de distribuicao: Lossless so com o pacote do jogador (/data/lpz/lossless.pack) */
+static int g_has_lsfg = 0;   /* versao de distribuicao: Lossless so com o pacote do jogador (/data/lfg/lossless.pack) */
 #else
 static int g_has_lsfg = 1;   /* Lossless disponivel (shaders do Lossless.dll do jogador) */
 #endif
@@ -102,7 +102,7 @@ static int g_hdr_guard = 1, g_no_vig = 1, g_weather = 1, g_weather_boot = 1, g_n
 static int g_hdr_guard_dummy_0004;   /* em HDR fica o gerador puro (30/11: a textura de vetores do jogo chega com LIXO em HDR; "hdr_guard=1" so para teste); "no_vignette=0": vignette do jogo (o boot3 le) */
 static int g_hdr_now = 0;                   /* o jogo esta em HDR nesta sessao (o injetor preenche) */
 /* (0041) em HDR o jogo entrega os mesmos vetores/profundidade do SDR (2304x1296, achados depois da 2a busca); a "textura com lixo"
- * de 30/11 era a 2304x1312 da abertura. Presets, Image fixes e motion blur valem em HDR como em SDR. /data/lpz/hdr_sem_vetores
+ * de 30/11 era a 2304x1312 da abertura. Presets, Image fixes e motion blur valem em HDR como em SDR. /data/lfg/hdr_sem_vetores
  * (lido ao vivo) volta ao modo antigo: so Performance, Guard sem vetores, sem blur */
 static int g_hdr_novec = 0;
 #define HDR_LIM (g_hdr_now && g_hdr_novec)
@@ -111,7 +111,7 @@ static int g_modo_saved = 0, g_fluxo_saved = 0;        /* modo/fluxo gravados: s
  * e mostra o item "Native 1440p" (desligado por padrao). saida=1440 liga a swapchain 2560x1440; nativo (padrao 1 com
  * saida=1440) tambem troca a tabela de modos de video (o jogo ve uma tela 1440p); res_1440: escala da cena em 1440p
  * (nativo: % de 2560x1440, 50..100; sem nativo: % do 4K, 50..66). -1 = nao estava no arquivo */
-static int g_tv_res;   /* (06/12) Auto: a resolucao da TV que o boot3 achou (/data/lpz/tv_res.txt), so para mostrar */
+static int g_tv_res;   /* (06/12) Auto: a resolucao da TV que o boot3 achou (/data/lfg/tv_res.txt), so para mostrar */
 static int g_saida = 1440, g_saida_boot = -1,   /* (LILFORKgen) so 1440p ou 1080p, padrao 1440p */   /* (0068) sem a chave = 4K: o Auto deixava o mapa e o celular errados nas telas 1080p (issue #98) */
        g_nativo = -1, g_res1440 = -1, g_res1080 = -1, g_saida_cb = -1, g_ui1440 = -1;   /* (1080p) saida=1080, res_1080 */
 static int g_out_res;   /* (1440p/1080p) 1440 ou 1080: saida menor que 4K nesta sessao (0 = 4K). Antes g_out1440: (1440p) saida 2560x1440 nesta sessao: o motion blur fica desligado (rastros e chuviscos no carro, captura 06/12) */
@@ -133,7 +133,7 @@ static const char *blur_off_why(void) {
 }
 __attribute__((unused)) static int res1440_pct(void) { return g_res1440 >= 50 && g_res1440 < 67 ? g_res1440 : 67; }
 
-#define CFG_PATH "/data/lpz/config.txt"
+#define CFG_PATH "/data/lfg/config.txt"
 
 static int cfg_int(const char *l, const char *key, int *out) {
   size_t n = strlen(key);
@@ -141,7 +141,7 @@ static int cfg_int(const char *l, const char *key, int *out) {
   *out = atoi(l + n + 1); return 1;
 }
 static void settings_load(void) {
-  { FILE *t = fopen("/data/lpz/tv_res.txt", "r"); if (t) { if (fscanf(t, "%d", &g_tv_res) != 1) g_tv_res = 0; fclose(t); } }   /* (06/12) Auto */
+  { FILE *t = fopen("/data/lfg/tv_res.txt", "r"); if (t) { if (fscanf(t, "%d", &g_tv_res) != 1) g_tv_res = 0; fclose(t); } }   /* (06/12) Auto */
   FILE *c = fopen(CFG_PATH, "r"); int have_preset = 0, have_blur = 0;
   if (c) {
     char l[128]; int v;
@@ -277,7 +277,7 @@ static void ui_build(void) {
     switch (g_sel) {
     case IT_FG: h1 = "Turns 30 FPS into 60 FPS."; snprintf(v, sizeof v, "Quick on/off: hold %s", COMBOS[g_set.c_fg].name); h2 = v; break;
     case IT_GEN: h1 = "Lossless: the only generator in LILFORKgen.";
-      h2 = lossless_ready() ? "Built from your own Lossless Scaling." : "Missing: copy lossless.pack to /data/lpz/"; break;
+      h2 = lossless_ready() ? "Built from your own Lossless Scaling." : "Missing: copy lossless.pack to /data/lfg/"; break;
     case IT_PRESET: h1 = "Balanced: best image.  Performance: lighter."; h2 = "Custom: your own mix in More settings."; break;
     case IT_ADV: h1 = "Custom mix, resolution, lag, FPS counter,"; h2 = "game tweaks and shortcuts."; break;
     case IT_CLOSE: h1 = "Saves your settings and closes this menu."; break;
@@ -311,7 +311,7 @@ static void ui_build(void) {
     case AV_NAT: h1 = "4K is best. 1440p/1080p: beta (map, phone)."; h2 = "Auto: what your PS5 sends. Needs a game restart."; break;
     case AV_REPORT:
 #ifdef LPZ_OFFLINE
-      h1 = "Not available: offline build, nothing leaves the PS5."; h2 = "Open an issue on GitHub with /data/lpz/LPZ_LOG.txt"; break;
+      h1 = "Not available: offline build, nothing leaves the PS5."; h2 = "Open an issue on GitHub with /data/lfg/LPZ_LOG.txt"; break;
 #else
       h1 = "Only if something went wrong: sends the LPZ log."; h2 = "No ID is sent."; break;
 #endif
@@ -423,7 +423,7 @@ static void menu_change(int page, int sel, uint32_t pressed) {
   if (!page) switch (sel) {
   case IT_FG: g_set.fg = !g_set.fg; break;
   case IT_GEN:
-    if (!lossless_ready() && g_out_res && access("/data/lpz/lossless.pack", R_OK) == 0) snprintf(g_msg, sizeof g_msg, "  Lossless at %dp: make a new lossless.pack", g_out_res);
+    if (!lossless_ready() && g_out_res && access("/data/lfg/lossless.pack", R_OK) == 0) snprintf(g_msg, sizeof g_msg, "  Lossless at %dp: make a new lossless.pack", g_out_res);
     else if (!lossless_ready()) snprintf(g_msg, sizeof g_msg, "  Lossless needs your Lossless Scaling files");
     else snprintf(g_msg, sizeof g_msg, "  Lossless is the only generator");   /* (LILFORKgen) */
     break;

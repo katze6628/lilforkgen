@@ -1,5 +1,5 @@
 /* LPZ Framegen - aviso de versao nova (v1.2.1). Pergunta ao GitHub qual e a ultima release (HTTPS pela biblioteca do proprio
- * PS5, como o exemplo http2_get do SDK) e, se for mais nova que esta, avisa e grava /data/lpz/update.txt (a pagina :7979 mostra).
+ * PS5, como o exemplo http2_get do SDK) e, se for mais nova que esta, avisa e grava /data/lfg/update.txt (a pagina :7979 mostra).
  * So AVISA: nunca baixa nem roda nada. Roda numa linha separada para nao atrasar o launcher (sem internet, so desiste). */
 #pragma once
 #include <pthread.h>
@@ -14,7 +14,7 @@ int sceHttp2GetStatusCode(int, int *);
 int sceHttp2ReadData(int, void *, size_t);
 int sceHttp2DeleteRequest(int);
 int sceHttp2DeleteTemplate(int);
-#define UPDATE_FILE "/data/lpz/update.txt"
+#define UPDATE_FILE "/data/lfg/update.txt"
 #define UPDATE_URL "https://api.github.com/repos/katze6628/lilforkgen/releases/latest"
 
 static int ver_parse(const char *s, int v[3]) {   /* "v1.2.1" -> 1 2 1 */

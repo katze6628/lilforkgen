@@ -2,7 +2,7 @@
  * Fica rodando: dispara o boot3 (espera o jogo abrir e aplica heap + 3o buffer na abertura) e,
  * quando o 3o buffer estiver registrado, dispara o MihawkGen (ligado ate o jogo fechar).
  * Um elf so: o boot3 e o MihawkGen vao embutidos aqui (.incbin) e sao enviados da memoria ao carregador local
- * (127.0.0.1:9021). Nada precisa ficar em /data/lpz/bin. */
+ * (127.0.0.1:9021). Nada precisa ficar em /data/lfg/bin. */
 #include <sys/types.h>
 #include <sys/sysctl.h>
 #include <sys/user.h>
@@ -116,35 +116,35 @@ static int unlocker_running(void) {
 #include "update_check.h"
 #endif   /* (v1.2.1) aviso de versao nova (so avisa) */
 static void web_before(void) {
-  settings_load(); g_has_lsfg = access("/data/lpz/lossless.pack", R_OK) == 0;
+  settings_load(); g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0;
 }
 static void web_after(void) {
   if (g_report_req) { g_report_req = 0; snprintf(g_msg, sizeof g_msg, "  Reports are sent while the game runs"); }
   g_modo_saved = g_set.modo; settings_save();
 }
-/* (v1.2.1) primeira vez de uma versao nova: arquivos antigos de teste/diagnostico em /data/lpz mudam o comportamento
+/* (v1.2.1) primeira vez de uma versao nova: arquivos antigos de teste/diagnostico em /data/lfg mudam o comportamento
  * (sem vsync, Guard parado em HDR, gravacoes...) e o config de versoes antigas pode ter valores que quebram (65/67%,
  * "MihawkGen sem Guard", etapa de vetores de teste). Apaga os arquivos de teste e regrava o config ja corrigido. */
 static void upgrade_clean(void) {
-  char v[32] = ""; FILE *f = fopen("/data/lpz/version.txt", "r");
+  char v[32] = ""; FILE *f = fopen("/data/lfg/version.txt", "r");
   if (f) { if (fgets(v, sizeof v, f)) v[strcspn(v, "\r\n")] = 0; fclose(f); }
   if (!strcmp(v, LPZ_VERSION)) return;
-  static const char *const junk[] = {"/data/lpz/sem_vsync", "/data/lpz/hdr_sem_guard", "/data/lpz/quadro_extra", "/data/lpz/gravar",
-    "/data/lpz/capturar", "/data/lpz/diag_texturas", "/data/lpz/ib_em_teste", "/data/lpz/modo_em_teste", "/data/lpz/update.txt"};
+  static const char *const junk[] = {"/data/lfg/sem_vsync", "/data/lfg/hdr_sem_guard", "/data/lfg/quadro_extra", "/data/lfg/gravar",
+    "/data/lfg/capturar", "/data/lfg/diag_texturas", "/data/lfg/ib_em_teste", "/data/lfg/modo_em_teste", "/data/lfg/update.txt"};
   int n = 0; for (size_t i = 0; i < sizeof junk / sizeof junk[0]; i++) if (!remove(junk[i])) n++;
-  if (!access("/data/lpz/config.txt", F_OK)) {
-    g_has_lsfg = access("/data/lpz/lossless.pack", R_OK) == 0;   /* (0067) sem isso o Lossless + Guard virava MihawkGen a cada versao nova */
+  if (!access("/data/lfg/config.txt", F_OK)) {
+    g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0;   /* (0067) sem isso o Lossless + Guard virava MihawkGen a cada versao nova */
     settings_load();                                   /* (ja corrige: resolucao ate 60%, modo sem Guard -> padrao) */
     if (!strncmp(v, "v1.3.4", 6) && g_saida == -1) g_saida = 0;   /* (0068) o Auto era o padrao da v1.3.4: volta ao 4K (mapa e celular
                                                                    * errados no 1080p/1440p nativo, issue #98); quem escolher Auto depois fica */
     g_ib = 0; g_vg_stage = 2; g_hdr_guard = 1; g_set.fluxo = 0;
     g_modo_saved = g_set.modo; g_fluxo_saved = 0; settings_save();
   }
-  f = fopen("/data/lpz/version.txt", "w"); if (f) { fprintf(f, "%s\n", LPZ_VERSION); fclose(f); }
+  f = fopen("/data/lfg/version.txt", "w"); if (f) { fprintf(f, "%s\n", LPZ_VERSION); fclose(f); }
   char line[120]; snprintf(line, sizeof line, "atualizado de %s para %s: %d arquivos de teste apagados, config revisado", v[0] ? v : "versao antiga", LPZ_VERSION, n); logf2(line);
 }
 static int g_web_want = 1;   /* a porta fica com o injetor enquanto ele roda */
-/* (correcao 0002, ideia do thegl0w) um LPZ por vez: o launcher que esta rodando carimba /data/lpz/auto.pid com o seu pid,
+/* (correcao 0002, ideia do thegl0w) um LPZ por vez: o launcher que esta rodando carimba /data/lfg/auto.pid com o seu pid,
  * o horario do boot do console e a hora, a cada 5 s. Um segundo launcher que acha um carimbo recente (menos de 15 s) do
  * mesmo boot sai sem tocar em nada. (Conferir pelo nome do processo nao funciona no console.) */
 static long boot_time(void) {
@@ -158,12 +158,12 @@ static void heartbeat(void) {   /* no maximo a cada 5 s: um arquivo de ~40 bytes
    * (Um 2o launcher so e carregado com o console acordado; o carimbo velho ate la e normal) */
   { pid_t g = find_game(); if (g > 0 && game_suspended(g)) return; }
   last = now;
-  FILE *pf = fopen("/data/lpz/auto.pid", "w"); if (pf) { fprintf(pf, "%d %ld %ld\n", getpid(), boot_time(), now); fclose(pf); }
+  FILE *pf = fopen("/data/lfg/auto.pid", "w"); if (pf) { fprintf(pf, "%d %ld %ld\n", getpid(), boot_time(), now); fclose(pf); }
 }
 /* (0042) o boot3 ja avisou o motivo (outro mod, VI-Patch): o launcher nao repete um aviso generico */
-static int boot3_warned(void) { FILE *w = fopen("/data/lpz/boot3_avisou", "r"); if (!w) return 0; fclose(w); remove("/data/lpz/boot3_avisou"); return 1; }
+static int boot3_warned(void) { FILE *w = fopen("/data/lfg/boot3_avisou", "r"); if (!w) return 0; fclose(w); remove("/data/lfg/boot3_avisou"); return 1; }
 static int another_launcher(void) {
-  FILE *pf = fopen("/data/lpz/auto.pid", "r"); int op = 0; long ob = 0, ot = 0;
+  FILE *pf = fopen("/data/lfg/auto.pid", "r"); int op = 0; long ob = 0, ot = 0;
   if (pf) { if (fscanf(pf, "%d %ld %ld", &op, &ob, &ot) != 3) op = 0; fclose(pf); }
   long now = (long)time(NULL);
   if (op > 0 && op != getpid() && ob && ob == boot_time() && now - ot >= 0 && now - ot < 15) return 1;
@@ -176,19 +176,34 @@ static void idle(int secs) {   /* espera atendendo a pagina */
     if (g_web_want && g_web < 0) web_open();
     if (g_web >= 0) web_poll(1000); else sleep(1); }
 }
+/* (LILFORKgen) own folder /data/lfg (was /data/lpz). On the first start, config.txt and lossless.pack are copied once from
+ * /data/lpz so nobody has to copy them again. /data/lpz itself is left untouched (LPZ Framegen uses it). */
+static void copy_once(const char *from, const char *to) {
+  struct stat st; if (stat(to, &st) == 0) return;
+  FILE *a = fopen(from, "rb"); if (!a) return;
+  char tmp[64]; snprintf(tmp, sizeof tmp, "%s.tmp", to);
+  FILE *b = fopen(tmp, "wb"); if (!b) { fclose(a); return; }
+  static char buf[64 * 1024]; size_t n; int ok = 1;
+  while ((n = fread(buf, 1, sizeof buf, a)) > 0) if (fwrite(buf, 1, n, b) != n) { ok = 0; break; }
+  if (ferror(a)) ok = 0;
+  fclose(a); if (fclose(b)) ok = 0;
+  if (ok) rename(tmp, to); else remove(tmp);
+}
 int main(void) {
-  mkdir("/data/lpz", 0777);
+  mkdir("/data/lfg", 0777);
+  copy_once("/data/lpz/config.txt", "/data/lfg/config.txt");
+  copy_once("/data/lpz/lossless.pack", "/data/lfg/lossless.pack");
   /* (0002) antes de abrir o log: o auto.txt e do launcher que ja esta rodando */
   if (another_launcher()) { notify("LPZ is already running. To load another version, restart the PS5"); return 1; }
-  /* (0036) um log so: launcher, boot3 e frame gen escrevem em /data/lpz/LPZ_LOG.txt (cada um abre em "a", sem buffer, uma
+  /* (0036) um log so: launcher, boot3 e frame gen escrevem em /data/lfg/LPZ_LOG.txt (cada um abre em "a", sem buffer, uma
    * linha por escrita). O da carga anterior vira LPZ_LOG_prev.txt (depois de um kernel panic o crash fica nele). Os arquivos
    * antigos separados saem, para ninguem mandar um log velho. */
-  remove("/data/lpz/LPZ_LOG_prev.txt"); rename("/data/lpz/LPZ_LOG.txt", "/data/lpz/LPZ_LOG_prev.txt");
-  { static const char *const old[] = {"/data/lpz/auto.txt", "/data/lpz/auto_prev.txt", "/data/lpz/boot3.txt",
-                                      "/data/lpz/mihawk.txt", "/data/lpz/mihawk_prev.txt"};
+  remove("/data/lfg/LPZ_LOG_prev.txt"); rename("/data/lfg/LPZ_LOG.txt", "/data/lfg/LPZ_LOG_prev.txt");
+  { static const char *const old[] = {"/data/lfg/auto.txt", "/data/lfg/auto_prev.txt", "/data/lfg/boot3.txt",
+                                      "/data/lfg/mihawk.txt", "/data/lfg/mihawk_prev.txt"};
     for (size_t i = 0; i < sizeof old / sizeof *old; i++) remove(old[i]); }
-  g_log = fopen("/data/lpz/LPZ_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
-  remove("/data/lpz/id.txt");   /* (LILFORKgen) sem ID de jogador */
+  g_log = fopen("/data/lfg/LPZ_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
+  remove("/data/lfg/id.txt");   /* (LILFORKgen) sem ID de jogador */
   if (g_log) { uint32_t fw = kernel_get_fw_version();   /* firmware: so para achar problemas de compatibilidade, fica no PS5 */
     setvbuf(g_log, NULL, _IONBF, 0);
     fprintf(g_log, "===== LILFORKgen " LPZ_VERSION " | fw %x.%02x | launcher, boot3 e frame gen neste arquivo =====\n",
@@ -217,13 +232,13 @@ int main(void) {
 #endif
   lpz_power_open(NULL); logf2(g_pw_open == 3 ? "repouso: flags do sistema abertas (0070)" : "repouso: flags do sistema nao abriram, segue como antes (0070)"); lpz_rest_trace_start();   /* (0070) */
   logf2("passo 7: entrando no ciclo do jogo");
-  remove("/data/lpz/boot3_quieto");   /* (0035) a 1a espera avisa ("ready"); as seguintes nao */
+  remove("/data/lfg/boot3_quieto");   /* (0035) a 1a espera avisa ("ready"); as seguintes nao */
   pid_t last_pid = -1;   /* (0058) o jogo do ciclo anterior */
   for (int ciclo = 1; ; ciclo++) {
     char line[200];
     /* (0036) o log nao cresce para sempre: passou de 2 MB, vira LPZ_LOG_prev.txt (nada mais esta escrevendo agora) */
-    if (g_log && ftell(g_log) > 512 * 1024) {   /* (LILFORKgen) 512 KB (era 2 MB) */ fclose(g_log); remove("/data/lpz/LPZ_LOG_prev.txt");
-      rename("/data/lpz/LPZ_LOG.txt", "/data/lpz/LPZ_LOG_prev.txt"); g_log = fopen("/data/lpz/LPZ_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
+    if (g_log && ftell(g_log) > 512 * 1024) {   /* (LILFORKgen) 512 KB (era 2 MB) */ fclose(g_log); remove("/data/lfg/LPZ_LOG_prev.txt");
+      rename("/data/lfg/LPZ_LOG.txt", "/data/lfg/LPZ_LOG_prev.txt"); g_log = fopen("/data/lfg/LPZ_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
       if (g_log) setvbuf(g_log, NULL, _IONBF, 0); logf2("log anterior passou de 2 MB: agora em LPZ_LOG_prev.txt"); }
     /* 1. sem jogo: dispara o boot3 (ele espera o jogo para sempre) */
     if (ciclo == 1) while (find_game() > 0) idle(2);   /* (se ligou com o jogo aberto, espera ele fechar) */
@@ -238,8 +253,8 @@ int main(void) {
       for (int quiet = 0; quiet < 50; ) { pid_t g = find_game(); if (g > 0 && g != last_pid && !game_leaving(g)) break;
         quiet = g > 0 ? 0 : quiet + 1; usleep(100000); }
     }
-    { FILE *q = fopen("/data/lpz/boot3_quieto", "w"); if (q) fclose(q); }   /* (0042) boot3 sempre calado no "pronto": o aviso e o do launcher */
-    remove("/data/lpz/boot3_avisou");                                       /* (0042) marca de falha ja avisada: vale so para este ciclo */
+    { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q); }   /* (0042) boot3 sempre calado no "pronto": o aviso e o do launcher */
+    remove("/data/lfg/boot3_avisou");                                       /* (0042) marca de falha ja avisada: vale so para este ciclo */
     int r = launch_retry(elf_boot3, elf_boot3_end, 10, -1);   /* (0058) */
     snprintf(line, sizeof line, "ciclo %d: boot3 disparado rc=%d", ciclo, r); logf2(line);
     if (r) { if (find_game() > 0) last_pid = find_game(); idle(10); continue; }
@@ -251,7 +266,7 @@ int main(void) {
     { time_t t0 = time(NULL);
       for (;;) { pid = find_game(); if (pid > 0) break; idle(1);
         if (!lpz_power_ok()) { t0 = time(NULL); continue; }   /* (0070) nao dispara o boot3 no repouso; conta de novo ao acordar */
-        if (time(NULL) - t0 >= 601) { FILE *q = fopen("/data/lpz/boot3_quieto", "w"); if (q) fclose(q);   /* (0035) sem notificacao */
+        if (time(NULL) - t0 >= 601) { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q);   /* (0035) sem notificacao */
           r = launch(elf_boot3, elf_boot3_end); t0 = time(NULL);
           snprintf(line, sizeof line, "ciclo %d: 10 min sem o jogo, boot3 disparado de novo rc=%d", ciclo, r); logf2(line); } } }
     int ok = 0;
@@ -298,7 +313,7 @@ int main(void) {
     }
     /* 3. espera o jogo fechar */
     while (find_game() == pid) { if (g_web_want) idle(1); else { heartbeat(); usleep(100000); }
-      if (lpz_power_ok() && !access("/data/lpz/repouso_parou", F_OK)) { remove("/data/lpz/repouso_parou");   /* (0070) */
+      if (lpz_power_ok() && !access("/data/lfg/repouso_parou", F_OK)) { remove("/data/lfg/repouso_parou");   /* (0070) */
         logf2("o PS5 acordou: a frame gen tinha se desligado antes do repouso");
         notify("LILFORKgen: 60 FPS turned off for rest mode. Restart the game to turn it back on"); } }   /* (0059) com a frame gen rodando (pagina com ela) nota o fechamento em 0,1 s (eram ate 2 s) */
     last_pid = pid;

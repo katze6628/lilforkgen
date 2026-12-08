@@ -3,7 +3,7 @@
  * lido sem consumir) tem as linhas do ShellUI e do AvControl a cada troca de modo / abertura de jogo:
  *   "VideoOutStatus : res=(1920,1080) freq=59.94006"      (ShellUI)
  *   "port:HDMI 1080P_5994 ..." / "1440P_11988" / "3840_2160P_5994"   (AvControl)
- * Vale a ultima linha do buffer. O buffer e circular (128 KiB): a ultima resposta achada fica em /data/lpz/tv_res.txt
+ * Vale a ultima linha do buffer. O buffer e circular (128 KiB): a ultima resposta achada fica em /data/lfg/tv_res.txt
  * para quando a linha ja tiver saido dele. Retorna a altura (2160, 1440, 1080, 720) ou 0 = nao sei. */
 #pragma once
 #include <stdio.h>
@@ -11,7 +11,7 @@
 #include <string.h>
 #include <sys/types.h>
 #include <sys/sysctl.h>
-#define TV_RES_CACHE "/data/lpz/tv_res.txt"
+#define TV_RES_CACHE "/data/lfg/tv_res.txt"
 static int tv_res_parse_line(const char *l) {
   const char *p = strstr(l, "VideoOutStatus : res=(");
   if (p) { int w = 0, h = 0; if (sscanf(p + 22, "%d,%d", &w, &h) == 2 && h >= 480 && h <= 4320) return h; return 0; }

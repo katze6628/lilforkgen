@@ -1,5 +1,5 @@
 /* LILFORKgen PC tests: settings and menu logic (source/mihawk/menu_logic.h) compiled for the PC.
- * Run with tests/run.sh. They use a real /data/lpz/config.txt, so run them in CI or a throwaway machine. */
+ * Run with tests/run.sh. They use a real /data/lfg/config.txt, so run them in CI or a throwaway machine. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -32,7 +32,7 @@ static void reset(void) {   /* defaults as at load */
 }
 
 int main(void) {
-  mkdir("/data", 0755); mkdir("/data/lpz", 0755);
+  mkdir("/data", 0755); mkdir("/data/lfg", 0755);
 
   /* 1. no config file: defaults */
   remove(CFG_PATH); reset(); settings_load();

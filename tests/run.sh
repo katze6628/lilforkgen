@@ -1,6 +1,6 @@
 #!/bin/sh
 # LILFORKgen PC tests. Builds the settings/menu tests for both build profiles and runs them.
-# Writes /data/lpz/config.txt on this machine (needs permission to create /data/lpz).
+# Writes /data/lfg/config.txt on this machine (needs permission to create /data/lfg).
 set -eu
 cd "$(dirname "$0")"
 CC="${CC:-cc}"

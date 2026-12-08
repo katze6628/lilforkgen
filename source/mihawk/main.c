@@ -1,8 +1,8 @@
 /* Menoli mihawk - injetor do MihawkGen no jogo.
- * MODE=1 (foto): roda a rede uma vez e salva em /data/lpz/mh/ as entradas (960x540), o quadro
+ * MODE=1 (foto): roda a rede uma vez e salva em /data/lfg/mh/ as entradas (960x540), o quadro
  *                gerado (1920x1080) e o fluxo/mascara do ultimo bloco, para comparar com o PC.
  * MODE=2 (ao vivo): frame gen na tela por DUR segundos.
- * Log: /data/lpz/LPZ_LOG.txt (0036: o mesmo do launcher e do boot3) */
+ * Log: /data/lfg/LPZ_LOG.txt (0036: o mesmo do launcher e do boot3) */
 #include <signal.h>
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -108,7 +108,7 @@ static int lpz_copyout(pid_t pid, intptr_t a, void *b, size_t n) {
 static pid_t g_web_pid;
 static void web_before(void) {}
 static void web_after(void) { settings_save(); apply_live(g_web_pid); ui_push(g_web_pid); }
-/* ---- v1.2: "Report a problem": manda o log unico (/data/lpz/LPZ_LOG.txt) para o desenvolvedor pelo ntfy.sh (HTTP simples,
+/* ---- v1.2: "Report a problem": manda o log unico (/data/lfg/LPZ_LOG.txt) para o desenvolvedor pelo ntfy.sh (HTTP simples,
  * anexo; so quando a pessoa aperta no menu). Devolve o codigo do report (0 = falhou). */
 #ifndef LPZ_OFFLINE
 #include <netdb.h>
@@ -134,19 +134,19 @@ static const char *report_topic(void) { return ""; }
 #ifndef LPZ_VERSION
 #define LPZ_VERSION "v1.2.1"
 #endif
-/* ID do jogador: 6 letras/numeros sorteados uma vez e guardados em /data/lpz/id.txt (sem relacao com conta ou console).
+/* ID do jogador: 6 letras/numeros sorteados uma vez e guardados em /data/lfg/id.txt (sem relacao com conta ou console).
  * A pessoa ve no menu e passa para o desenvolvedor; o report leva o mesmo ID no titulo. */
 #if 1   /* (LILFORKgen) sem ID de jogador: nao ha report para onde mandar. O id.txt de versoes antigas e apagado. */
-static void player_id_load(void) { remove("/data/lpz/id.txt"); }
+static void player_id_load(void) { remove("/data/lpz/id.txt"); remove("/data/lfg/id.txt"); }
 #else
 static void player_id_load(void) {
-  FILE *i = fopen("/data/lpz/id.txt", "r"); char b[16] = {0};
+  FILE *i = fopen("/data/lfg/id.txt", "r"); char b[16] = {0};
   if (i) { if (fgets(b, sizeof b, i)) { int n = 0; while (n < 6 && ((b[n] >= 'A' && b[n] <= 'Z') || (b[n] >= '2' && b[n] <= '9'))) n++; if (n == 6) { memcpy(g_player_id, b, 6); g_player_id[6] = 0; fclose(i); return; } } fclose(i); }
   static const char AL[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   /* sem I, O, 0, 1 (confundem) */
   struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); uint64_t x = (uint64_t)ts.tv_sec * 1000000007ULL ^ (uint64_t)ts.tv_nsec * 2654435761ULL ^ (uint64_t)getpid() << 32;
   for (int n = 0; n < 6; n++) { x ^= x << 13; x ^= x >> 7; x ^= x << 17; g_player_id[n] = AL[x & 31]; }
   g_player_id[6] = 0;
-  i = fopen("/data/lpz/id.txt", "w"); if (i) { fprintf(i, "%s\n", g_player_id); fclose(i); }
+  i = fopen("/data/lfg/id.txt", "w"); if (i) { fprintf(i, "%s\n", g_player_id); fclose(i); }
 }
 #endif
 /* (0011) o que o report resume no topo (preenchido ao longo da sessao) */
@@ -158,7 +158,7 @@ static unsigned send_report(FILE *f, const struct mh_state *st) { (void)st; fpri
 static unsigned send_report(FILE *f, const struct mh_state *st) {
   if (!g_network) { fprintf(f, "report: desligado (network=0 no config)\n"); return 0; }   /* (0012) */
   if (!LPZ_HAS_REPORT) { fprintf(f, "report: esta build nao envia (sem report_topic.h)\n"); return 0; }
-  FILE *lf = fopen("/data/lpz/LPZ_LOG.txt", "rb");   /* (0036) o log unico desta carga (launcher + boot3 + frame gen) */
+  FILE *lf = fopen("/data/lfg/LPZ_LOG.txt", "rb");   /* (0036) o log unico desta carga (launcher + boot3 + frame gen) */
   if (!lf) { fprintf(f, "report: sem log\n"); return 0; }
   { fseek(lf, 0, SEEK_END); long ls = ftell(lf); fseek(lf, ls > 130000 ? ls - 130000 : 0, SEEK_SET); }   /* so o fim, se grande */
   static char body[200000]; uint32_t fw0 = kernel_get_fw_version();
@@ -169,7 +169,7 @@ static unsigned send_report(FILE *f, const struct mh_state *st) {
       g_diag.prev_end < 0 ? "-" : g_diag.prev_end ? "normal" : "no meio");
   if (n >= 2048) n = 2047;
   n += fread(body + n, 1, sizeof body - n, lf); fclose(lf);
-  { FILE *pf = fopen("/data/lpz/LPZ_LOG_prev.txt", "rb");   /* (0010) a sessao anterior junto: o crash fica nela */
+  { FILE *pf = fopen("/data/lfg/LPZ_LOG_prev.txt", "rb");   /* (0010) a sessao anterior junto: o crash fica nela */
     if (pf) { static const char sep[] = "\n\n===== carga anterior (LPZ_LOG_prev.txt), ultimos 60 KB =====\n";
       fseek(pf, 0, SEEK_END); long ps = ftell(pf); fseek(pf, ps > 60000 ? ps - 60000 : 0, SEEK_SET);
       if (n + sizeof sep < sizeof body) { memcpy(body + n, sep, sizeof sep - 1); n += sizeof sep - 1; n += fread(body + n, 1, sizeof body - n, pf); }
@@ -443,7 +443,7 @@ static void menu_present(pid_t pid, FILE *f, struct mh_state *s, uint64_t now_ms
   #undef OV_ROWDIFF
   if (!g_ov_ready) { g_ov_ready = 1; ui_push(pid); }
 }
-/* contador de FPS: mede no segundo que passou e le /data/lpz/config.txt (fps_na_tela=0|1) */
+/* contador de FPS: mede no segundo que passou e le /data/lfg/config.txt (fps_na_tela=0|1) */
 static uint64_t g_lc, g_lg, g_lt;
 static uint64_t g_tr_bad;          /* (LILFORKgen) declarado aqui: o contador de FPS mostra os tropecos */
 static uint64_t g_tr_bad_seen;     /* tropecos ja mostrados no contador */
@@ -504,7 +504,7 @@ static void pace_report(FILE *f, struct mh_state *s) {
 /* contador continuo de tropecos: entrega do jogo que nao virou exatamente 2 trocas na tela (com a frame gen ligada,
  * cada quadro do jogo = gerado + real; 3 + 1 = um quadro 50 ms e o seguinte 16,7 ms). Relatorio a cada 30 s. */
 static uint32_t g_tr_last; static uint64_t g_tr_n;   /* g_tr_bad: la em cima */
-/* detalhe de cada tropeco (para achar a causa): ate 40 linhas por relatorio de 30 s, em /data/lpz/tropecos.txt
+/* detalhe de cada tropeco (para achar a causa): ate 40 linhas por relatorio de 30 s, em /data/lfg/tropecos.txt
  *   jogo_ms  = intervalo entre esta entrega do jogo e a anterior (33,3 = normal; maior = o proprio jogo atrasou)
  *   antes_ms = o intervalo da entrega anterior;  trocas = trocas na tela entre as duas (2 = certo)
  *   pend/pos = quadros pendentes na fila ao chegar / depois do limitador;  espera = us que o limitador segurou
@@ -545,7 +545,7 @@ static void trip_report(FILE *f, int t, struct mh_state *s) {
   if (!g_tr_n) return;
   fprintf(f, "t=%d tropecos: %lu em %lu quadros do jogo (%.1f%%), fila_max=%d, quadros extras: %u\n", t, g_tr_bad / 2, g_tr_n, 100.0 * g_tr_bad / 2 / g_tr_n, s->fila_max, s->dbl_frames - g_dbl_last);
   g_dbl_last = s->dbl_frames;
-  if (!g_trf) g_trf = fopen("/data/lpz/tropecos.txt", "w");
+  if (!g_trf) g_trf = fopen("/data/lfg/tropecos.txt", "w");
   if (g_trf) { fprintf(g_trf, "--- t=%d: %lu de %lu entregas fora de 2 trocas, fila_max=%d\n", t, g_tr_bad, g_tr_n, s->fila_max); fflush(g_trf); }
   g_trf_lines = 0;
   g_tr_n = g_tr_bad = 0;
@@ -642,7 +642,7 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
     /* (0048) seguranca da 0046: com o 1080p do VI-Patch ligado, se mesmo assim a resolucao nao ficou a do LPZ, o aviso diz
      * o que fazer (antes dizia "PS5 Pro", e o jogador estava num PS5 comum) */
     if (vi_on("1080p")) { g_why = " - set 1080p=0 in /data/vi-patch/vipatch.txt and restart the game";   /* o arquivo pode ter sobrado de um VI-Patch antigo */ fprintf(f, "  (VI-Patch com 1080p ligado: aviso pede para desligar)\n"); }
-    remove("/data/lpz/modo_em_teste");   /* recusa de proposito: nao e queda (a protecao nao deve trocar de modo) */
+    remove("/data/lfg/modo_em_teste");   /* recusa de proposito: nao e queda (a protecao nao deve trocar de modo) */
     return 0; }
   /* (0019) contador novo: o codigo vai num espaco livre da alocacao (depois da fonte; senao, a sobra da area de codigo) */
   static uint32_t ovk[(sizeof OVK_CODE > sizeof OVK1440_CODE ? sizeof OVK_CODE : sizeof OVK1440_CODE) / 4];
@@ -773,7 +773,7 @@ static int pipe_upload(pid_t pid, FILE *f, struct mh_state *s) {
   return ok;
 }
 /* protecao contra queda na montagem de um modo: marcador com o tipo; apagado depois de 15 s gerando quadros */
-#define MODE_GUARD "/data/lpz/modo_em_teste"
+#define MODE_GUARD "/data/lfg/modo_em_teste"
 static int g_guard_msg = -2, g_guard_on, g_guard_t = -1; static uint64_t g_guard_frames;
 static void guard_set(uint32_t kind) {
   FILE *gm = fopen(MODE_GUARD, "w"); if (gm) { fprintf(gm, "%u\n", kind); fclose(gm); }
@@ -885,7 +885,7 @@ static int ext_scan(pid_t pid, FILE *f) {
     if (time(NULL) - t0 > 60) break;
   }
   free(buf); free(map);
-  if (!access("/data/lpz/diag_texturas", F_OK)) {   /* diagnostico: lista completa (em HDR os vetores chegam com lixo) */
+  if (!access("/data/lfg/diag_texturas", F_OK)) {   /* diagnostico: lista completa (em HDR os vetores chegam com lixo) */
     for (int j = 0; j < nx; j++) if (x[j].n >= 3) fprintf(f, "  tex base=%#lx fmt=%u sw=%u %ux%u w6=%#x meta=%#x vezes=%u\n", x[j].base, x[j].fmt, x[j].sw, x[j].w, x[j].h, x[j].w6, x[j].w7, x[j].n);
     fprintf(f, "  (texturas no tamanho de render: %d variantes)\n", nx);
   }
@@ -1045,18 +1045,18 @@ static int cap_once(pid_t pid, FILE *f, struct mh_state *s, const char *pre, int
   return 1;
 }
 static void capture(pid_t pid, FILE *f, struct mh_state *s) {
-  char pre[64]; snprintf(pre, sizeof pre, "/data/lpz/cap%d_", ++g_cap_n);
+  char pre[64]; snprintf(pre, sizeof pre, "/data/lfg/cap%d_", ++g_cap_n);
   if (cap_once(pid, f, s, pre, 0)) notify("LILFORKgen: frames captured");
 }
-/* gravacao (diagnostico): 60 capturas, uma por segundo, em /data/lpz/rec/NN_*.rgba */
+/* gravacao (diagnostico): 60 capturas, uma por segundo, em /data/lfg/rec/NN_*.rgba */
 static void record(pid_t pid, FILE *f, struct mh_state *s) {
-  mkdir("/data/lpz/rec", 0777);
+  mkdir("/data/lfg/rec", 0777);
   notify("LILFORKgen: recording 60 s");
   fprintf(f, "gravacao: comeco\n");
   struct timespec t0, tn; clock_gettime(CLOCK_MONOTONIC, &t0);
   int ok = 0;
   for (int i = 0; i < 60; i++) {
-    char pre[64]; snprintf(pre, sizeof pre, "/data/lpz/rec/%02d_", i);
+    char pre[64]; snprintf(pre, sizeof pre, "/data/lfg/rec/%02d_", i);
     ok += cap_once(pid, f, s, pre, 1);
     for (;;) { clock_gettime(CLOCK_MONOTONIC, &tn); if ((tn.tv_sec - t0.tv_sec) * 1000 + (tn.tv_nsec - t0.tv_nsec) / 1000000 >= (i + 1) * 1000) break; usleep(20000); }
   }
@@ -1162,7 +1162,7 @@ static int pipe_switch(pid_t pid, FILE *f, struct mh_state *s, uint32_t kind) {
 #undef SETF
 }
 int main(void) {
-  mkdir("/data/lpz", 0777); mkdir("/data/lpz/mh", 0777);
+  mkdir("/data/lfg", 0777); mkdir("/data/lfg/mh", 0777);
   /* (correcao 0002, ideia do thegl0w) outro LPZ ja instalou o gancho neste jogo (um segundo launcher ainda vivo): sai antes
    * de abrir o log ou mexer no marcador de queda e nas configuracoes, que sao do que esta rodando */
   { pid_t gp = find_game(); uint8_t hk[5];
@@ -1172,20 +1172,20 @@ int main(void) {
   int prev_end = -1;   /* -1 sem log anterior, 0 terminou no meio, 1 terminou normal */
   /* (0036) um log so: o launcher ja abriu o LPZ_LOG.txt desta carga (e guardou o anterior em LPZ_LOG_prev.txt); aqui so
    * acrescenta. Rodando sem o launcher, o arquivo pode crescer: passou de 4 MB, vira o _prev */
-  { FILE *o = fopen("/data/lpz/LPZ_LOG.txt", "rb"); long cur = 0;
+  { FILE *o = fopen("/data/lfg/LPZ_LOG.txt", "rb"); long cur = 0;
     if (o) { fseek(o, 0, SEEK_END); cur = ftell(o); fclose(o); }
-    if (cur > 1024 * 1024) {   /* (LILFORKgen) 1 MB (era 4 MB) */ remove("/data/lpz/LPZ_LOG_prev.txt"); rename("/data/lpz/LPZ_LOG.txt", "/data/lpz/LPZ_LOG_prev.txt"); } }
-  { FILE *o = fopen("/data/lpz/LPZ_LOG_prev.txt", "rb");
+    if (cur > 1024 * 1024) {   /* (LILFORKgen) 1 MB (era 4 MB) */ remove("/data/lfg/LPZ_LOG_prev.txt"); rename("/data/lfg/LPZ_LOG.txt", "/data/lfg/LPZ_LOG_prev.txt"); } }
+  { FILE *o = fopen("/data/lfg/LPZ_LOG_prev.txt", "rb");
     if (o) { char tail[1024]; fseek(o, 0, SEEK_END); long sz = ftell(o); fseek(o, sz > 1000 ? sz - 1000 : 0, SEEK_SET);
       size_t n = fread(tail, 1, 1000, o); tail[n] = 0; fclose(o);
       prev_end = (strstr(tail, "jogo fechou") || strstr(tail, "jogo fechando") || strstr(tail, "devolvido")) ? 1 : 0; } }
-  FILE *f = fopen("/data/lpz/LPZ_LOG.txt", "a"); if (!f) return 1;
+  FILE *f = fopen("/data/lfg/LPZ_LOG.txt", "a"); if (!f) return 1;
   setvbuf(f, NULL, _IONBF, 0);
   fprintf(f, "----- frame gen (MihawkGen) -----\n");
   g_diag.prev_end = prev_end;   /* (0011) */
   if (prev_end >= 0) fprintf(f, "carga anterior: %s (log em LPZ_LOG_prev.txt)\n", prev_end ? "terminou normal" : "terminou no meio (queda, kernel panic, repouso ou console desligado)");
 #ifdef NO_LSFG
-  { char why[96]; g_has_lsfg = lp_pack_load("/data/lpz/lossless.pack", why, sizeof why, 0); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why); }   /* Lossless do proprio jogador */
+  { char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, 0); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why); }   /* Lossless do proprio jogador */
 #endif
   settings_load(); player_id_load();
   if (!access(MODE_GUARD, F_OK)) {                     /* a ultima montagem de modo nao chegou aos 15 s: caiu */
@@ -1200,7 +1200,7 @@ int main(void) {
       notify("LILFORKgen: stopped early last time - using the Performance preset (lightest)");
     }
   }
-  fprintf(f, "pacote do Lossless (/data/lpz/lossless.pack): %s\n", g_pack_msg);
+  fprintf(f, "pacote do Lossless (/data/lfg/lossless.pack): %s\n", g_pack_msg);
   pid_t pid = find_game(); fprintf(f, "lpz framegen mihawk modo=%d pid=%d passes=%d kernels=%d total=%#llx\n", MODE, pid, MP_NPASSES, MP_NKERNELS, MP_OFF_TOTAL);
   if (pid < 0) { fclose(f); notify("LILFORKgen: open the game first"); return 1; }
   uint8_t cur[5]; kernel_proc_copyout(pid, HOOK, cur, 5);
@@ -1229,7 +1229,7 @@ int main(void) {
       int r = (int)oh;
       lp_set_output(ow, oh); g_out_res = r; fprintf(f, "saida %dp: pipes de %ux%u; motion blur desligado\n", r, ow, oh);
       if (g_has_lsfg) {   /* (06/12) Lossless + Guard: a secao do pacote para esta saida */
-        char why[96]; g_has_lsfg = lp_pack_load("/data/lpz/lossless.pack", why, sizeof why, (uint32_t)r); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why);
+        char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, (uint32_t)r); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why);
         fprintf(f, "pacote do Lossless para %dp: %s\n", r, g_pack_msg); }
       if (!lp_out_ok(want_kind())) {   /* (6cfa5c0, so a parte do modo) modo gravado sem pipe nessa saida: roda o MihawkGen + Guard */
         fprintf(f, "modo %d sem pipe %dp: o lossless.pack nao tem esta saida\n", g_set.modo, r); g_has_lsfg = 0; }   /* (LILFORKgen) sem MihawkGen: recusa */
@@ -1258,8 +1258,8 @@ int main(void) {
   s.fn_setflip = kernel_proc_getlong(pid, BASE + 0xa3eb6c0);
   s.pipe_kind = want_kind(); s.size = kind_size(s.pipe_kind); s.mode = MODE;
   /* lista por ponteiro: se a ultima sessao com ela caiu (marcador ainda existe), desliga */
-  if (g_ib && !access("/data/lpz/ib_em_teste", F_OK)) { g_ib = 0; settings_save(); fprintf(f, "lista por ponteiro: sessao anterior caiu, desligada\n"); }
-  if (g_ib) { FILE *m = fopen("/data/lpz/ib_em_teste", "w"); if (m) fclose(m); } else remove("/data/lpz/ib_em_teste");
+  if (g_ib && !access("/data/lfg/ib_em_teste", F_OK)) { g_ib = 0; settings_save(); fprintf(f, "lista por ponteiro: sessao anterior caiu, desligada\n"); }
+  if (g_ib) { FILE *m = fopen("/data/lfg/ib_em_teste", "w"); if (m) fclose(m); } else remove("/data/lfg/ib_em_teste");
   s.use_ib = g_ib; s.margin = 128; s.use_grow = 1;
   fprintf(f, "lista por ponteiro (IB)=%d\n", g_ib);
   s.fn_mmap = sym(pid, "libkernel.sprx", "mmap");
@@ -1301,14 +1301,14 @@ int main(void) {
    * passava, o quadro gerado nao cabia nas 2 atualizacoes (fila 1 troca/entrega) e a imagem tropecava (ghosting, "travado").
    * Na v1.3.1 o piso segurou no maximo 34 ms por sessao; na v1.3.3, 27 a 174 s. Jogo travado em 30 entrega a ~33,3 ms
    * (32,6 no minimo nos logs bons): 32,5 so pega o jogo destravado */
-  g_min_ticks = s.fn_usleep && access("/data/lpz/sem_piso", F_OK) ? (uint64_t)(32.5 * 1000.0 * g_tsc_mhz) : 0;   /* ligado pelo ov_update */
-  fprintf(f, "piso por quadro do jogo: %s (relogio %.1f MHz)\n", g_min_ticks ? "32,5 ms com a frame gen gerando" : "desligado (/data/lpz/sem_piso)", g_tsc_mhz);
+  g_min_ticks = s.fn_usleep && access("/data/lfg/sem_piso", F_OK) ? (uint64_t)(32.5 * 1000.0 * g_tsc_mhz) : 0;   /* ligado pelo ov_update */
+  fprintf(f, "piso por quadro do jogo: %s (relogio %.1f MHz)\n", g_min_ticks ? "32,5 ms com a frame gen gerando" : "desligado (/data/lfg/sem_piso)", g_tsc_mhz);
   /* quadro extra: so com o 4o buffer (boot3 da Private). Conta corrente da tela em unidades de 1 atualizacao (16,67 ms) */
   s.gen_idx2 = -1;
   if (gst[9] == 2) {
     /* desligado por padrao: com a GPU no limite (cidade), a rede 2x atrasou o jogo (35 -> 36,6 ms) e piorou.
-     * Para testar: criar /data/lpz/quadro_extra */
-    g_gen2 = g_gen + 0x2000000; s.gen_idx2 = (int32_t)gst[1] + 1; s.dbl_on = !access("/data/lpz/quadro_extra", F_OK);
+     * Para testar: criar /data/lfg/quadro_extra */
+    g_gen2 = g_gen + 0x2000000; s.gen_idx2 = (int32_t)gst[1] + 1; s.dbl_on = !access("/data/lfg/quadro_extra", F_OK);
     s.dbl_ticks = (uint64_t)(16.6667 * 1000.0 * g_tsc_mhz);
     fprintf(f, "quadro extra: ligado (relogio %.1f MHz, conta corrente da tela)\n", g_tsc_mhz);
   }
@@ -1366,10 +1366,10 @@ int main(void) {
   fprintf(f, "alocacao: stage=%d fmt=%d rc_alloc=%#x rc_map=%#x va=%#lx stg=%#lx\n", s.stage, s.fmt, s.rc_alloc, s.rc_map, s.va, s.stg);
   g_disp_fmt = s.fmt == 24 ? 50u : 56u;
   g_hdr = s.fmt == 24; g_hdr_now = g_hdr; g_hdr_novec = g_hdr;
-  { int reg = -1; FILE *tr = fopen("/data/lpz/tela_reg", "r"); if (tr) { if (fscanf(tr, "%d", &reg) != 1) reg = -1; fclose(tr); }
-    FILE *th = fopen("/data/lpz/tela_hdr", "w"); if (th) { fprintf(th, "%d %d\n", g_hdr, reg); fclose(th); } }   /* (06/12) HDR visto + opcao do PS5 */   /* (06/12) o boot3 le na proxima abertura */   /* (0044) HDR comeca sem vetores */
-  if (g_hdr && access("/data/lpz/hdr_avisado", F_OK)) {   /* (0013) uma vez por console */
-    FILE *ha = fopen("/data/lpz/hdr_avisado", "w"); if (ha) fclose(ha);
+  { int reg = -1; FILE *tr = fopen("/data/lfg/tela_reg", "r"); if (tr) { if (fscanf(tr, "%d", &reg) != 1) reg = -1; fclose(tr); }
+    FILE *th = fopen("/data/lfg/tela_hdr", "w"); if (th) { fprintf(th, "%d %d\n", g_hdr, reg); fclose(th); } }   /* (06/12) HDR visto + opcao do PS5 */   /* (06/12) o boot3 le na proxima abertura */   /* (0044) HDR comeca sem vetores */
+  if (g_hdr && access("/data/lfg/hdr_avisado", F_OK)) {   /* (0013) uma vez por console */
+    FILE *ha = fopen("/data/lfg/hdr_avisado", "w"); if (ha) fclose(ha);
     }   /* (0041) sem aviso de "experimental": o HDR e um modo normal (so Performance: o jogo nao da vetores em HDR, 0044) */
      /* HDR: os buffers de tela (os do jogo e o nosso) sao palavras 2:10:10:10, em PQ */
   if (g_hdr) { fprintf(f, "HDR: buffers de tela de 10 bits (formato 24), descritores como 2_10_10_10; Guard %s\n", g_hdr_guard ? "ligado" : "parado (hdr_guard=0)");
@@ -1389,7 +1389,7 @@ int main(void) {
   if (g_hdr) { fprintf(f, "HDR: nao suportado no LILFORKgen (so SDR 1440p/1080p), frame gen nao monta\n"); g_why = " - HDR is not supported: turn HDR off in the PS5 settings and restart the game"; }
   /* (LILFORKgen) so 1440p/1080p: se a saida ficou em 4K (o boot3 nao conseguiu aplicar 1440p/1080p), a frame gen nao monta */
   if (!g_has_lsfg) { fprintf(f, "lossless.pack ausente ou sem esta saida: %s\n", g_pack_msg);
-    g_why = " - Lossless is needed: build lossless.pack from your own Lossless Scaling (see README) and copy it to /data/lpz/"; }
+    g_why = " - Lossless is needed: build lossless.pack from your own Lossless Scaling (see README) and copy it to /data/lfg/"; }
   int out4k = !g_hdr && !lp_out_small();
   if (out4k) { fprintf(f, "saida 4K (1440p/1080p nao aplicado): LILFORKgen nao roda em 4K, frame gen nao monta\n"); g_why = " - the game stayed at 4K output (1440p/1080p could not be applied, see LPZ_LOG.txt)"; }
   int ok = s.stage == 3 && g_stg && !g_hdr && !out4k && g_has_lsfg ? pipe_upload(pid, f, &s) : 0;
@@ -1404,12 +1404,12 @@ int main(void) {
     }
     fprintf(f, "foto: stage=%d rc_submit=%#x marcador=%#x apos %d00 ms\n", s.stage, s.rc_submit, mark, i + 1);
     if (mark == MH_DONE_VALUE) {
-      dump(pid, img_addr(MP_IMG_SNAP0), 960 * 540 * 4, "/data/lpz/mh/entrada0.rgba");
-      dump(pid, img_addr(MP_IMG_SNAP1), 960 * 540 * 4, "/data/lpz/mh/entrada1.rgba");
+      dump(pid, img_addr(MP_IMG_SNAP0), 960 * 540 * 4, "/data/lfg/mh/entrada0.rgba");
+      dump(pid, img_addr(MP_IMG_SNAP1), 960 * 540 * 4, "/data/lfg/mh/entrada1.rgba");
       int fin = 0; for (int q = 0; q < MP_NPASSES; q++) if (MP_PASSES[q].mode == 0) fin = q;
       int last_flow = MP_PASSES[fin].img[2], last_mask = MP_PASSES[fin].img[3];
-      dump(pid, img_addr(last_flow), MP_IMAGES[last_flow].w * MP_IMAGES[last_flow].h * 8, "/data/lpz/mh/fluxo.rgba16f");
-      dump(pid, img_addr(last_mask), MP_IMAGES[last_mask].w * MP_IMAGES[last_mask].h * 8, "/data/lpz/mh/mascara.rgba16f");
+      dump(pid, img_addr(last_flow), MP_IMAGES[last_flow].w * MP_IMAGES[last_flow].h * 8, "/data/lfg/mh/fluxo.rgba16f");
+      dump(pid, img_addr(last_mask), MP_IMAGES[last_mask].w * MP_IMAGES[last_mask].h * 8, "/data/lfg/mh/mascara.rgba16f");
       /* quadro gerado: 3840x2160 -> 1920x1080 (um pixel a cada 2) */
       uint8_t *big = malloc(0x1fe0000); uint32_t *half = malloc(1920 * 1080 * 4);
       if (big && half && !kernel_proc_copyout(pid, g_gen, big, 0x1fe0000)) {
@@ -1420,7 +1420,7 @@ int main(void) {
           size_t off = ((size_t)(sy / 128) * 30 + sx / 128) * 0x10000 + local;
           half[y * 1920 + x] = *(uint32_t *)(big + off);
         }
-        FILE *o = fopen("/data/lpz/mh/gerado.rgba", "wb"); if (o) { fwrite(half, 4, 1920 * 1080, o); fclose(o); }
+        FILE *o = fopen("/data/lfg/mh/gerado.rgba", "wb"); if (o) { fwrite(half, 4, 1920 * 1080, o); fclose(o); }
       }
       fprintf(f, "arquivos salvos (fluxo %dx%d)\n", MP_IMAGES[last_flow].w, MP_IMAGES[last_flow].h);
     }
@@ -1484,7 +1484,7 @@ int main(void) {
       if (t % 5 == 4 && !g_game_paused) { fflush(f); fsync(fileno(f)); }   /* (0051) nada de disco com o jogo suspenso */   /* (0023: fflush antes; as linhas ficavam no buffer do processo) (0010) no disco a cada 5 s: as ultimas linhas sobrevivem a um panic */
       if (g_gone_pid == pid) { fprintf(f, "t=%d jogo fechando: parei de tocar na memoria dele, gerados=%lu\n", t, s.gen_frames); fclose(f); return 0; }
       if (rest_stop) { web_close(); g_rest_stop = 1;   /* (0070) */
-        remove(MODE_GUARD); remove("/data/lpz/ib_em_teste");   /* nao e queda: a protecao nao troca o modo na proxima */
+        remove(MODE_GUARD); remove("/data/lfg/ib_em_teste");   /* nao e queda: a protecao nao troca o modo na proxima */
         fprintf(f, "t=%d o PS5 comecou a entrar em repouso: desligando a frame gen antes da suspensao\n", t); fflush(f); break; }
       { /* (0008) jogo parado/suspenso (modo de repouso): pausa tudo ate ele voltar a rodar */
         static int was_paused; static uint64_t calls0; static int t_calls = -1, still_logged;
@@ -1514,17 +1514,17 @@ int main(void) {
       if (g_rb_hold && t % 5 == 4 && s.stage == 5) {   /* (1440p) refazer falhou ou sem texturas validas: tenta de novo */
         if (g_native && (!g_ext_addr[0] || !g_ext_addr[1])) ext_scan(pid, f);
         int r = lsfg_rebuild(pid, f, &s); fprintf(f, "t=%d refazer de novo: ok=%d\n", t, r); }
-      {   /* rasgo na tela: o jogo pode pedir troca sem vsync; a rotina no jogo troca por vsync (arquivo /data/lpz/sem_vsync desliga) */
+      {   /* rasgo na tela: o jogo pode pedir troca sem vsync; a rotina no jogo troca por vsync (arquivo /data/lfg/sem_vsync desliga) */
         static uint32_t last_fm = 0xffffffffu, last_fv = 0xffffffffu;
-        FILE *sv = fopen("/data/lpz/sem_vsync", "rb"); uint32_t fv = sv ? 0u : 1u, fm = 0; if (sv) fclose(sv);
+        FILE *sv = fopen("/data/lfg/sem_vsync", "rb"); uint32_t fv = sv ? 0u : 1u, fm = 0; if (sv) fclose(sv);
         if (fv != last_fv) { kernel_proc_copyin(pid, &fv, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, force_vsync), 4); last_fv = fv; }
         kernel_proc_copyout(pid, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, game_flip_mode), &fm, 4);
         if (fm != last_fm) { fprintf(f, "t=%d troca de tela: modo do jogo=%u (%s), forcar vsync=%u\n", t, fm, fm == 1 ? "vsync" : (fm == 2 || fm == 3 || fm == 6) ? "SEM vsync: rasga" : "outro", fv); last_fm = fm; }
       }
       if (g_report_req) {   /* "Report a problem" no menu */
-        /* anti-spam: 1 report a cada 15 min e no maximo 3 por dia por console (guardado em /data/lpz/report_envios) */
+        /* anti-spam: 1 report a cada 15 min e no maximo 3 por dia por console (guardado em /data/lfg/report_envios) */
         time_t now = time(NULL); long last[3] = {0, 0, 0}; int nl = 0;
-        FILE *rf = fopen("/data/lpz/report_envios", "r");
+        FILE *rf = fopen("/data/lfg/report_envios", "r");
         if (rf) { while (nl < 3 && fscanf(rf, "%ld", &last[nl]) == 1) nl++; fclose(rf); }
         int recent = 0, today = 0;
         for (int i = 0; i < nl; i++) { if (now - last[i] < 15 * 60) recent = 1; if (now - last[i] < 24 * 3600) today++; }
@@ -1534,7 +1534,7 @@ int main(void) {
           goto report_done;
         }
         fflush(f); unsigned c = send_report(f, &s); char m[120];
-        if (c) { rf = fopen("/data/lpz/report_envios", "w");
+        if (c) { rf = fopen("/data/lfg/report_envios", "w");
           if (rf) { fprintf(rf, "%ld\n", (long)now); for (int i = 0; i < nl && i < 2; i++) fprintf(rf, "%ld\n", last[i]); fclose(rf); } }
         if (c) { snprintf(g_msg, sizeof g_msg, "  Sent! Your ID: %s", g_player_id); snprintf(m, sizeof m, "LILFORKgen: problem report sent (code %05X). Thanks!", c); }
         else if (!g_network) { snprintf(g_msg, sizeof g_msg, "  Network is off (network=0)"); snprintf(m, sizeof m, "LILFORKgen: reports are off (network=0 in config.txt)"); }   /* (0012) */
@@ -1565,20 +1565,20 @@ int main(void) {
       }
       if (g_guard_on && t - g_guard_t >= 15 && s.stage == 5 && s.gen_frames + s.solo_frames > g_guard_frames + 300) { remove(MODE_GUARD); g_guard_on = 0; fprintf(f, "protecao: modo %u ok\n", s.pipe_kind); }
       if (!g_guard_on && g_guard_t < 0) { g_guard_t = t; g_guard_frames = s.gen_frames + s.solo_frames; g_guard_on = 1; }
-      if (t == 30 && g_ib && s.gen_frames + s.solo_frames > 300) { remove("/data/lpz/ib_em_teste"); fprintf(f, "lista por ponteiro: ok\n"); }
-      if (g_hdr) { FILE *hv = fopen("/data/lpz/hdr_com_vetores", "rb"); int arq = hv != NULL; if (hv) fclose(hv);   /* (0041/0044) */
+      if (t == 30 && g_ib && s.gen_frames + s.solo_frames > 300) { remove("/data/lfg/ib_em_teste"); fprintf(f, "lista por ponteiro: ok\n"); }
+      if (g_hdr) { FILE *hv = fopen("/data/lfg/hdr_com_vetores", "rb"); int arq = hv != NULL; if (hv) fclose(hv);   /* (0041/0044) */
         /* (0044) TESTADO 03/12 (test43): em HDR nem a 2304x1296 (mesmo descritor do SDR) traz vetores - com eles a imagem fica
          * toda chuviscada (a sessao principal ja tinha visto: lida crua e cena). Em HDR os vetores ficam DESLIGADOS como na
-         * v1.3.1; /data/lpz/hdr_com_vetores (so para teste) liga, e mesmo assim nunca com a textura provisoria (2304x1312) */
+         * v1.3.1; /data/lfg/hdr_com_vetores (so para teste) liga, e mesmo assim nunca com a textura provisoria (2304x1312) */
         int prov = g_ext_w[0] && abs((int)g_ext_h[0] * 16 - (int)g_ext_w[0] * 9) > 16;
         int nv = !arq || prov;
         if (nv != g_hdr_novec) { g_hdr_novec = nv; apply_live(pid); ui_push(pid); g_ov_dirty = 1;
           fprintf(f, "t=%d HDR: vetores do jogo %s (%s, %ux%u)\n", t, nv ? "DESLIGADOS" : "ligados",
                   prov ? "textura provisoria do carregamento" : arq ? "arquivo hdr_com_vetores" : "padrao em HDR", g_ext_w[0], g_ext_h[0]); } }
-      if (g_hdr) { FILE *hg = fopen("/data/lpz/hdr_sem_guard", "rb"); int on = hg == NULL; if (hg) fclose(hg);   /* arquivo presente: gerador puro em HDR */
+      if (g_hdr) { FILE *hg = fopen("/data/lfg/hdr_sem_guard", "rb"); int on = hg == NULL; if (hg) fclose(hg);   /* arquivo presente: gerador puro em HDR */
         if (on != g_hdr_guard) { g_hdr_guard = on; apply_live(pid); ui_push(pid); fprintf(f, "t=%d HDR: Guard %s (arquivo hdr_sem_guard)\n", t, on ? "ligado" : "parado"); } }
-      if (!access("/data/lpz/capturar", F_OK)) { remove("/data/lpz/capturar"); capture(pid, f, &s); RD(); }
-      if (!access("/data/lpz/gravar", F_OK)) { remove("/data/lpz/gravar"); record(pid, f, &s); RD(); }
+      if (!access("/data/lfg/capturar", F_OK)) { remove("/data/lfg/capturar"); capture(pid, f, &s); RD(); }
+      if (!access("/data/lfg/gravar", F_OK)) { remove("/data/lfg/gravar"); record(pid, f, &s); RD(); }
       if (t == 20 || (t > 0 && t % 120 == 0)) space_report(f, &s);
       if (g_vg_hold && s.stage == 5 && (g_vg_early || t % 5 == 0) && s.pipe_kind >= 1 && s.pipe_kind <= LP_NPIPES && LP_PIPES[s.pipe_kind - 1]->need_ext) {
         uint64_t a0 = g_ext_addr[0], a1 = g_ext_addr[1], a2 = g_ext_addr[2];
@@ -1698,7 +1698,7 @@ int main(void) {
   fprintf(f, "desinstalado rc=%d original=%d\n", urc, !memcmp(cur, ORIG, 5));
   fclose(f);
 #ifdef AUTO
-  if (g_rest_stop) { FILE *rp = fopen("/data/lpz/repouso_parou", "w"); if (rp) fclose(rp); return 0; }   /* (0070) o launcher avisa ao acordar */
+  if (g_rest_stop) { FILE *rp = fopen("/data/lfg/repouso_parou", "w"); if (rp) fclose(rp); return 0; }   /* (0070) o launcher avisa ao acordar */
   usleep(1500000);
   if (!game_gone(pid) && find_game() == pid) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS stopped%s. The game keeps running at 30 FPS", g_why); notify(m); }   /* (0042) era "MihawkGen OFF" */
 #else

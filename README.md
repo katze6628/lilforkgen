@@ -15,7 +15,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 *Kept up to date with every change. Last updated: 8 December 2026.*
 
 **Generator**
-- **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lpz/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
+- **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lfg/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
 - **After a crash** the next start uses the lightest preset (*Performance*) instead of switching generator.
 
 **Display**
@@ -30,7 +30,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 
 **Privacy and security**
 - **Offline profile** (`-DLPZ_OFFLINE`, on by default in `build.sh`): the network code is **not in the file at all**: no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. The only connection left is the local one to elfldr on the console itself (127.0.0.1:9021), used to start the frame generation part. Everything is set from the in-game menu.
-- **No player ID:** the random ID (`/data/lpz/id.txt`) is gone and an old one is deleted. Logs no longer contain an ID or an IP address; they keep only the firmware version (needed to find compatibility problems) and never leave the PS5.
+- **No player ID:** the random ID (`id.txt`) is gone and an old one is deleted. Logs no longer contain an ID or an IP address; they keep only the firmware version (needed to find compatibility problems) and never leave the PS5.
 - **Smaller logs:** `LPZ_LOG.txt` rolls over at 512 KB (was 2 MB), with one previous log kept.
 - **All-or-nothing game check:** before writing anything, boot3 checks that every place it and the frame generation will change still has the exact bytes of the supported game version. If one does not match (other game version, another patch), nothing at all is written and the game runs at 30 FPS. Before, a few changes could already be written before a later check failed.
 - **Safer browser menu** (only in `PROFILE=upstream` builds): answers only requests addressed to the console's IP, takes setting changes only from its own page, and a slow client can no longer stall the frame generation loop.
@@ -40,7 +40,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **Unused files removed** (`ptwalk.c`).
 
 **Project**
-- **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings and logs stay in `/data/lpz/`, so your existing settings keep working. **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
+- **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings, logs and `lossless.pack` live in LILFORKgen's own folder **`/data/lfg/`** (was `/data/lpz/`). On the first start your `config.txt` and `lossless.pack` are copied once from `/data/lpz/`, so you don't have to copy them again; `/data/lpz/` itself is left alone. **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
 - **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
 - **PC tests for the menu and settings:** `tests/run.sh` checks on a PC, for both build profiles, that old settings land inside LILFORKgen's scope (1440p/1080p, Lossless only, no network in the offline build), that saving and loading keeps your choices, that no ID is written, and that the menu only toggles 1440p/1080p. They run in GitHub Actions on every push. They test the logic, not the game or the PS5.
@@ -131,7 +131,7 @@ Changing the generator applies when the menu closes (a notification shows while 
 | Vignette | The game's dark screen edges (off by default). Applies the next time the game starts. |
 | Built-in weather fix | On by default. Turn it off to use VI-Patch's weather fix instead. Applies the next time the game starts. |
 | Menu shortcut | Change the button combination. |
-| Report a problem | Not available in the offline build: nothing leaves the PS5. Open an issue with `/data/lpz/LPZ_LOG.txt` instead. |
+| Report a problem | Not available in the offline build: nothing leaves the PS5. Open an issue with `/data/lfg/LPZ_LOG.txt` instead. |
 
 ## Lossless (required)
 
@@ -143,7 +143,7 @@ LILFORKgen needs Lossless Scaling, a paid app by THS on Steam. **LILFORKgen does
    (in Steam: right click Lossless Scaling > Manage > Browse local files).
 3. Drop `Lossless.dll` on the page. It extracts the shaders and compiles them for the PS5 GPU, **all inside your browser**: the file is not uploaded anywhere. It takes about 20 seconds.
 4. Click **Download lossless.pack**.
-5. With the game closed, copy it to the PS5 by FTP: **`/data/lpz/lossless.pack`**.
+5. With the game closed, copy it to the PS5 by FTP: **`/data/lfg/lossless.pack`**.
 6. Load LILFORKgen and start the game. Lossless is used automatically.
 
 The pack is made from your copy. **Do not share it:** it contains Lossless Scaling's shaders. If LILFORKgen says the pack is missing or has no part for your resolution, build it again. The page needs an internet connection the first time it opens (to load its Python runtime); your file still stays on your computer.
@@ -163,13 +163,13 @@ The pack is made from your copy. **Do not share it:** it contains Lossless Scali
 
 ## Reporting a problem
 
-Open an [issue on this fork](https://github.com/katze6628/lilforkgen/issues) and attach `/data/lpz/LPZ_LOG.txt` (and `LPZ_LOG_prev.txt` after a crash). For stutter, `/data/lpz/tropecos.txt` shows every frame that did not land on time. Please do not send LILFORKgen problems to the original LPZ Framegen project.
+Open an [issue on this fork](https://github.com/katze6628/lilforkgen/issues) and attach `/data/lfg/LPZ_LOG.txt` (and `LPZ_LOG_prev.txt` after a crash). For stutter, `/data/lfg/tropecos.txt` shows every frame that did not land on time. Please do not send LILFORKgen problems to the original LPZ Framegen project.
 
-Settings are saved in `/data/lpz/config.txt`. Logs are in `/data/lpz/*.txt`.
+Settings are saved in `/data/lfg/config.txt`. Logs are in `/data/lfg/*.txt`.
 
 ## Uninstall
 
-Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lpz/` folder.
+Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lfg/` folder (and `/data/lpz/` if you no longer use LPZ Framegen).
 
 ## Building from source
 

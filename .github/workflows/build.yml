@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Allow the tests to write /data/lpz
-        run: sudo mkdir -p /data/lpz && sudo chown -R "$USER" /data
+      - name: Allow the tests to write /data/lfg
+        run: sudo mkdir -p /data/lfg && sudo chown -R "$USER" /data
       - name: Run tests
         run: CC=gcc tests/run.sh
 

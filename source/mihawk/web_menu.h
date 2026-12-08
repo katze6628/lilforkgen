@@ -72,7 +72,7 @@ static size_t web_state(char *o, size_t n, int page, int sel) {
   g_page = page;
   for (int i = 0; i < nit; i++) { g_sel = i; menu_view(&v); for (int r = 0; r < v.n; r++) if (v.r[r].sel && map[r] < 0) map[r] = i; }
   g_sel = sel; ui_build(); menu_view(&v);
-  char upd[24] = ""; { FILE *u = fopen("/data/lpz/update.txt", "r"); if (u) { if (fgets(upd, sizeof upd, u)) upd[strcspn(upd, "\r\n\"\\")] = 0; fclose(u); } }   /* versao nova (o launcher grava) */
+  char upd[24] = ""; { FILE *u = fopen("/data/lfg/update.txt", "r"); if (u) { if (fgets(upd, sizeof upd, u)) upd[strcspn(upd, "\r\n\"\\")] = 0; fclose(u); } }   /* versao nova (o launcher grava) */
   size_t L = (size_t)snprintf(o, n, "{\"page\":%d,\"sel\":%d,\"open\":%d,\"game\":%d,\"upd\":\"%s\",\"rows\":[", page, sel, g_menu_open, WEB_IN_GAME, upd);
   for (int r = 0; r < v.n && L < n - 400; r++) {
     const struct md_row *w = &v.r[r];

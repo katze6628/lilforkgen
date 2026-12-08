@@ -88,5 +88,5 @@ body:
       label: Log files
       description: |
         If it didn't work, attach these files from your PS5 (copy them with FTP, e.g. FileZilla on port 2121):
-        `/data/lpz/auto.txt`, `/data/lpz/boot3.txt` and `/data/lpz/mihawk.txt`.
+        `/data/lfg/auto.txt`, `/data/lfg/boot3.txt` and `/data/lfg/mihawk.txt`.
         Drag the files into this box.

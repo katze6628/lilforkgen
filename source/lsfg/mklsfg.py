@@ -449,7 +449,7 @@ with open(os.path.join(HERE, 'lsfg_pipe_%s.h' % N.lower()), 'w', newline='\n') a
     f.write('  {%s}, %d, %d, %d, %d, %d' % (','.join(str(c) for c in (CAP + [0] * 8)[:8]), CAPW if CAP else 0, CAPH if CAP else 0, CAPX, CAPY, 1 if (VG or NONE or HYB) else 0))
     if WINIT: f.write(',\n  %s_XPUSH, %s_INIT, %d, %d' % (N, N, len(WINIT[1]), WINIT[0]))
     f.write('\n};\n')
-if os.environ.get('LSFG_PACK', '0') == '1':   # pacote binario do pipe (o elf publico carrega de /data/lpz/lossless.pack)
+if os.environ.get('LSFG_PACK', '0') == '1':   # pacote binario do pipe (o elf publico carrega de /data/lfg/lossless.pack)
     assert not WINIT, 'pacote: so pipes sem dados iniciais (Lossless)'
     def al4(b): return b + b'\0' * (-len(b) % 4)
     head = struct.pack('<8sII', b'LPZPACK1', 2, int(OUTR or 0))   # (06/12) reserved = altura da saida (0 = 4K): o pacote pode ter uma secao por saida

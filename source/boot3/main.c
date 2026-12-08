@@ -4,7 +4,7 @@
  *
  * Fluxo: rodar com o jogo FECHADO -> espera o jogo abrir (ate 10 min) -> congela o processo
  * (SIGSTOP) -> confere os bytes originais e que o heap ainda nao foi criado -> troca
- * 0x2d80 paginas (728 MB) por HEAP_PAGES -> descongela. Log em /data/lpz/LPZ_LOG.txt (0036: um log so)
+ * 0x2d80 paginas (728 MB) por HEAP_PAGES -> descongela. Log em /data/lfg/LPZ_LOG.txt (0036: um log so)
  * Baseado nos enderecos publicados pelo an FPS unlocker for PS5 (base_highres). */
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -65,12 +65,12 @@ static pid_t find_game(void) {
   free(buf); return found;
 }
 static int read_weather_fix(void) {   /* (0004, danidomi) "weather_fix=0" no config deixa o clima para outro patch */
-  int v = 1; FILE *c = fopen("/data/lpz/config.txt", "r");
+  int v = 1; FILE *c = fopen("/data/lfg/config.txt", "r");
   if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "weather_fix=", 12)) v = atoi(l + 12); fclose(c); }
   return v;
 }
 static int read_no_vignette(void) {
-  int v = 1; FILE *c = fopen("/data/lpz/config.txt", "r");
+  int v = 1; FILE *c = fopen("/data/lfg/config.txt", "r");
   if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "no_vignette=", 12)) v = atoi(l + 12); fclose(c); }
   return v != 0;
 }
@@ -121,14 +121,14 @@ static const uint64_t POOL_STOCK = 0x185c00000ULL;
  * escala); com uma delas ligada o 1440p inteiro fica de fora (log). */
 static int g_saida, g_nativo;   /* 1440 ou 1080 / 1 quando aplicados */
 static int read_cfg(const char *key, int def) {
-  int v = def; size_t n = strlen(key); FILE *c = fopen("/data/lpz/config.txt", "r");
+  int v = def; size_t n = strlen(key); FILE *c = fopen("/data/lfg/config.txt", "r");
   if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, key, n) && l[n] == '=') v = atoi(l + n + 1); fclose(c); }
   return v;
 }
 /* (06/12) HDR na abertura do jogo. A opcao "HDR" do PS5 (Tela e video > Saida de video) e a chave 0x0a150000 do registro
  * do sistema: 1 = desligado, 0 = automatico (achada no console comparando o registro inteiro com o HDR ligado e desligado;
  * so ela mudou). Desligado = SDR com certeza. Automatico = HDR se a TV aceitar: vale o que a ultima sessao viu
- * (/data/lpz/tela_hdr, "hdr chave", gravado pelo mihawk) se ela teve a mesma chave; senao conta como HDR.
+ * (/data/lfg/tela_hdr, "hdr chave", gravado pelo mihawk) se ela teve a mesma chave; senao conta como HDR.
  * O registro e lido pela libSceRegMgr (-lSceRegMgr no build; carregar na hora com dlsym pelo nome nao achou a funcao). */
 int sceRegMgrGetInt(uint32_t key, int *val);
 static int read_reg_hdr(void) {   /* valor da chave (0/1/...) ou -1 se nao leu */
@@ -136,8 +136,8 @@ static int read_reg_hdr(void) {   /* valor da chave (0/1/...) ou -1 se nao leu *
 }
 static int read_tela_hdr(void) {   /* 1 = HDR, 0 = SDR, -1 = nao sabe */
   int reg = read_reg_hdr(), h = -1, r = -2;
-  FILE *c = fopen("/data/lpz/tela_hdr", "r"); if (c) { if (fscanf(c, "%d %d", &h, &r) < 1) h = -1; fclose(c); }
-  FILE *w = fopen("/data/lpz/tela_reg", "w"); if (w) { fprintf(w, "%d\n", reg); fclose(w); }   /* o mihawk junta ao tela_hdr */
+  FILE *c = fopen("/data/lfg/tela_hdr", "r"); if (c) { if (fscanf(c, "%d %d", &h, &r) < 1) h = -1; fclose(c); }
+  FILE *w = fopen("/data/lfg/tela_reg", "w"); if (w) { fprintf(w, "%d\n", reg); fclose(w); }   /* o mihawk junta ao tela_hdr */
   int v = reg == 1 ? 0 : reg >= 0 ? (r == reg && h >= 0 ? h : 1) : h;
   fprintf(g_log, "HDR na abertura: opcao do PS5 %s (chave %d), ultima sessao %s -> %s\n", reg == 1 ? "desligado" : reg >= 0 ? "automatico" : "nao lida",
           reg, h == 1 ? "HDR" : h == 0 ? "SDR" : "?", v == 1 ? "HDR" : v == 0 ? "SDR" : "nao sabe");
@@ -232,7 +232,7 @@ static int apply_saida(pid_t pid, int out) {   /* congelado, antes da swapchain 
   if (out == 1440 && nat && hdr == 1) {
     /* (06/12) HDR: o jogo desenha a tela final em 4K mesmo com a tabela de modos nativa (lido no console: os 32 MB dos buffers
      * de tela mudam a cada quadro), entao a TV recebe 4K de qualquer jeito. Com a tabela, o menu do jogo e o HUD saiam no canto
-     * (desenhados em 2560x1440 dentro do 4K). Em HDR fica a saida 1440p sem a tabela (a que abre). /data/lpz/tela_hdr e
+     * (desenhados em 2560x1440 dentro do 4K). Em HDR fica a saida 1440p sem a tabela (a que abre). /data/lfg/tela_hdr e
      * gravado pelo mihawk a cada sessao (formato de tela do jogo); trocar SDR/HDR no PS5 vale a partir da sessao seguinte */
     nat = 0; fprintf(g_log, "1440p nativo: HDR (tela final 4K): fica a saida 1440p sem a tabela de modos\n");
   }
@@ -418,13 +418,13 @@ static const struct fix_site GFX_FIX[] = {
 static struct fix_site g_res_fix = {0x62eadc0u, 18,
   {0xc4,0xe2,0x79,0x18,0x05,0x23,0x0c,0x99,0x03,0xc5,0xf8,0x13,0x87,0x90,0x00,0x00,0x00,0xc3}, {0}};
 static int read_res_pct(void) {   /* "res_pct=" no config do LPZ (menu: Render resolution); padrao 60 */
-  int v = 60; FILE *c = fopen("/data/lpz/config.txt", "r");
+  int v = 60; FILE *c = fopen("/data/lfg/config.txt", "r");
   if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "res_pct=", 8)) v = atoi(l + 8); fclose(c); }
   return v >= 50 && v <= 60 ? v : 60;   /* (v1.2.1) acima de 60% o jogo crasha na abertura: valor antigo (65/67%) vira 60 */
 }
 static int read_native_gfx(void) {   /* (30/11) padrao: graficos como o jogo vem (muita gente ja usa outros patches).
    * "gfx_leve=1" no config do LPZ liga sombras e volumetricos mais leves. (A chave antiga graficos_nativos e ignorada.) */
-  int v = 1; FILE *c = fopen("/data/lpz/config.txt", "r");   /* padrao: ligado (folga de GPU para a frame gen); o menu desliga */
+  int v = 1; FILE *c = fopen("/data/lfg/config.txt", "r");   /* padrao: ligado (folga de GPU para a frame gen); o menu desliga */
   if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "gfx_leve=", 9)) v = atoi(l + 9); fclose(c); }
   return v == 0;
 }
@@ -450,21 +450,21 @@ static void apply_fix_group(pid_t pid, const struct fix_site *s, int n, const ch
   }
   fprintf(g_log, "%s: aplicada rc=%d\n", name, rc);
 }
-static void notify_fail(const char *msg) { FILE *w = fopen("/data/lpz/boot3_avisou", "w"); if (w) fclose(w); notify(msg); }
+static void notify_fail(const char *msg) { FILE *w = fopen("/data/lfg/boot3_avisou", "w"); if (w) fclose(w); notify(msg); }
 int main(void) {
-  mkdir("/data/lpz", 0777);
-  g_log = fopen("/data/lpz/LPZ_LOG.txt", "a"); if (!g_log) return 1;   /* (0036) um log so */
+  mkdir("/data/lfg", 0777);
+  g_log = fopen("/data/lfg/LPZ_LOG.txt", "a"); if (!g_log) return 1;   /* (0036) um log so */
   setvbuf(g_log, NULL, _IONBF, 0);
   fprintf(g_log, "----- boot3 (correcoes na abertura do jogo) -----\n");
   fprintf(g_log, "lpz framegen boot3: esperando o jogo abrir\n");
   /* (0058) disparado pelo launcher (marca boot3_quieto) com o jogo ja abrindo (reabriu rapido): tenta pegar assim mesmo; a
    * conferencia do heap ("tarde demais") impede mexer num jogo ja carregado */
-  if (find_game() > 0 && access("/data/lpz/boot3_quieto", F_OK)) { fprintf(g_log, "o jogo ja esta aberto: feche e rode de novo\n"); fclose(g_log); notify("LILFORKgen: close the game first, then load LPZ"); return 1; }
+  if (find_game() > 0 && access("/data/lfg/boot3_quieto", F_OK)) { fprintf(g_log, "o jogo ja esta aberto: feche e rode de novo\n"); fclose(g_log); notify("LILFORKgen: close the game first, then load LPZ"); return 1; }
   if (find_game() > 0) fprintf(g_log, "(0058) o jogo ja esta abrindo: tentando pegar a abertura\n");
 #ifndef WAIT_FOREVER
   /* (0035) disparado de novo pelo launcher depois de o jogo fechar (ou dos 10 min): espera calado */
-  if (access("/data/lpz/boot3_quieto", F_OK)) notify("LILFORKgen: ready. Start the game");
-  else { remove("/data/lpz/boot3_quieto"); fprintf(g_log, "(de novo, sem notificacao)\n"); }
+  if (access("/data/lfg/boot3_quieto", F_OK)) notify("LILFORKgen: ready. Start the game");
+  else { remove("/data/lfg/boot3_quieto"); fprintf(g_log, "(de novo, sem notificacao)\n"); }
 #endif
   long start = ms_now(); pid_t pid = -1;
 #ifdef WAIT_FOREVER

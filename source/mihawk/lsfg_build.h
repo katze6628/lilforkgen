@@ -8,7 +8,7 @@
 #include "../lsfg/lsfg_types.h"
 static const struct lp_pipe LP50, LP65, LP75, LQ50, LPCAP, VGP, LH50;
 static struct lp_pipe LG50;   /* Lossless + Guard: vazio ate o pacote do jogador ser carregado (lp_pack_load) */
-/* Carrega /data/lpz/lossless.pack (gerado no PC a partir do Lossless.dll do proprio jogador). 1 = pronto.
+/* Carrega /data/lfg/lossless.pack (gerado no PC a partir do Lossless.dll do proprio jogador). 1 = pronto.
  * (06/12) 1440p/1080p sem quebrar os LPZ ja lancados: o pacote continua sendo UM pacote de 4K (o LPZ antigo confere
  * tamanho == arquivo e carrega so ele). As secoes de 1440p e 1080p (cada uma um pacote inteiro, reserved = altura) vao
  * DENTRO do codigo do de 4K, depois do codigo de verdade; o reserved do de 4K diz onde elas comecam no arquivo (0 = nao tem).

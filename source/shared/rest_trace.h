@@ -1,6 +1,6 @@
 /* (0071, so em build de teste: -DLPZ_REST_TRACE) rastro do modo de repouso. Uma thread do launcher le, a cada 20 ms, os
  * valores crus das flags SceSystemStateMgrInfo/Status, o estado do jogo e a lista de payloads vivos. Grava uma linha em
- * /data/lpz/repouso_trace.txt so quando algo muda (fflush sem fsync; no maximo 256 KiB). Serve para ver em que momento o
+ * /data/lfg/repouso_trace.txt so quando algo muda (fflush sem fsync; no maximo 256 KiB). Serve para ver em que momento o
  * aviso chega no FW 13.60 em relacao ao SIGSTOP do jogo, e qual payload some (crasha) no repouso ou ao acordar. */
 #ifndef LPZ_REST_TRACE_H
 #define LPZ_REST_TRACE_H
@@ -34,7 +34,7 @@ static void rt_procs(char *out, size_t n, int *game_stat) {
 }
 static void *rt_thread(void *arg) {
   (void)arg;
-  FILE *f = fopen("/data/lpz/repouso_trace.txt", "a"); if (!f) return NULL;
+  FILE *f = fopen("/data/lfg/repouso_trace.txt", "a"); if (!f) return NULL;
   fprintf(f, "===== rastro do repouso (%s) inicio=%ld abertas=%d =====\n", LPZ_VERSION, (long)time(NULL), g_pw_open); fflush(f);
   uint64_t lv[2] = {~0ull, ~0ull}; int lrc[2] = {1, 1}, lgs = -2; char lp[1024] = "", cp[1024]; int tick = 0;
   for (;;) {
