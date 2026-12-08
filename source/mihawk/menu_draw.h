@@ -162,7 +162,7 @@ static int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
     switch (r->kind) {
     case MD_HEADER: {
       int tx = x + md_text(&F_TITLE_B, x, y + 92, "LILFORK", 0, C_ACC, 1) + 18;
-      md_text(&F_TITLE_S, tx, y + 92, r->on && r->label ? r->label : "gen", 0, C_WHITE, 1);   /* (0026) pagina interna: "LPZ More settings" */
+      md_text(&F_TITLE_S, tx, y + 92, r->on && r->label ? r->label : "gen", 0, C_WHITE, 1);   /* (0026) pagina interna: "LILFORKgen More settings" */
       if (r->value) {
         int vw = md_text_w(&F_VER, r->value) + 48;
         md_rrect(xr - vw, y + 36, xr, y + 92, 28, C_ACC, 0.28f); md_rrect_stroke(xr - vw, y + 36, xr, y + 92, 28, 2, C_ACC, 0.75f);

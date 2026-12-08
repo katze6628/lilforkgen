@@ -176,33 +176,21 @@ static void idle(int secs) {   /* espera atendendo a pagina */
     if (g_web_want && g_web < 0) web_open();
     if (g_web >= 0) web_poll(1000); else sleep(1); }
 }
-/* (LILFORKgen) own folder /data/lfg (was /data/lpz). On the first start, config.txt and lossless.pack are copied once from
- * /data/lpz so nobody has to copy them again. /data/lpz itself is left untouched (LPZ Framegen uses it). */
-static void copy_once(const char *from, const char *to) {
-  struct stat st; if (stat(to, &st) == 0) return;
-  FILE *a = fopen(from, "rb"); if (!a) return;
-  char tmp[64]; snprintf(tmp, sizeof tmp, "%s.tmp", to);
-  FILE *b = fopen(tmp, "wb"); if (!b) { fclose(a); return; }
-  static char buf[64 * 1024]; size_t n; int ok = 1;
-  while ((n = fread(buf, 1, sizeof buf, a)) > 0) if (fwrite(buf, 1, n, b) != n) { ok = 0; break; }
-  if (ferror(a)) ok = 0;
-  fclose(a); if (fclose(b)) ok = 0;
-  if (ok) rename(tmp, to); else remove(tmp);
-}
 int main(void) {
   mkdir("/data/lfg", 0777);
-  copy_once("/data/lpz/config.txt", "/data/lfg/config.txt");
-  copy_once("/data/lpz/lossless.pack", "/data/lfg/lossless.pack");
   /* (0002) antes de abrir o log: o auto.txt e do launcher que ja esta rodando */
-  if (another_launcher()) { notify("LPZ is already running. To load another version, restart the PS5"); return 1; }
-  /* (0036) um log so: launcher, boot3 e frame gen escrevem em /data/lfg/LPZ_LOG.txt (cada um abre em "a", sem buffer, uma
-   * linha por escrita). O da carga anterior vira LPZ_LOG_prev.txt (depois de um kernel panic o crash fica nele). Os arquivos
+  if (another_launcher()) { notify("LILFORKgen is already running. To load another version, restart the PS5"); return 1; }
+  /* (LILFORKgen) own folder /data/lfg: nothing is taken over from /data/lpz. Without a config.txt, a fresh one with the
+   * LILFORKgen defaults is written here; lossless.pack is always copied by the player. */
+  if (access("/data/lfg/config.txt", F_OK)) { g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0; settings_load(); g_modo_saved = g_set.modo; settings_save(); }
+  /* (0036) um log so: launcher, boot3 e frame gen escrevem em /data/lfg/LFG_LOG.txt (cada um abre em "a", sem buffer, uma
+   * linha por escrita). O da carga anterior vira LFG_LOG_prev.txt (depois de um kernel panic o crash fica nele). Os arquivos
    * antigos separados saem, para ninguem mandar um log velho. */
-  remove("/data/lfg/LPZ_LOG_prev.txt"); rename("/data/lfg/LPZ_LOG.txt", "/data/lfg/LPZ_LOG_prev.txt");
+  remove("/data/lfg/LFG_LOG_prev.txt"); rename("/data/lfg/LFG_LOG.txt", "/data/lfg/LFG_LOG_prev.txt");
   { static const char *const old[] = {"/data/lfg/auto.txt", "/data/lfg/auto_prev.txt", "/data/lfg/boot3.txt",
                                       "/data/lfg/mihawk.txt", "/data/lfg/mihawk_prev.txt"};
     for (size_t i = 0; i < sizeof old / sizeof *old; i++) remove(old[i]); }
-  g_log = fopen("/data/lfg/LPZ_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
+  g_log = fopen("/data/lfg/LFG_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
   remove("/data/lfg/id.txt");   /* (LILFORKgen) sem ID de jogador */
   if (g_log) { uint32_t fw = kernel_get_fw_version();   /* firmware: so para achar problemas de compatibilidade, fica no PS5 */
     setvbuf(g_log, NULL, _IONBF, 0);
@@ -236,10 +224,10 @@ int main(void) {
   pid_t last_pid = -1;   /* (0058) o jogo do ciclo anterior */
   for (int ciclo = 1; ; ciclo++) {
     char line[200];
-    /* (0036) o log nao cresce para sempre: passou de 2 MB, vira LPZ_LOG_prev.txt (nada mais esta escrevendo agora) */
-    if (g_log && ftell(g_log) > 512 * 1024) {   /* (LILFORKgen) 512 KB (era 2 MB) */ fclose(g_log); remove("/data/lfg/LPZ_LOG_prev.txt");
-      rename("/data/lfg/LPZ_LOG.txt", "/data/lfg/LPZ_LOG_prev.txt"); g_log = fopen("/data/lfg/LPZ_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
-      if (g_log) setvbuf(g_log, NULL, _IONBF, 0); logf2("log anterior passou de 2 MB: agora em LPZ_LOG_prev.txt"); }
+    /* (0036) o log nao cresce para sempre: passou de 2 MB, vira LFG_LOG_prev.txt (nada mais esta escrevendo agora) */
+    if (g_log && ftell(g_log) > 512 * 1024) {   /* (LILFORKgen) 512 KB (era 2 MB) */ fclose(g_log); remove("/data/lfg/LFG_LOG_prev.txt");
+      rename("/data/lfg/LFG_LOG.txt", "/data/lfg/LFG_LOG_prev.txt"); g_log = fopen("/data/lfg/LFG_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
+      if (g_log) setvbuf(g_log, NULL, _IONBF, 0); logf2("log anterior passou de 2 MB: agora em LFG_LOG_prev.txt"); }
     /* 1. sem jogo: dispara o boot3 (ele espera o jogo para sempre) */
     if (ciclo == 1) while (find_game() > 0) idle(2);   /* (se ligou com o jogo aberto, espera ele fechar) */
     else {   /* (0035) o jogo acabou de fechar: o sistema ainda esta desmontando ele. Nada de payload novo nem notificacao

@@ -262,7 +262,7 @@ static void ui_build(void) {
   ((uint32_t *)g_ui)[12] = FXWORD();   /* chaves do Guard + motion blur (os shaders leem a palavra 12) */
   g_ov_dirty = 1;
   char v[64]; const char *h1 = "", *h2 = "";
-  ui_line(0, 5, g_page ? "  LPZ FRAMEGEN  >  More settings" : "  LPZ FRAMEGEN");
+  ui_line(0, 5, g_page ? "  LILFORKgen  >  More settings" : "  LILFORKgen");
   ui_line(1, 3, "  60 FPS keeps running behind this menu");
   if (!g_page) {
     const struct preset *pr = &PRESETS[g_set.preset];
@@ -311,9 +311,9 @@ static void ui_build(void) {
     case AV_NAT: h1 = "4K is best. 1440p/1080p: beta (map, phone)."; h2 = "Auto: what your PS5 sends. Needs a game restart."; break;
     case AV_REPORT:
 #ifdef LPZ_OFFLINE
-      h1 = "Not available: offline build, nothing leaves the PS5."; h2 = "Open an issue on GitHub with /data/lfg/LPZ_LOG.txt"; break;
+      h1 = "Not available: offline build, nothing leaves the PS5."; h2 = "Open an issue on GitHub with /data/lfg/LFG_LOG.txt"; break;
 #else
-      h1 = "Only if something went wrong: sends the LPZ log."; h2 = "No ID is sent."; break;
+      h1 = "Only if something went wrong: sends the LILFORKgen log."; h2 = "No ID is sent."; break;
 #endif
     case AV_BACK: h1 = "Back to the main page."; break;
     }

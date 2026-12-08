@@ -4,7 +4,7 @@
  *
  * Fluxo: rodar com o jogo FECHADO -> espera o jogo abrir (ate 10 min) -> congela o processo
  * (SIGSTOP) -> confere os bytes originais e que o heap ainda nao foi criado -> troca
- * 0x2d80 paginas (728 MB) por HEAP_PAGES -> descongela. Log em /data/lfg/LPZ_LOG.txt (0036: um log so)
+ * 0x2d80 paginas (728 MB) por HEAP_PAGES -> descongela. Log em /data/lfg/LFG_LOG.txt (0036: um log so)
  * Baseado nos enderecos publicados pelo an FPS unlocker for PS5 (base_highres). */
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -317,10 +317,10 @@ static int try_patch(pid_t pid) {
     if (kernel_proc_copyout(pid, CAVE_STATE, rec, sizeof rec)) return 0;
     for (size_t i = 0; i < sizeof rec; i++) used |= rec[i];
     if (used) { fprintf(g_log, "registro do 3o buffer (%#llx) em uso por outro patch: nada aplicado\n", (unsigned long long)CAVE_STATE);
-      notify_fail("LILFORKgen: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS"); return -8; } }
+      notify_fail("LILFORKgen: 60 FPS off - another mod uses the memory LILFORKgen needs. The game runs at 30 FPS"); return -8; } }
   { const char *vc = vi_hard_conflict();   /* (0038) uma opcao ligada do VI-Patch usa a mesma memoria: nao mexe em nada */
     if (vc) { fprintf(g_log, "VI-Patch \"%s\" ligado: usa a mesma memoria do LPZ; nada aplicado (o VI-Patch tem prioridade)\n", vc);
-      { char m[160]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS off - turn off the VI-Patch option \"%s\" to use LPZ", vc); notify_fail(m); } return -9; } }
+      { char m[160]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS off - turn off the VI-Patch option \"%s\" to use LILFORKgen", vc); notify_fail(m); } return -9; } }
   { static int eh_fails;   /* (0040) o boot3 pega o jogo no 1o milissegundo: o modulo pode ainda nao estar todo na lista */
     uint64_t ehb = eh_cave_base(pid, eh_fails ? NULL : g_log);   /* (0038) fora das cavernas de .text/bss do VI-Patch */
     if ((!ehb || eh_make_exec(pid, ehb, NULL)) && ++eh_fails < 1500) return 0;   /* (0040) tenta de novo */
@@ -453,13 +453,13 @@ static void apply_fix_group(pid_t pid, const struct fix_site *s, int n, const ch
 static void notify_fail(const char *msg) { FILE *w = fopen("/data/lfg/boot3_avisou", "w"); if (w) fclose(w); notify(msg); }
 int main(void) {
   mkdir("/data/lfg", 0777);
-  g_log = fopen("/data/lfg/LPZ_LOG.txt", "a"); if (!g_log) return 1;   /* (0036) um log so */
+  g_log = fopen("/data/lfg/LFG_LOG.txt", "a"); if (!g_log) return 1;   /* (0036) um log so */
   setvbuf(g_log, NULL, _IONBF, 0);
   fprintf(g_log, "----- boot3 (correcoes na abertura do jogo) -----\n");
   fprintf(g_log, "lpz framegen boot3: esperando o jogo abrir\n");
   /* (0058) disparado pelo launcher (marca boot3_quieto) com o jogo ja abrindo (reabriu rapido): tenta pegar assim mesmo; a
    * conferencia do heap ("tarde demais") impede mexer num jogo ja carregado */
-  if (find_game() > 0 && access("/data/lfg/boot3_quieto", F_OK)) { fprintf(g_log, "o jogo ja esta aberto: feche e rode de novo\n"); fclose(g_log); notify("LILFORKgen: close the game first, then load LPZ"); return 1; }
+  if (find_game() > 0 && access("/data/lfg/boot3_quieto", F_OK)) { fprintf(g_log, "o jogo ja esta aberto: feche e rode de novo\n"); fclose(g_log); notify("LILFORKgen: close the game first, then load LILFORKgen"); return 1; }
   if (find_game() > 0) fprintf(g_log, "(0058) o jogo ja esta abrindo: tentando pegar a abertura\n");
 #ifndef WAIT_FOREVER
   /* (0035) disparado de novo pelo launcher depois de o jogo fechar (ou dos 10 min): espera calado */

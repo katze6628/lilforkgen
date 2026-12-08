@@ -2,7 +2,7 @@
  * MODE=1 (foto): roda a rede uma vez e salva em /data/lfg/mh/ as entradas (960x540), o quadro
  *                gerado (1920x1080) e o fluxo/mascara do ultimo bloco, para comparar com o PC.
  * MODE=2 (ao vivo): frame gen na tela por DUR segundos.
- * Log: /data/lfg/LPZ_LOG.txt (0036: o mesmo do launcher e do boot3) */
+ * Log: /data/lfg/LFG_LOG.txt (0036: o mesmo do launcher e do boot3) */
 #include <signal.h>
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -108,7 +108,7 @@ static int lpz_copyout(pid_t pid, intptr_t a, void *b, size_t n) {
 static pid_t g_web_pid;
 static void web_before(void) {}
 static void web_after(void) { settings_save(); apply_live(g_web_pid); ui_push(g_web_pid); }
-/* ---- v1.2: "Report a problem": manda o log unico (/data/lfg/LPZ_LOG.txt) para o desenvolvedor pelo ntfy.sh (HTTP simples,
+/* ---- v1.2: "Report a problem": manda o log unico (/data/lfg/LFG_LOG.txt) para o desenvolvedor pelo ntfy.sh (HTTP simples,
  * anexo; so quando a pessoa aperta no menu). Devolve o codigo do report (0 = falhou). */
 #ifndef LPZ_OFFLINE
 #include <netdb.h>
@@ -158,7 +158,7 @@ static unsigned send_report(FILE *f, const struct mh_state *st) { (void)st; fpri
 static unsigned send_report(FILE *f, const struct mh_state *st) {
   if (!g_network) { fprintf(f, "report: desligado (network=0 no config)\n"); return 0; }   /* (0012) */
   if (!LPZ_HAS_REPORT) { fprintf(f, "report: esta build nao envia (sem report_topic.h)\n"); return 0; }
-  FILE *lf = fopen("/data/lfg/LPZ_LOG.txt", "rb");   /* (0036) o log unico desta carga (launcher + boot3 + frame gen) */
+  FILE *lf = fopen("/data/lfg/LFG_LOG.txt", "rb");   /* (0036) o log unico desta carga (launcher + boot3 + frame gen) */
   if (!lf) { fprintf(f, "report: sem log\n"); return 0; }
   { fseek(lf, 0, SEEK_END); long ls = ftell(lf); fseek(lf, ls > 130000 ? ls - 130000 : 0, SEEK_SET); }   /* so o fim, se grande */
   static char body[200000]; uint32_t fw0 = kernel_get_fw_version();
@@ -169,8 +169,8 @@ static unsigned send_report(FILE *f, const struct mh_state *st) {
       g_diag.prev_end < 0 ? "-" : g_diag.prev_end ? "normal" : "no meio");
   if (n >= 2048) n = 2047;
   n += fread(body + n, 1, sizeof body - n, lf); fclose(lf);
-  { FILE *pf = fopen("/data/lfg/LPZ_LOG_prev.txt", "rb");   /* (0010) a sessao anterior junto: o crash fica nela */
-    if (pf) { static const char sep[] = "\n\n===== carga anterior (LPZ_LOG_prev.txt), ultimos 60 KB =====\n";
+  { FILE *pf = fopen("/data/lfg/LFG_LOG_prev.txt", "rb");   /* (0010) a sessao anterior junto: o crash fica nela */
+    if (pf) { static const char sep[] = "\n\n===== carga anterior (LFG_LOG_prev.txt), ultimos 60 KB =====\n";
       fseek(pf, 0, SEEK_END); long ps = ftell(pf); fseek(pf, ps > 60000 ? ps - 60000 : 0, SEEK_SET);
       if (n + sizeof sep < sizeof body) { memcpy(body + n, sep, sizeof sep - 1); n += sizeof sep - 1; n += fread(body + n, 1, sizeof body - n, pf); }
       fclose(pf); } }
@@ -181,7 +181,7 @@ static unsigned send_report(FILE *f, const struct mh_state *st) {
   int sk = socket(AF_INET, SOCK_STREAM, 0); int ok = 0;
   if (sk >= 0 && !connect(sk, ai->ai_addr, ai->ai_addrlen)) {
     char hdr[512]; uint32_t fw = kernel_get_fw_version();
-    int hl = snprintf(hdr, sizeof hdr, "PUT /%s HTTP/1.1\r\nHost: ntfy.sh\r\nFilename: LPZ_LOG_%05X.txt\r\n"
+    int hl = snprintf(hdr, sizeof hdr, "PUT /%s HTTP/1.1\r\nHost: ntfy.sh\r\nFilename: LFG_LOG_%05X.txt\r\n"
                       "Title: LPZ report %05X ID %s\r\nMessage: " LPZ_VERSION " fw %x.%02x hz %d hdr %d\r\nContent-Type: text/plain\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n",
                       report_topic(), code, code, g_player_id, (fw >> 24) & 0xff, (fw >> 16) & 0xff, g_diag.hz, g_hdr, n);
     if (send(sk, hdr, hl, 0) == hl) { size_t sent = 0; while (sent < n) { ssize_t w = send(sk, body + sent, n - sent, 0); if (w <= 0) break; sent += (size_t)w; }
@@ -1136,7 +1136,7 @@ static void enforce_needs(pid_t pid, FILE *f, uint64_t calls) {
   if (!fix_mb[0] && !fix_mb[1] && !fix_res) return;
   g_diag.enforced++;   /* (0011) */
   fprintf(f, "outro payload mudou o que a frame gen precisa (motion blur %d %d, resolucao %d): restaurado\n", fix_mb[0], fix_mb[1], fix_res);
-  if (!g_enf_warned) { g_enf_warned = 1; notify("LILFORKgen: another mod changed the resolution or motion blur. LPZ set them back"); }
+  if (!g_enf_warned) { g_enf_warned = 1; notify("LILFORKgen: another mod changed the resolution or motion blur. LILFORKgen set them back"); }
 }
 /* troca de modo com o jogo rodando: a rotina no jogo desmonta (libera a memoria), depois aloca o tamanho do outro modo */
 static int pipe_switch(pid_t pid, FILE *f, struct mh_state *s, uint32_t kind) {
@@ -1166,24 +1166,24 @@ int main(void) {
   /* (correcao 0002, ideia do thegl0w) outro LPZ ja instalou o gancho neste jogo (um segundo launcher ainda vivo): sai antes
    * de abrir o log ou mexer no marcador de queda e nas configuracoes, que sao do que esta rodando */
   { pid_t gp = find_game(); uint8_t hk[5];
-    if (gp > 0 && !kernel_proc_copyout(gp, HOOK, hk, 5) && memcmp(hk, ORIG, 5)) { notify("LPZ is already running. To load another version, restart the PS5"); return 1; } }
+    if (gp > 0 && !kernel_proc_copyout(gp, HOOK, hk, 5) && memcmp(hk, ORIG, 5)) { notify("LILFORKgen is already running. To load another version, restart the PS5"); return 1; } }
   /* (0010) o log da sessao anterior fica em mihawk_prev.txt: depois de um kernel panic o console reinicia, o LPZ carrega
    * de novo e antes apagava justamente o log do crash. O fim dele diz se a sessao terminou normal */
   int prev_end = -1;   /* -1 sem log anterior, 0 terminou no meio, 1 terminou normal */
-  /* (0036) um log so: o launcher ja abriu o LPZ_LOG.txt desta carga (e guardou o anterior em LPZ_LOG_prev.txt); aqui so
+  /* (0036) um log so: o launcher ja abriu o LFG_LOG.txt desta carga (e guardou o anterior em LFG_LOG_prev.txt); aqui so
    * acrescenta. Rodando sem o launcher, o arquivo pode crescer: passou de 4 MB, vira o _prev */
-  { FILE *o = fopen("/data/lfg/LPZ_LOG.txt", "rb"); long cur = 0;
+  { FILE *o = fopen("/data/lfg/LFG_LOG.txt", "rb"); long cur = 0;
     if (o) { fseek(o, 0, SEEK_END); cur = ftell(o); fclose(o); }
-    if (cur > 1024 * 1024) {   /* (LILFORKgen) 1 MB (era 4 MB) */ remove("/data/lfg/LPZ_LOG_prev.txt"); rename("/data/lfg/LPZ_LOG.txt", "/data/lfg/LPZ_LOG_prev.txt"); } }
-  { FILE *o = fopen("/data/lfg/LPZ_LOG_prev.txt", "rb");
+    if (cur > 1024 * 1024) {   /* (LILFORKgen) 1 MB (era 4 MB) */ remove("/data/lfg/LFG_LOG_prev.txt"); rename("/data/lfg/LFG_LOG.txt", "/data/lfg/LFG_LOG_prev.txt"); } }
+  { FILE *o = fopen("/data/lfg/LFG_LOG_prev.txt", "rb");
     if (o) { char tail[1024]; fseek(o, 0, SEEK_END); long sz = ftell(o); fseek(o, sz > 1000 ? sz - 1000 : 0, SEEK_SET);
       size_t n = fread(tail, 1, 1000, o); tail[n] = 0; fclose(o);
       prev_end = (strstr(tail, "jogo fechou") || strstr(tail, "jogo fechando") || strstr(tail, "devolvido")) ? 1 : 0; } }
-  FILE *f = fopen("/data/lfg/LPZ_LOG.txt", "a"); if (!f) return 1;
+  FILE *f = fopen("/data/lfg/LFG_LOG.txt", "a"); if (!f) return 1;
   setvbuf(f, NULL, _IONBF, 0);
   fprintf(f, "----- frame gen (MihawkGen) -----\n");
   g_diag.prev_end = prev_end;   /* (0011) */
-  if (prev_end >= 0) fprintf(f, "carga anterior: %s (log em LPZ_LOG_prev.txt)\n", prev_end ? "terminou normal" : "terminou no meio (queda, kernel panic, repouso ou console desligado)");
+  if (prev_end >= 0) fprintf(f, "carga anterior: %s (log em LFG_LOG_prev.txt)\n", prev_end ? "terminou normal" : "terminou no meio (queda, kernel panic, repouso ou console desligado)");
 #ifdef NO_LSFG
   { char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, 0); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why); }   /* Lossless do proprio jogador */
 #endif
@@ -1290,8 +1290,8 @@ int main(void) {
    * ARISE, issue #9: "uesphere/LSOPlug" no lugar do estado) */
   if (gst[0] != 2 || !g_gen) {
     fprintf(f, "3o buffer ausente: estado=%#x\n", gst[0]); fclose(f);
-    if (gst[0] == 0) notify("LILFORKgen: 60 FPS off - LPZ must be loaded before the game. Close the game and open it again");
-    else if (gst[0] > 3) notify("LILFORKgen: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS");
+    if (gst[0] == 0) notify("LILFORKgen: 60 FPS off - LILFORKgen must be loaded before the game. Close the game and open it again");
+    else if (gst[0] > 3) notify("LILFORKgen: 60 FPS off - another mod uses the memory LILFORKgen needs. The game runs at 30 FPS");
     else notify("LILFORKgen: 60 FPS couldn't start. Close the game and open it again");
     return 1; }
   /* (0019) piso de tempo por entrega do jogo: 28 ms em rdtsc (o jogo e 30 FPS = 33 ms; 60 FPS = velocidade 2x) */
@@ -1317,12 +1317,12 @@ int main(void) {
   }
   { const char *vc = vi_hard_conflict();   /* (0038) o VI-Patch tem prioridade */
     if (vc) { fprintf(f, "VI-Patch \"%s\" ligado: usa a mesma memoria do LPZ; nada injetado\n", vc); fclose(f);
-      { char m[160]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS off - turn off the VI-Patch option \"%s\" to use LPZ", vc); notify(m); } return 1; }
+      { char m[160]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS off - turn off the VI-Patch option \"%s\" to use LILFORKgen", vc); notify(m); } return 1; }
     static uint8_t st0[0xF00]; int stbusy = 0;   /* (0038) a pagina do estado tem que estar zerada ou ser a nossa */
     if (kernel_proc_copyout(pid, MH_STATE_ADDR, st0, sizeof st0)) { fprintf(f, "estado ilegivel\n"); fclose(f); return 1; }
     if (*(uint64_t *)st0 != MH_MAGIC) for (size_t i = 0; i < sizeof st0; i++) stbusy |= st0[i];
     if (stbusy) { fprintf(f, "area do estado (%#llx) em uso por outro patch\n", (unsigned long long)MH_STATE_ADDR); fclose(f);
-      notify("LILFORKgen: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS"); return 1; } }
+      notify("LILFORKgen: 60 FPS off - another mod uses the memory LILFORKgen needs. The game runs at 30 FPS"); return 1; } }
   /* monta tudo antes de tocar no jogo */
   if (kernel_proc_copyin(pid, &s, MH_STATE_ADDR, sizeof s)) { fprintf(f, "falha estado\n"); fclose(f); return 1; }
   _Static_assert(sizeof BLOB <= MH_BLOB_MAX && MH_BLOB_MAX <= EH_BLOB_MAX, "rotina grande demais");
@@ -1391,7 +1391,7 @@ int main(void) {
   if (!g_has_lsfg) { fprintf(f, "lossless.pack ausente ou sem esta saida: %s\n", g_pack_msg);
     g_why = " - Lossless is needed: build lossless.pack from your own Lossless Scaling (see README) and copy it to /data/lfg/"; }
   int out4k = !g_hdr && !lp_out_small();
-  if (out4k) { fprintf(f, "saida 4K (1440p/1080p nao aplicado): LILFORKgen nao roda em 4K, frame gen nao monta\n"); g_why = " - the game stayed at 4K output (1440p/1080p could not be applied, see LPZ_LOG.txt)"; }
+  if (out4k) { fprintf(f, "saida 4K (1440p/1080p nao aplicado): LILFORKgen nao roda em 4K, frame gen nao monta\n"); g_why = " - the game stayed at 4K output (1440p/1080p could not be applied, see LFG_LOG.txt)"; }
   int ok = s.stage == 3 && g_stg && !g_hdr && !out4k && g_has_lsfg ? pipe_upload(pid, f, &s) : 0;
   if (ok && MODE == 1) {
     uint32_t mark = 0;
@@ -1506,8 +1506,8 @@ int main(void) {
             if (t_base < 0 || t - t_base >= 60) { base_fast = last_fast; t_base = t; }
             if (!told && s.fast_n / 2 - base_fast / 2 >= 5000) { told = 1;
               fprintf(f, "  o jogo quer passar de 30 FPS (patch de 60 FPS ligado?)%s\n", vi_on("60 FPS") ? ": VI-Patch com 60 FPS ligado" : "");
-              notify(vi_on("60 FPS") ? "LILFORKgen: turn off VI-Patch's 60 FPS option - LPZ already makes it 60 FPS"
-                                     : "LILFORKgen: a 60 FPS game patch is on. Turn it off - LPZ already makes it 60 FPS"); } }
+              notify(vi_on("60 FPS") ? "LILFORKgen: turn off VI-Patch's 60 FPS option - LILFORKgen already makes it 60 FPS"
+                                     : "LILFORKgen: a 60 FPS game patch is on. Turn it off - LILFORKgen already makes it 60 FPS"); } }
           last_fast = s.fast_n; } }
       { static int32_t last_fix; if (s.rate_fix != last_fix) { fprintf(f, "t=%d o jogo voltou para 30 Hz: 60 Hz de novo (%d vezes)\n", t, s.rate_fix); last_fix = s.rate_fix; } }
       if (t % 5 == 2) enforce_needs(pid, f, s.calls);   /* outro patch mexeu em resolucao / motion blur? devolve */
