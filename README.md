@@ -116,7 +116,7 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 | --- | --- |
 | Console | Base PS5 (Fat or Slim), jailbroken. Target firmware: 13.60. Other firmware versions are outside the project's support scope and **not supported.** + **PS5 Pro is not supported.** |
 | Homebrew | **kstuff** (kernel patches), **elfldr** listening on port **9021**, and **PS5 Payload Manager** to load payloads automatically. |
-| Game | **PPSA38500**, version **01.002.001** (tested). Testers report 01.002.002 working too. Other regions or versions are untested. |
+| Game | **PPSA38500**, version **01.002.001** (tested). Other regions or versions are untested. |
 | Display | A 60 Hz TV or monitor, **HDR off** (see [HDR](#hdr)), 1440p or 1080p output. |
 
 ## Installation
