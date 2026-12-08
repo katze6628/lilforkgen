@@ -5,23 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LFG Builder</title>
 <style>
-  :root { --bg:#0c0f18; --panel:#141927; --line:#262d42; --txt:#e6e9f2; --dim:#8a94a8; --acc:#48a0ff; --ok:#40d678; --warn:#ffb24d; --bad:#ff7a6e; }
+  :root { --bg:#000000; --panel:#0d0d0d; --line:#3a3a3a; --txt:#ffffff; --dim:#b3b3b3; --acc:#ffffff; --ok:#5ee08a; --warn:#ffc266; --bad:#ff8577; }   /* (LILFORKgen) black and white: clearly not the blue LPZ builder */
   * { box-sizing:border-box; }
   body { margin:0; background:var(--bg); color:var(--txt); font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif; }
   main { max-width:760px; margin:0 auto; padding:32px 16px 64px; }
-  h1 { font-size:34px; margin:0 0 4px; letter-spacing:-.5px; } h1 b { color:var(--acc); }
+  h1 { font-size:34px; margin:0 0 4px; letter-spacing:-.5px; } h1 b { color:#000; background:#fff; padding:0 8px; border-radius:6px; }
   .sub { color:var(--dim); margin:0 0 24px; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; margin:16px 0; }
   .card h2 { font-size:18px; margin:0 0 8px; }
   ol { margin:8px 0 0; padding-left:22px; } li { margin:6px 0; }
-  code { background:#0a0d15; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:14px; word-break:break-all; }
+  code { background:#000; border:1px solid var(--line); border-radius:6px; padding:1px 6px; font-size:14px; word-break:break-all; }
   #drop { border:2px dashed var(--line); border-radius:16px; padding:34px 16px; text-align:center; cursor:pointer; transition:.15s; }
-  #drop.over { border-color:var(--acc); background:#18203a; }
+  #drop.over { border-color:var(--acc); background:#1a1a1a; }
   #drop strong { display:block; font-size:19px; margin-bottom:4px; }
   #drop span { color:var(--dim); font-size:14px; }
-  button { background:var(--acc); color:#04101f; border:0; border-radius:12px; padding:13px 22px; font:600 16px inherit; cursor:pointer; }
+  button { background:var(--acc); color:#000; border:0; border-radius:12px; padding:13px 22px; font:600 16px inherit; cursor:pointer; }
   button:disabled { opacity:.4; cursor:default; }
-  #bar { height:10px; background:#0a0d15; border-radius:6px; overflow:hidden; margin:14px 0 8px; } #bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .2s; }
+  #bar { height:10px; background:#1a1a1a; border-radius:6px; overflow:hidden; margin:14px 0 8px; } #bar i { display:block; height:100%; width:0; background:var(--acc); transition:width .2s; }
   #log { font:13px/1.5 ui-monospace,Consolas,monospace; color:var(--dim); white-space:pre-wrap; max-height:220px; overflow:auto; margin:8px 0 0; }
   .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
   .small { color:var(--dim); font-size:14px; }

@@ -15,7 +15,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 *Kept up to date with every change. Last updated: 8 December 2026.*
 
 **Generator**
-- **LFG Builder:** the builder in this repository (`builder/index.html`) is now the LFG Builder. It says LILFORKgen supports only 1440p and 1080p, and it refuses to hand out a pack without the 1440p and 1080p parts. Don't use the LPZ Framegen builder: its packs can have only a 4K part, which LILFORKgen can't use.
+- **LFG Builder:** the builder in this repository (`builder/index.html`) is now the LFG Builder. It is black and white (the LPZ builder is blue), so you can see which one you have open. It says LILFORKgen supports only 1440p and 1080p, and it refuses to hand out a pack without the 1440p and 1080p parts. Don't use the LPZ Framegen builder: its packs can have only a 4K part, which LILFORKgen can't use.
 - **Clear message for an old pack:** a `lossless.pack` from an old builder (4K part only) now gives *"your lossless.pack has no 1440p part (old builder)…"* instead of saying the pack is missing.
 - **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lfg/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
 - **After a crash** the next start uses the lightest preset (*Performance*) instead of switching generator.
