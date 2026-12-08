@@ -39,7 +39,7 @@ static void notify(const char *msg) {
 #define POOL_CUT         0x8000000ULL        /* 128 MB taken from the main pool */
 static const uint8_t STOCK[10] = {0xb8, 0x50, 0x35, 0x00, 0x00, 0xbb, 0x80, 0x2d, 0x00, 0x00};
 
-static FILE *g_log;
+static FILE *g_log; static char g_logbuf[8192];
 static long ms_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000L + t.tv_nsec / 1000000L; }
 
 static int lpz_copyin(pid_t pid, const void *b, intptr_t a, size_t n) { return game_leaving(pid) ? -1 : kernel_proc_copyin(pid, b, a, n); }
@@ -385,7 +385,7 @@ static int lpz_framegen_fresh(void) { struct stat st; return !stat("/data/lpz/au
 int main(void) {
   mkdir("/data/lfg", 0777);
   g_log = fopen("/data/lfg/LFG_LOG.txt", "a"); if (!g_log) return 1;   /* (0036) one log */
-  setvbuf(g_log, NULL, _IONBF, 0);
+  setvbuf(g_log, g_logbuf, _IOLBF, sizeof g_logbuf);   /* (LILFORKgen) line buffered: each line goes out in one write, so the 3 programs writing this file no longer mix their lines */
   fprintf(g_log, "----- game patch (fixes at game start) -----\n");
   fprintf(g_log, "game patch: waiting for the game to start\n");
   /* (0058) started by the launcher (boot3_quieto marker) with the game already opening (reopened quickly): tries to catch it anyway; the

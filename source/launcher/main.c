@@ -27,7 +27,7 @@ static void notify(const char *msg) {
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-static FILE *g_log;
+static FILE *g_log; static char g_logbuf[8192];
 static void logf2(const char *msg) { if (g_log) { fprintf(g_log, "[launcher] %s\n", msg); fflush(g_log); } }
 /* the two embedded payloads (paths passed by the build: -DPATCH_ELF / -DGEN_ELF) */
 #define STR2(x) #x
@@ -141,7 +141,7 @@ int main(void) {
   g_log = fopen("/data/lfg/LFG_LOG.txt", "a");   /* (0040) "a": game patch and the frame gen write to the same file; with "w" the launcher wrote over them */
   remove("/data/lfg/id.txt");   /* (LILFORKgen) no player ID */
   if (g_log) { uint32_t fw = kernel_get_fw_version();   /* firmware: only to find compatibility problems, stays on the PS5 */
-    setvbuf(g_log, NULL, _IONBF, 0);
+    setvbuf(g_log, g_logbuf, _IOLBF, sizeof g_logbuf);   /* (LILFORKgen) line buffered: each line goes out in one write, so the 3 programs writing this file no longer mix their lines */
     fprintf(g_log, "===== LILFORKgen " LPZ_VERSION " | fw %x.%02x | launcher, game patch and frame gen in this file =====\n",
             (fw >> 24) & 0xff, (fw >> 16) & 0xff); }
   logf2("one game session, then exit");
@@ -165,7 +165,7 @@ int main(void) {
     /* (0036) the log does not grow forever: past the limit it becomes LFG_LOG_prev.txt (nothing else is writing now) */
     if (g_log && ftell(g_log) > 512 * 1024) {   /* (LILFORKgen) 512 KB (era 2 MB) */ fclose(g_log); remove("/data/lfg/LFG_LOG_prev.txt");
       rename("/data/lfg/LFG_LOG.txt", "/data/lfg/LFG_LOG_prev.txt"); g_log = fopen("/data/lfg/LFG_LOG.txt", "a");   /* (0040) "a": game patch and the frame gen write to the same file; with "w" the launcher wrote over them */
-      if (g_log) setvbuf(g_log, NULL, _IONBF, 0); logf2("log passed 512 KB: moved to LFG_LOG_prev.txt"); }
+      if (g_log) setvbuf(g_log, g_logbuf, _IOLBF, sizeof g_logbuf); logf2("log passed 512 KB: moved to LFG_LOG_prev.txt"); }
     /* 1. no game: start game patch (it waits for the game) */
     if (ciclo == 1) while (find_game() > 0) idle(2);   /* (if started with the game open, wait for it to close) */
     else {   /* (0035) the game just closed: the system is still tearing it down. No new payload or notification

@@ -694,9 +694,11 @@ static int lsfg_rebuild(pid_t pid, FILE *f, struct mh_state *s) {
 /* GPU time of our list (GPU clock written at the start, before the assembly and at the end) */
 static uint64_t g_ts_last0, g_ts_n, g_ts_sum, g_ts_max, g_ts_cmp_sum, g_ts_per_sum, g_ts_per_n;
 static uint64_t g_prof_sum[24], g_prof_cnt[24];
-/* (LILFORKgen) the whole session, to compare versions: GPU time of our list in 0.05 ms steps (last step: 25 ms or more) */
+/* (LILFORKgen) the whole session, to compare versions: GPU time of our list in 0.05 ms steps (last step: 25 ms or more).
+ * Frames go into g_gw first and join the session only with each 10 s report, so the last seconds while the game is
+ * closing (slow frames that say nothing about the frame gen) stay out of it. */
 #define GH_N 500
-static uint32_t g_gh[GH_N]; static uint64_t g_gh_n, g_gh_sum, g_gh_max;
+static uint32_t g_gh[GH_N], g_gw[GH_N]; static uint64_t g_gh_n, g_gh_sum, g_gh_max, g_gw_n, g_gw_sum, g_gw_max;
 static double gh_pct(double q) {
   uint64_t want = (uint64_t)(q * g_gh_n), seen = 0;
   for (int i = 0; i < GH_N; i++) { seen += g_gh[i]; if (seen > want) return (i + 0.5) * 0.05; }
@@ -713,7 +715,7 @@ static void gpu_time_sample(pid_t pid, struct mh_state *s) {
   if (g_ts_last0 && v[0] > g_ts_last0 && v[0] - g_ts_last0 < 10000000ULL) { g_ts_per_sum += v[0] - g_ts_last0; g_ts_per_n++; }
   g_ts_last0 = v[0];
   uint64_t d = v[2] - v[0]; g_ts_n++; g_ts_sum += d; if (d > g_ts_max) g_ts_max = d;
-  { uint64_t bin = d / 5000; g_gh[bin < GH_N ? bin : GH_N - 1]++; g_gh_n++; g_gh_sum += d; if (d > g_gh_max) g_gh_max = d; }
+  { uint64_t bin = d / 5000; g_gw[bin < GH_N ? bin : GH_N - 1]++; g_gw_n++; g_gw_sum += d; if (d > g_gw_max) g_gw_max = d; }
   if (v[1] > v[0] && v[1] < v[2]) g_ts_cmp_sum += v[2] - v[1];
   /* per-pass profile (30/11): marks at mk + 0x300; duration = until the next mark of this frame (or the end of the list) */
   uint64_t pt[24];
@@ -740,6 +742,8 @@ static void gpu_time_report(FILE *f) {
   }
   fputc(10, f);
   g_ts_n = g_ts_sum = g_ts_max = g_ts_cmp_sum = g_ts_per_sum = g_ts_per_n = 0;
+  for (int i = 0; i < GH_N; i++) { g_gh[i] += g_gw[i]; g_gw[i] = 0; }   /* this window joins the session summary */
+  g_gh_n += g_gw_n; g_gh_sum += g_gw_sum; if (g_gw_max > g_gh_max) g_gh_max = g_gw_max; g_gw_n = g_gw_sum = g_gw_max = 0;
 }
 /* v1.2: during play, checks what the frame gen needs (motion blur off, internal resolution, up to 60%).
  * If another payload changed it (e.g. an unlocker that reapplies its own), restores it with the game frozen for a moment and notifies
@@ -799,7 +803,7 @@ int main(void) {
       size_t n = fread(tail, 1, 1000, o); tail[n] = 0; fclose(o);
       prev_end = (strstr(tail, "game closed") || strstr(tail, "game closing") || strstr(tail, "hook returned")) ? 1 : 0; } }
   FILE *f = fopen("/data/lfg/LFG_LOG.txt", "a"); if (!f) return 1;
-  setvbuf(f, NULL, _IONBF, 0);
+  static char logbuf[8192]; setvbuf(f, logbuf, _IOLBF, sizeof logbuf);   /* (LILFORKgen) line buffered: each line goes out in one write, so the 3 programs writing this file no longer mix their lines */
   fprintf(f, "----- frame gen -----\n");
   g_diag.prev_end = prev_end;   /* (0011) */
   if (prev_end >= 0) fprintf(f, "previous load: %s (log in LFG_LOG_prev.txt)\n", prev_end ? "ended normally" : "ended early (crash, kernel panic, rest mode or console turned off)");
