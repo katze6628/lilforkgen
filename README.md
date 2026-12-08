@@ -68,6 +68,7 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **Unused code removed:** `ptwalk.c`; all code for *Report a problem* and the player ID; the GitHub version check; the frame capture and 60 s recording debug tools (the `capturar` and `gravar` trigger files do nothing any more); the old debug tools `rescue.c` and `le3.c`; leftover build files; and the two comparison GIFs (11 MB) that nothing used. This applies to `PROFILE=upstream` builds too.
 
 **Project**
+- **Shorter credits:** LILFORKgen is presented as *based on LPZ Framegen*, and the credits list only people whose code is actually included (plus the builder's bundled libraries). Thanks for ideas or tools without included code are gone.
 - **Design rule:** a variant of KISS and the Unix philosophy (do one thing well, keep it simple); see [Why so little?](#why-so-little).
 - **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings, logs and `lossless.pack` live in LILFORKgen's own folder **`/data/lfg/`** (was `/data/lpz/`). Nothing is taken over from `/data/lpz/`: on the first start LILFORKgen creates a fresh `config.txt` with its own defaults, and you copy `lossless.pack` to `/data/lfg/` yourself. The log is now **`/data/lfg/LFG_LOG.txt`** (`LFG_LOG_prev.txt` for the previous load), and in-game messages say LILFORKgen instead of LPZ. **The log is in English** (it was Portuguese). **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
@@ -210,19 +211,14 @@ Shaders are compiled for gfx1030 with Mesa RADV. The payloads build with the [ps
 
 ## Credits and license
 
-- **LPZ Framegen** by **Lilpez** ([github.com/Lilpez/LPZ-Framegen](https://github.com/Lilpez/LPZ-Framegen), GPL-3.0-or-later): LILFORKgen is a modified version of it. The injector, menu, Guard, game patches and almost everything else below come from that project and its contributors.
+LILFORKgen is **based on LPZ Framegen** by **Lilpez** ([github.com/Lilpez/LPZ-Framegen](https://github.com/Lilpez/LPZ-Framegen), GPL-3.0-or-later). The injector, Guard, game patches and most of the code come from that project.
 
-- **MihawkGen** neural frame generation (removed from LILFORKgen; parts of its pipeline code remain in the source), by **Mihawk**: [github.com/mihawk-99/PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen) (GPL-3.0-or-later; see `third_party/MihawkGen-LICENSE.md`).
-- **Sword** ([Swordpdf](https://github.com/Swordpdf)), author of [ps5-mvfg](https://github.com/Swordpdf/ps5-mvfg), for ideas shared between both projects.
-- Game patch locations (resolution scale, motion blur, shadows, volumetrics and the close fix) as found by **[leomars32012-cyber](https://github.com/leomars32012-cyber)**. No code from that project is included.
-- **[opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc)** (MIT), built on **Mesa** (MIT), with the PS5 patch from **ps5-opengl** (GPL-3.0); **[Pyodide](https://pyodide.org)** (MPL-2.0) runs the builder's Python in the browser.
-- **Kuri - LPZ** ([github.com/kuribox/LPZ-kuri](https://github.com/kuribox/LPZ-kuri), GPL-3.0): placing LPZ's code at the end of the game's `.eh_frame` and the VI-Patch option checks, so both run together (v1.3.2).
-- **gk-lzp-lsfg** ([github.com/gangouskhan/gk-lzp-lsfg](https://github.com/gangouskhan/gk-lzp-lsfg), GPL-3.0): HDR ideas (third buffer memory type, waiting for the display to settle) (v1.3.2).
-- **thegl0w** ([github.com/thegl0w](https://github.com/thegl0w)): the 1440p output port (true-1440p branch) and the texture scan fix (v1.3.4).
-- **Doru** ([dorupopacaliman](https://github.com/dorupopacaliman)): firmware 10.20 notifications and the rest mode loop fix (#87, v1.3.4).
-- **melon0918** ([github.com/melon0918](https://github.com/melon0918)): the system rest mode signal (#95, v1.3.5).
-- Built with the **ps5-payload-sdk**.
-- **Lossless Scaling** is a product of THS and is not part of this project.
+Code from these people is included and stays credited:
+- **LPZ Framegen contributors:** **Kuri** ([LPZ-kuri](https://github.com/kuribox/LPZ-kuri): code at the end of the game's `.eh_frame`, VI-Patch checks), **[thegl0w](https://github.com/thegl0w)** (1440p output, texture scan fix), **[Doru](https://github.com/dorupopacaliman)** (firmware 10.20 notifications, rest mode loop fix) and **[melon0918](https://github.com/melon0918)** (rest mode signal).
+- **MihawkGen** by **Mihawk** ([PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen), GPL-3.0-or-later; see `third_party/MihawkGen-LICENSE.md`): the generator itself is removed, but parts of its pipeline code are still in the source.
+- **The builder** (`builder/`) bundles **[opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc)** (MIT), built on **Mesa** (MIT) with the PS5 patch from **ps5-opengl** (GPL-3.0), and **[Pyodide](https://pyodide.org)** (MPL-2.0).
+
+**Lossless Scaling** is a product of THS and is not part of this project; you build the pack from your own copy.
 
 LILFORKgen, like LPZ Framegen, is free software, released under the **GNU General Public License v3.0 or later** (see `LICENSE`). It comes with no warranty. Use at your own risk.
 
