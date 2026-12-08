@@ -1,5 +1,5 @@
 // Checks psbc in WebAssembly against native psbc: the same SPIR-V + the same bindings must give the SAME code (byte for byte).
-// usage (WSL): node packer/test_wasm.js <.spv dir> <reference dir with N.bin/N.meta> <binds.json> <output dir>
+// usage: node packer/test_wasm.js <.spv dir> <reference dir with N.bin/N.meta> <binds.json> <output dir>
 const fs = require('fs'), path = require('path');
 const [spvDir, refDir, bindsFile, outDir] = process.argv.slice(2);
 const binds = JSON.parse(fs.readFileSync(bindsFile, 'utf8'));

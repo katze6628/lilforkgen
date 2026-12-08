@@ -4,12 +4,11 @@
 #   source/vg/out/vg_{maska,maskb,maskc,guard,blur}_$SX.{bin,cache,txt}
 #   source/gen/{ovmenu,overlay}_$SX.{bin,cache,txt}
 # Then: cd source/gen && python mk_kernel_k.py ../vg/out vg_guard_$SX GDK1440 guard_k_$SX.h
-# Rodar no WSL/Linux: bash source/shaders/compile1440.sh
+# Linux: bash source/shaders/compile1440.sh
 set -e
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 T=$(mktemp -d)
 cp -r "$SRC/vg" "$SRC/gen" "$SRC/shaders" "$T/"
-sed -i 's/\r$//' "$T"/vg/*.comp "$T"/vg/common.glsl "$T"/gen/*.comp
 export RADV_PERFTEST=cswave32 RADV_FORCE_FAMILY=navi21 VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json
 OW=${1:-2560}; OH=${2:-1440}; SX=${3:-1440}; OVS=${4:-0.6667}   # (1080p) bash compile1440.sh 1920 1080 1080 0.5
 D="-DOUT_W=$OW -DOUT_H=$OH"

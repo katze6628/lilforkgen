@@ -160,12 +160,11 @@ mov dword ptr [rcx + 0x28], 2
 1:
 ret
 """
-llvm = r'C:/Program Files/LLVM/bin/'
 tmp = tempfile.mkdtemp()
 s, o, b = (os.path.join(tmp, x) for x in ('c.s', 'c.o', 'c.bin'))
 open(s, 'w').write(src)
-subprocess.check_call([llvm + 'clang.exe', '-target', 'x86_64-unknown-none', '-c', s, '-o', o])
-subprocess.check_call([llvm + 'llvm-objcopy.exe', '-O', 'binary', '--only-section=.text', o, b])
+subprocess.check_call(['clang', '-target', 'x86_64-unknown-none', '-c', s, '-o', o])
+subprocess.check_call(['llvm-objcopy', '-O', 'binary', '--only-section=.text', o, b])
 code = open(b, 'rb').read()
 # (0037) no jmp REG2 at the end: the routine calls the registration and comes back (ret) to give back the 2nd output's entry
 assert len(code) <= 0x280, len(code)   # EH_CAVE3_MAX: the frame gen blob starts at +0x280 (0069)

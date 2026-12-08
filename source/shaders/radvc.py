@@ -1,7 +1,7 @@
 """radvc - compiles a SPIR-V compute shader with RADV (ACO) for NAVI21 (gfx1030)
 without a GPU (null winsys), and prints the RADV_DEBUG=shaders disassembly.
 
-usage (in WSL):
+usage (Linux, Mesa RADV installed):
   RADV_FORCE_FAMILY=navi21 RADV_DEBUG=shaders MESA_SHADER_CACHE_DISABLE=true \
   VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json \
   python3 radvc.py shader.spv "1,1,0,0,0,3" PUSH_BYTES [spec_u32,...]

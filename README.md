@@ -74,6 +74,7 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **Design rule:** a variant of KISS and the Unix philosophy (do one thing well, keep it simple); see [Why so little?](#why-so-little).
 - **New name:** LILFORKgen. In-game notifications, and the menu title say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings, logs and `lossless.pack` live in LILFORKgen's own folder **`/data/lfg/`** (was `/data/lpz/`). Nothing is taken over from `/data/lpz/`: on the first start LILFORKgen creates a fresh `config.txt` with its own defaults, and you copy `lossless.pack` to `/data/lfg/` yourself. The log is now **`/data/lfg/LFG_LOG.txt`** (`LFG_LOG_prev.txt` for the previous load), and in-game messages say LILFORKgen instead of LPZ. **The log is in English** (it was Portuguese). **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
+- **Linux only:** the build, the tests and the helper scripts are for Linux (no Windows paths, WSL steps or Windows line endings any more); the README gives the Linux Steam path of `Lossless.dll`.
 - **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
 - **PC tests for the menu and settings:** `tests/run.sh` checks on a PC that old settings land inside LILFORKgen's scope (1440p/1080p, Lossless only, no network key), that saving and loading keeps your choices, that no ID is written, that the menu only toggles 1440p/1080p, and that the builder script `mklsfg.py` still makes byte for byte the same `lossless.pack` as the LFG Builder. They run in GitHub Actions on every push. They test the logic, not the game or the PS5.
 - **No LPZ Framegen binary in the repository:** the old `install/payload/lpz_framegen.elf` (the original LPZ Framegen, which uses `/data/lpz/`) is removed, so it can't be installed by mistake. Only use `lilforkgen.elf` from the Actions tab.
@@ -159,10 +160,11 @@ LILFORKgen needs Lossless Scaling, a paid app by THS on Steam. **LILFORKgen does
 > [!IMPORTANT]
 > **Do not use the LPZ Framegen builder (lilpez.github.io) or a builder you downloaded earlier.** Build `lossless.pack` only with the **LFG Builder** (`builder/index.html` in this repository). Other builders can make a pack with only a 4K part (about 120 KB); LILFORKgen runs only at 1440p and 1080p and cannot use it, so the game stays at 30 FPS. A good pack is about 400 KB.
 
-1. Open the **LFG Builder** from this repository: download the repository (green *Code* button > *Download ZIP*), unzip it and open `builder/index.html` in Chrome, Edge or Firefox, on Windows, macOS or Linux. Nothing to install. LILFORKgen needs the 1440p and 1080p parts, and a pack from an old builder only has a 4K part (about 120 KB instead of about 400 KB). LILFORKgen then says *"your lossless.pack has no 1440p part (old builder)"*.
+1. Open the **LFG Builder** from this repository: download the repository (green *Code* button > *Download ZIP*), unzip it and open `builder/index.html` in Firefox or Chrome on Linux. Nothing to install. LILFORKgen needs the 1440p and 1080p parts, and a pack from an old builder only has a 4K part (about 120 KB instead of about 400 KB). LILFORKgen then says *"your lossless.pack has no 1440p part (old builder)"*.
 2. Update Lossless Scaling on Steam (**3.2.2 or newer** is needed), then find `Lossless.dll` in its folder, usually
-   `C:\Program Files (x86)\Steam\steamapps\common\Lossless Scaling\Lossless.dll`
-   (in Steam: right click Lossless Scaling > Manage > Browse local files).
+   `~/.local/share/Steam/steamapps/common/Lossless Scaling/Lossless.dll`
+   (in Steam: right click Lossless Scaling > Manage > Browse local files; on Linux, Steam only downloads it with
+   *Properties > Compatibility > Force the use of a Steam Play compatibility tool* turned on).
 3. Drop `Lossless.dll` on the page. It extracts the shaders and compiles them for the PS5 GPU, **all inside your browser**: the file is not uploaded anywhere. It takes about 20 seconds.
 4. Click **Download lossless.pack**.
 5. With the game closed, copy it to the PS5 by FTP: **`/data/lfg/lossless.pack`**.
