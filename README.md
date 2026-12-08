@@ -135,15 +135,8 @@ Frame generation keeps running while the menu is open.
 
 ### Generator and preset
 
-| Generator | |
-| --- | --- |
-| ~~MihawkGen~~ | Removed in LILFORKgen. |
-| **Lossless** *(only generator)* | Lossless + Guard, from your own Lossless Scaling. Needs `lossless.pack` (see [Lossless](#lossless-required)); without it frame generation does not start. |
-
-| Preset | What it does |
-| --- | --- |
-| **Performance** *(only preset)* | The generator plus the character and subtitle fixes. Lightest and steadiest. |
-| ~~Balanced~~, ~~Custom~~ | Removed in LILFORKgen. |
+- **Generator:** Lossless (Lossless + Guard, from your own Lossless Scaling). Needs `lossless.pack` (see [Lossless](#lossless-required)); without it frame generation does not start.
+- **Preset:** Performance: the generator plus the character and subtitle fixes. Lightest and steadiest.
 
 ### More settings
 
@@ -220,7 +213,7 @@ Shaders are compiled for gfx1030 with Mesa RADV. The payloads build with the [ps
 - **MihawkGen** neural frame generation (removed from LILFORKgen; parts of its pipeline code remain in the source), by **Mihawk**: [github.com/mihawk-99/PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen) (GPL-3.0-or-later; see `third_party/MihawkGen-LICENSE.md`).
 - **Sword** ([Swordpdf](https://github.com/Swordpdf)), author of [ps5-mvfg](https://github.com/Swordpdf/ps5-mvfg), for ideas shared between both projects.
 - **Darkatek7** and **danzig666**, for the HDR findings (display format, third buffer, testing notes) in the issues and pull requests of this repository.
-- Game patch locations (resolution scale, motion blur, shadows, volumetrics, vignette, close and weather fixes) as found by **[leomars32012-cyber](https://github.com/leomars32012-cyber)**. No code from that project is included.
+- Game patch locations (resolution scale, motion blur, shadows, volumetrics and the close fix) as found by **[leomars32012-cyber](https://github.com/leomars32012-cyber)**. No code from that project is included.
 - **[opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc)** (MIT), built on **Mesa** (MIT), with the PS5 patch from **ps5-opengl** (GPL-3.0); **[Pyodide](https://pyodide.org)** (MPL-2.0) runs the builder's Python in the browser.
 - The menu uses the **Inter** font (SIL Open Font License 1.1; see `third_party/Inter-LICENSE.txt`).
 - **Kuri - LPZ** ([github.com/kuribox/LPZ-kuri](https://github.com/kuribox/LPZ-kuri), GPL-3.0): placing LPZ's code at the end of the game's `.eh_frame` and the VI-Patch option checks, so both run together (v1.3.2).
