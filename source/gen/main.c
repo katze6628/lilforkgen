@@ -30,8 +30,7 @@ static uint64_t g_blob_addr;
 #include "guard_k_1440.h" /* (0021) Guard (HUD that changes at 60 FPS) compiled for the 2560x1440 output */
 #include "guard_k_1080.h" /* the same Guard compiled for the 1920x1080 output */
 
-typedef struct { uint32_t app_id; uint64_t u1; uint32_t app_type; char title_id[10]; char u2[0x3c]; } app_info_t;
-int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
+#include "../shared/game.h"   /* find_game, game_state, game_leaving, game_suspended */
 #ifndef LPZ_VERSION
 #define LPZ_VERSION "v1.2.1"
 #endif
@@ -42,34 +41,9 @@ static void notify(const char *msg) {
 /* (fix 0007) kernel panic when closing the game: every copy from/to game memory (loop and menu) first checks
  * whether the process is exiting. Through sysctl (the layout of the start of kinfo_proc is the same on every firmware), no kernel
  * offsets. At the first sign the pid is marked and nothing touches it again. */
-#include <errno.h>
-#ifndef P_WEXIT
-#define P_WEXIT 0x02000   /* sys/proc.h: saindo */
-#endif
-#ifndef SZOMB
-#define SZOMB 5           /* sys/proc.h: zumbi */
-#endif
-#ifndef SSTOP
-#define SSTOP 4           /* sys/proc.h: stopped or suspended */
-#endif
-#ifndef P_STOPPED
-#define P_STOPPED (0x20000 | 0x40000 | 0x80000)   /* sys/proc.h: P_STOPPED_SIG | _TRACE | _SINGLE */
-#endif
 static pid_t g_gone_pid;
 static int g_rest_stop;   /* (0070) exited because the PS5 was going into rest mode */
-static int g_game_paused, g_last_stat, g_self_stop; static long g_last_flag;   /* g_self_stop: the injector itself froze the game */
-/* 0 = running, 1 = stopped/suspended (0008: rest mode; wait without touching), 2 = exiting or closed (0007) */
-static int game_state(pid_t pid) {
-  if (pid <= 0) return 0;
-  static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-  if (sysctl(mib, 4, &u, &sz, NULL, 0)) return errno == ESRCH ? 2 : 0;   /* gone: exiting; other error: does not block */
-  if (sz < __builtin_offsetof(struct kinfo_proc, ki_stat) + 1) return 0;
-  g_last_stat = u.ki.ki_stat; g_last_flag = u.ki.ki_flag;
-  if ((u.ki.ki_flag & P_WEXIT) || u.ki.ki_stat == SZOMB) return 2;
-  if (u.ki.ki_stat == SSTOP || (u.ki.ki_flag & P_STOPPED)) return 1;
-  return 0;
-}
+static int g_game_paused, g_self_stop;   /* g_self_stop: the injector itself froze the game */
 static int game_blocked(pid_t pid) {   /* -1 = do not touch now */
   if (pid == g_gone_pid) return 1;
   int st = game_state(pid);
@@ -96,27 +70,6 @@ static void player_id_load(void) { remove("/data/lpz/id.txt"); remove("/data/lfg
 /* (0011) session summary (filled in during the session) */
 static int g_hdr;
 static struct { int hz, pauses, pad_rc, rate_rc, enforced, prev_end; } g_diag = {0, 0, -1, -1, 0, -1};
-/* (0042) the game is closing or has closed: no stop notification (closing the game is not a failure) */
-static int game_gone(pid_t pid) {
-  static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-  if (sysctl(mib, 4, &u, &sz, NULL, 0)) return 1;
-  if (sz < __builtin_offsetof(struct kinfo_proc, ki_stat) + 1) return 0;
-  return (u.ki.ki_flag & P_WEXIT) || u.ki.ki_stat == SZOMB;
-}
-static pid_t find_game(void) {
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0}; size_t sz = 0; pid_t found = -1;
-  if (sysctl(mib, 4, NULL, &sz, NULL, 0)) return -1;
-  sz += sz / 8;   /* headroom: new processes between the two calls */
-  void *buf = malloc(sz); if (!buf) return -1;
-  if (sysctl(mib, 4, buf, &sz, NULL, 0)) { free(buf); return -1; }   /* before, the buffer leaked on every attempt */
-  for (char *p = buf, *end = (char *)buf + sz; p + sizeof(int) <= end;) { struct kinfo_proc *ki = (struct kinfo_proc *)p;
-    if (ki->ki_structsize <= 0 || p + ki->ki_structsize > end) break;   /* size 0 or cut short: before this was an endless loop / out-of-bounds read */
-    p += ki->ki_structsize;
-    app_info_t ai; memset(&ai, 0, sizeof ai);
-    if (!sceKernelGetAppInfo(ki->ki_pid, &ai) && !strcmp(ki->ki_comm, "eboot.bin") && strstr(ai.title_id, "38500")) { found = ki->ki_pid; break; } }
-  free(buf); return found;
-}
 static intptr_t sym(pid_t pid, const char *lib, const char *name) {
   uint32_t h = 0; if (kernel_dynlib_handle(pid, lib, &h)) return 0; return kernel_dynlib_dlsym(pid, h, name);
 }
@@ -1212,6 +1165,6 @@ int main(void) {
   fclose(f);
   if (g_rest_stop) { FILE *rp = fopen("/data/lfg/repouso_parou", "w"); if (rp) fclose(rp); return 0; }   /* (0070) the launcher notifies on wake-up */
   usleep(1500000);
-  if (!game_gone(pid) && find_game() == pid) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS stopped%s. The game keeps running at 30 FPS", g_why); notify(m); }   /* (0042) */
+  if (!game_leaving(pid) && find_game() == pid) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS stopped%s. The game keeps running at 30 FPS", g_why); notify(m); }   /* (0042) */
   return 0;
 }

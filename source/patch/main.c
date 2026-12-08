@@ -21,14 +21,12 @@
 #include <time.h>
 #include <ps5/kernel.h>
 #include "../shared/lpz_notify.h"
-#include "../shared/tv_res.h"   /* (06/12) Output resolution: Auto (TV resolution from the system log) */
 #include "../shared/power_state.h"   /* (0070) rest mode: do not scan the process list while the PS5 is suspending */
 #include "cave.h"
 #include "../shared/vi_guard.h"   /* (0038) living together with VI-Patch (from Kuri - LPZ): VI-Patch has priority */
 #include "../shared/ehcave.h"    /* (0038) the 3rd buffer routine lives at the end of the game's .eh_frame (from Kuri - LPZ) */
 static uint64_t g_cave_va;
-typedef struct { uint32_t app_id; uint64_t u1; uint32_t app_type; char title_id[10]; char u2[0x3c]; } app_info_t;
-int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
+#include "../shared/game.h"   /* find_game, game_state, game_leaving, game_suspended */
 /* (0042) failure notification with a reason: marker so the launcher does not repeat a generic message */
 static void notify_fail(const char *msg);
 static void notify(const char *msg) {
@@ -44,33 +42,6 @@ static const uint8_t STOCK[10] = {0xb8, 0x50, 0x35, 0x00, 0x00, 0xbb, 0x80, 0x2d
 static FILE *g_log;
 static long ms_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000L + t.tv_nsec / 1000000L; }
 
-static pid_t find_game(void) {
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0}; size_t sz = 0; pid_t found = -1;
-  if (sysctl(mib, 4, NULL, &sz, NULL, 0)) return -1;
-  sz += 16 * 1024;
-  void *buf = malloc(sz); if (!buf) return -1;
-  if (sysctl(mib, 4, buf, &sz, NULL, 0)) { free(buf); return -1; }
-  for (char *p = buf; p < (char *)buf + sz;) { struct kinfo_proc *ki = (struct kinfo_proc *)p; if (ki->ki_structsize <= 0) break; p += ki->ki_structsize;
-    if (strcmp(ki->ki_comm, "eboot.bin")) continue;
-    app_info_t ai; memset(&ai, 0, sizeof ai);
-    if (!sceKernelGetAppInfo(ki->ki_pid, &ai) && strstr(ai.title_id, "38500")) { found = ki->ki_pid; break; } }
-  free(buf); return found;
-}
-#include <errno.h>
-#ifndef P_WEXIT
-#define P_WEXIT 0x02000   /* sys/proc.h: saindo */
-#endif
-#ifndef SZOMB
-#define SZOMB 5           /* sys/proc.h: zumbi */
-#endif
-static int game_leaving(pid_t pid) {   /* (0007/0008) the game is closing or has closed: do not touch it */
-  if (pid <= 0) return 0;
-  static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-  if (sysctl(mib, 4, &u, &sz, NULL, 0)) return errno == ESRCH;
-  if (sz < __builtin_offsetof(struct kinfo_proc, ki_stat) + 1) return 0;
-  return (u.ki.ki_flag & P_WEXIT) || u.ki.ki_stat == SZOMB;
-}
 static int lpz_copyin(pid_t pid, const void *b, intptr_t a, size_t n) { return game_leaving(pid) ? -1 : kernel_proc_copyin(pid, b, a, n); }
 static int lpz_copyout(pid_t pid, intptr_t a, void *b, size_t n) { return game_leaving(pid) ? -1 : kernel_proc_copyout(pid, a, b, n); }
 #define kernel_proc_copyin lpz_copyin

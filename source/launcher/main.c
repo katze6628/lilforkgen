@@ -19,20 +19,10 @@
 #include "../shared/lpz_notify.h"
 #include "../shared/pack_check.h"   /* (LILFORKgen) lossless.pack check before the game starts */
 #include "../shared/power_state.h"   /* (0070) repouso */
-typedef struct { uint32_t app_id; uint64_t u1; uint32_t app_type; char title_id[10]; char u2[0x3c]; } app_info_t;
-int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
+#include "../shared/game.h"   /* find_game, game_state, game_leaving, game_suspended */
 #include "../shared/rest_trace.h"   /* (0071) rest mode trace, test builds only */
 static void notify(const char *msg) {
   lpz_notify(msg);
-}
-static pid_t find_game(void) {
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0}; size_t sz = 0; pid_t found = -1;
-  if (sysctl(mib, 4, NULL, &sz, NULL, 0)) return -1;
-  void *buf = malloc(sz); if (!buf || sysctl(mib, 4, buf, &sz, NULL, 0)) return -1;
-  for (char *p = buf; p < (char *)buf + sz;) { struct kinfo_proc *ki = (struct kinfo_proc *)p; p += ki->ki_structsize;
-    app_info_t ai; memset(&ai, 0, sizeof ai);
-    if (!sceKernelGetAppInfo(ki->ki_pid, &ai) && !strcmp(ki->ki_comm, "eboot.bin") && strstr(ai.title_id, "38500")) { found = ki->ki_pid; break; } }
-  free(buf); return found;
 }
 static intptr_t sym(pid_t pid, const char *lib, const char *name) {
   uint32_t h = 0; if (kernel_dynlib_handle(pid, lib, &h)) return 0; return kernel_dynlib_dlsym(pid, h, name);
@@ -66,30 +56,6 @@ static int launch_retry(const unsigned char *p, const unsigned char *end, int se
   for (int i = 0; r && i < secs * 2 && (pid <= 0 || find_game() == pid); i++) { usleep(500000); r = launch(p, end); }
   return r;
 }
-#include <errno.h>
-#ifndef P_WEXIT
-#define P_WEXIT 0x02000   /* sys/proc.h: saindo */
-#endif
-#ifndef SZOMB
-#define SZOMB 5           /* sys/proc.h: zumbi */
-#endif
-static int game_leaving(pid_t pid) {   /* (0007/0008) the game is closing or has closed: do not touch it */
-  if (pid <= 0) return 0;
-  static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-  if (sysctl(mib, 4, &u, &sz, NULL, 0)) return errno == ESRCH;
-  if (sz < __builtin_offsetof(struct kinfo_proc, ki_stat) + 1) return 0;
-  return (u.ki.ki_flag & P_WEXIT) || u.ki.ki_stat == SZOMB;
-}
-/* (0051) the game is suspended (rest mode): stat SSTOP or P_STOPPED, like the injector's game_state */
-static int game_suspended(pid_t pid) {
-  if (pid <= 0) return 0;
-  static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
-  int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-  if (sysctl(mib, 4, &u, &sz, NULL, 0)) return 0;
-  if (sz < __builtin_offsetof(struct kinfo_proc, ki_stat) + 1) return 0;
-  return u.ki.ki_stat == 4 /* SSTOP */ || (u.ki.ki_flag & (0x20000 | 0x40000 | 0x80000)) /* P_STOPPED */;
-}
 /* state of the 3rd buffer routine (boot3): 2 = ready, 3 = game in HDR (nothing added; frame gen does not run in HDR) */
 static uint32_t third_buffer_state(pid_t pid) {
   if (game_leaving(pid)) return 0;   /* (0008) */
@@ -117,7 +83,7 @@ static void upgrade_clean(void) {
   if (!strcmp(v, LPZ_VERSION)) return;
   static const char *const junk[] = {"/data/lfg/sem_vsync", "/data/lfg/hdr_sem_guard", "/data/lfg/quadro_extra", "/data/lfg/gravar",
     "/data/lfg/capturar", "/data/lfg/diag_texturas", "/data/lfg/ib_em_teste", "/data/lfg/modo_em_teste", "/data/lfg/update.txt",
-    "/data/lfg/sem_piso", "/data/lfg/hdr_com_vetores"};
+    "/data/lfg/sem_piso", "/data/lfg/hdr_com_vetores", "/data/lfg/tv_res.txt"};
   int n = 0; for (size_t i = 0; i < sizeof junk / sizeof junk[0]; i++) if (!remove(junk[i])) n++;
   if (!access("/data/lfg/config.txt", F_OK)) { settings_load(); settings_save(); }   /* only the keys LILFORKgen still uses, already fixed */
   f = fopen("/data/lfg/version.txt", "w"); if (f) { fprintf(f, "%s\n", LPZ_VERSION); fclose(f); }
