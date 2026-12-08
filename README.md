@@ -19,6 +19,21 @@ There is **no warranty** of any kind (GPL-3.0, sections 15 and 16).
 LILFORKgen keeps the game at its own locked 30 FPS and inserts one generated frame between every two real ones, so the TV gets a steady **60 frames per second**. The goal of this fork is not the highest frame rate but the most even one: as little GPU work per frame as possible, the same cost every frame, and nothing that depends on the network.
 
 It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez (GPL-3.0-or-later), modified since December 2026. Research code.
+### Why the name LILFORKgen?
+
+The name has a couple of meanings:
+
+LIL – A small nod to Lilpez, the original creator of LPZ Framegen.
+
+LIL – Also stands for little, reflecting the project's lightweight and minimalistic philosophy.
+
+FORK – Because this project is a fork of LPZ Framegen.
+
+gen – Short for frame generation.
+
+A little fork with a deliberately simple purpose.
+
+Simple by design.
 
 ### Why so little?
 
