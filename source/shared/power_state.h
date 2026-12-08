@@ -21,7 +21,7 @@ static void lpz_power_open(FILE *log) {
                    g_pw_open == 3 ? "LILFORKgen turns off before the PS5 suspends" : "not readable: continuing as before");
 }
 /* (0073) false alarm: the masks came from two consoles (FW 12.00 and 13.60). On a console where these bits stay on
- * while playing, everything stayed stopped forever (boot3 not finding the game, frame gen and menu paused: "the menu does not open" in v1.3.5).
+ * while playing, everything stayed stopped forever (game patch not finding the game, frame gen and menu paused: "the menu does not open" in v1.3.5).
  * Two guards: (1) a "suspending" only counts after the normal system state was seen at least once; if the first reads
  * already say suspending, this firmware speaks another language and the signal is turned off (as before 0070).
  * (2) lpz_power_false_alarm(): the injector calls it when the game did NOT freeze 3 s after the notice; the bits on at that

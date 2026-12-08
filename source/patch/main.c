@@ -1,4 +1,4 @@
-/* LILFORKgen boot3 - at game launch: 3rd display buffer (hooks the registration of the game's display buffers,
+/* LILFORKgen game patch - at game launch: 3rd display buffer (hooks the registration of the game's display buffers,
  * adding one of ours to the same set) + shrinks the game's memory at launch, so that free
  * direct memory is left (for the frame gen). Does not change files: only the process memory.
  *
@@ -245,7 +245,7 @@ static int apply_saida(pid_t pid, int out) {   /* frozen, before the swapchain e
   fprintf(g_log, "output %dp: swapchain %ux%u, callback %s, %s\n", out, w, h, cb ? "set to the output size" : "as it was", g_nativo ? "native" : "4K display");
   return out;
 }
-/* (LILFORKgen) pre-check: BEFORE any write, the places that boot3 and the frame gen will change must have
+/* (LILFORKgen) pre-check: BEFORE any write, the places that game patch and the frame gen will change must have
  * exactly the bytes of the supported version (PPSA38500 01.002.001/002). Before, the pool could be written and only then the
  * registration call (CAVE_HOOK) refused, leaving the game half changed. Now: everything matches or nothing is written. */
 static int game_fingerprint_ok(pid_t pid) {
@@ -281,7 +281,7 @@ static int try_patch(pid_t pid) {
   { const char *vc = vi_hard_conflict();   /* (0038) an enabled VI-Patch option uses the same memory: do not touch anything */
     if (vc) { fprintf(g_log, "VI-Patch \"%s\" is on: it uses the same memory as LILFORKgen; nothing applied (VI-Patch has priority)\n", vc);
       { char m[160]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS off - turn off the VI-Patch option \"%s\" to use LILFORKgen", vc); notify_fail(m); } return -9; } }
-  { static int eh_fails;   /* (0040) boot3 catches the game in the 1st millisecond: the module may not be fully in the list yet */
+  { static int eh_fails;   /* (0040) game patch catches the game in the 1st millisecond: the module may not be fully in the list yet */
     uint64_t ehb = eh_cave_base(pid, eh_fails ? NULL : g_log);   /* (0038) outside VI-Patch's .text/bss caves */
     if ((!ehb || eh_make_exec(pid, ehb, NULL)) && ++eh_fails < 1500) return 0;   /* (0040) tenta de novo */
     if (eh_fails) fprintf(g_log, "eh-cave: %d attempt(s) until the area was ready\n", eh_fails);
@@ -386,8 +386,8 @@ int main(void) {
   mkdir("/data/lfg", 0777);
   g_log = fopen("/data/lfg/LFG_LOG.txt", "a"); if (!g_log) return 1;   /* (0036) one log */
   setvbuf(g_log, NULL, _IONBF, 0);
-  fprintf(g_log, "----- boot3 (fixes at game start) -----\n");
-  fprintf(g_log, "boot3: waiting for the game to start\n");
+  fprintf(g_log, "----- game patch (fixes at game start) -----\n");
+  fprintf(g_log, "game patch: waiting for the game to start\n");
   /* (0058) started by the launcher (boot3_quieto marker) with the game already opening (reopened quickly): tries to catch it anyway; the
    * heap check ("too late") prevents touching a game that is already loaded */
   if (find_game() > 0 && access("/data/lfg/boot3_quieto", F_OK)) { fprintf(g_log, "the game is already running: close it and load again\n"); fclose(g_log); notify("LILFORKgen: close the game first, then load LILFORKgen"); return 1; }
@@ -409,7 +409,7 @@ int main(void) {
     fprintf(g_log, "LPZ Framegen is running too (/data/lpz/auto.pid is fresh): nothing applied\n"); fclose(g_log);
     notify_fail("LILFORKgen: LPZ Framegen is running too. Remove lpz_framegen.elf from autoload and restart the PS5. Nothing was changed");
     return 1; }
-  if (pid <= 0) { fprintf(g_log, "the game did not start within 10 min (the launcher starts boot3 again)\n"); fclose(g_log); return 1; }   /* (0003) no notification: not an error */
+  if (pid <= 0) { fprintf(g_log, "the game did not start within 10 min (the launcher starts game patch again)\n"); fclose(g_log); return 1; }   /* (0003) no notification: not an error */
   fprintf(g_log, "pid=%d found in %ld ms\n", pid, ms_now() - start);
   int r = 0, tries = 0;
   for (; tries < 5000; tries++) {                       /* up to ~5 s of attempts */

@@ -1,7 +1,7 @@
 /* LILFORKgen launcher - runs the game's frame generation.
- * Starts boot3 (waits for the game to open and applies the heap + 3rd buffer at launch) and,
+ * Starts game patch (waits for the game to open and applies the heap + 3rd buffer at launch) and,
  * once the 3rd buffer is registered, starts the frame gen injector (on until the game closes).
- * One elf only: boot3 and the injector are embedded here (.incbin) and sent from memory to the local loader
+ * One elf only: game patch and the injector are embedded here (.incbin) and sent from memory to the local loader
  * (127.0.0.1:9021). Nothing has to stay in /data/lfg/bin. */
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -56,7 +56,7 @@ static int launch_retry(const unsigned char *p, const unsigned char *end, int se
   for (int i = 0; r && i < secs * 2 && (pid <= 0 || find_game() == pid); i++) { usleep(500000); r = launch(p, end); }
   return r;
 }
-/* state of the 3rd buffer routine (boot3): 2 = ready, 3 = game in HDR (nothing added; frame gen does not run in HDR) */
+/* state of the 3rd buffer routine (game patch): 2 = ready, 3 = game in HDR (nothing added; frame gen does not run in HDR) */
 static uint32_t third_buffer_state(pid_t pid) {
   if (game_leaving(pid)) return 0;   /* (0008) */
   uint32_t st = 0; kernel_proc_copyout(pid, BASE + 0xE7C6F80, &st, 4); return st;
@@ -105,7 +105,7 @@ static void heartbeat(void) {   /* at most every 5 s: a file of about 40 bytes *
   last = now;
   FILE *pf = fopen("/data/lfg/auto.pid", "w"); if (pf) { fprintf(pf, "%d %ld %ld\n", getpid(), boot_time(), now); fclose(pf); }
 }
-/* (0042) boot3 already gave the reason (another mod, VI-Patch): the launcher does not repeat a generic message */
+/* (0042) game patch already gave the reason (another mod, VI-Patch): the launcher does not repeat a generic message */
 static int boot3_warned(void) { FILE *w = fopen("/data/lfg/boot3_avisou", "r"); if (!w) return 0; fclose(w); remove("/data/lfg/boot3_avisou"); return 1; }
 static int another_launcher(void) {
   FILE *pf = fopen("/data/lfg/auto.pid", "r"); int op = 0; long ob = 0, ot = 0;
@@ -135,25 +135,25 @@ int main(void) {
   int reset = !access("/data/lfg/reset", F_OK);   /* (LILFORKgen) an empty /data/lfg/reset file: all settings back to the defaults */
   if (reset) { remove("/data/lfg/config.txt"); remove("/data/lfg/reset"); }
   if (access("/data/lfg/config.txt", F_OK)) { settings_load(); settings_save(); }
-  /* (0036) one log: launcher, boot3 and frame gen write to /data/lfg/LFG_LOG.txt (each opens it with "a", unbuffered, one
+  /* (0036) one log: launcher, game patch and frame gen write to /data/lfg/LFG_LOG.txt (each opens it with "a", unbuffered, one
    * line per write). The one from the previous load becomes LFG_LOG_prev.txt (after a kernel panic the crash is in it). The old
    * separate files are removed, so nobody sends an old log. */
   remove("/data/lfg/LFG_LOG_prev.txt"); rename("/data/lfg/LFG_LOG.txt", "/data/lfg/LFG_LOG_prev.txt");
   { static const char *const old[] = {"/data/lfg/auto.txt", "/data/lfg/auto_prev.txt", "/data/lfg/boot3.txt",
                                       "/data/lfg/mihawk.txt", "/data/lfg/mihawk_prev.txt"};
     for (size_t i = 0; i < sizeof old / sizeof *old; i++) remove(old[i]); }
-  g_log = fopen("/data/lfg/LFG_LOG.txt", "a");   /* (0040) "a": boot3 and the frame gen write to the same file; with "w" the launcher wrote over them */
+  g_log = fopen("/data/lfg/LFG_LOG.txt", "a");   /* (0040) "a": game patch and the frame gen write to the same file; with "w" the launcher wrote over them */
   remove("/data/lfg/id.txt");   /* (LILFORKgen) no player ID */
   if (g_log) { uint32_t fw = kernel_get_fw_version();   /* firmware: only to find compatibility problems, stays on the PS5 */
     setvbuf(g_log, NULL, _IONBF, 0);
-    fprintf(g_log, "===== LILFORKgen " LPZ_VERSION " | fw %x.%02x | launcher, boot3 and frame gen in this file =====\n",
+    fprintf(g_log, "===== LILFORKgen " LPZ_VERSION " | fw %x.%02x | launcher, game patch and frame gen in this file =====\n",
             (fw >> 24) & 0xff, (fw >> 16) & 0xff); }
   logf2("one game session, then exit");
   if (reset) { logf2("settings reset: config.txt written with the defaults (/data/lfg/reset)"); notify("LILFORKgen: settings reset to the defaults"); }
   logf2("step 1: update cleanup");
   upgrade_clean();
   logf2("step 2: looking for another FPS unlocker");
-  /* what the frame gen needs from the FPS Unlocker game patch now comes with LILFORKgen itself (boot3). If the unlocker runs too,
+  /* what the frame gen needs from the FPS Unlocker game patch now comes with LILFORKgen itself (game patch). If the unlocker runs too,
    * it can unlock the FPS (its default is fps=60) and fight over the same fixes: warn. */
   if (unlocker_running()) { logf2("warning: FPS Unlocker is running too (not needed)"); notify("LILFORKgen: the FPS Unlocker is not needed - remove it from autoload"); }
   notify("LILFORKgen " LPZ_VERSION " ready - open the game. Untested build, own risk");
@@ -168,40 +168,40 @@ int main(void) {
     char line[200];
     /* (0036) the log does not grow forever: past the limit it becomes LFG_LOG_prev.txt (nothing else is writing now) */
     if (g_log && ftell(g_log) > 512 * 1024) {   /* (LILFORKgen) 512 KB (era 2 MB) */ fclose(g_log); remove("/data/lfg/LFG_LOG_prev.txt");
-      rename("/data/lfg/LFG_LOG.txt", "/data/lfg/LFG_LOG_prev.txt"); g_log = fopen("/data/lfg/LFG_LOG.txt", "a");   /* (0040) "a": boot3 and the frame gen write to the same file; with "w" the launcher wrote over them */
+      rename("/data/lfg/LFG_LOG.txt", "/data/lfg/LFG_LOG_prev.txt"); g_log = fopen("/data/lfg/LFG_LOG.txt", "a");   /* (0040) "a": game patch and the frame gen write to the same file; with "w" the launcher wrote over them */
       if (g_log) setvbuf(g_log, NULL, _IONBF, 0); logf2("log passed 512 KB: moved to LFG_LOG_prev.txt"); }
-    /* 1. no game: start boot3 (it waits for the game) */
+    /* 1. no game: start game patch (it waits for the game) */
     if (ciclo == 1) while (find_game() > 0) idle(2);   /* (if started with the game open, wait for it to close) */
     else {   /* (0035) the game just closed: the system is still tearing it down. No new payload or notification
-              * in between. (0058) 3 s in a row without the game is enough (was 10: whoever reopened quickly got no frame gen, boot3
-              * already found the game open); and if the game reopens in between (another pid), boot3 catches the launch right away */
-      /* (0059) on a console: reopening within ~2 s, boot3 was still too late (game heap already created). Now: the old process
-       * left the list -> half a second -> boot3 already waiting (it checks every 1 ms) */
+              * in between. (0058) 3 s in a row without the game is enough (was 10: whoever reopened quickly got no frame gen, game patch
+              * already found the game open); and if the game reopens in between (another pid), game patch catches the launch right away */
+      /* (0059) on a console: reopening within ~2 s, game patch was still too late (game heap already created). Now: the old process
+       * left the list -> half a second -> game patch already waiting (it checks every 1 ms) */
       /* (0061) crash when closing the game on a console with 0059 (cause not proven: the log did not reach the disk). Back to waiting
-       * for the system to tear the game down (5 s in a row without it), checking every 0.1 s: if the game reopens in between, boot3 goes
+       * for the system to tear the game down (5 s in a row without it), checking every 0.1 s: if the game reopens in between, game patch goes
        * right away (then there is no teardown in progress) */
       for (int quiet = 0; quiet < 50; ) { pid_t g = find_game(); if (g > 0 && g != last_pid && !game_leaving(g)) break;
         quiet = g > 0 ? 0 : quiet + 1; usleep(100000); }
     }
-    { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q); }   /* (0042) boot3 always quiet on "ready": the launcher gives the notification */
+    { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q); }   /* (0042) game patch always quiet on "ready": the launcher gives the notification */
     remove("/data/lfg/boot3_avisou");                                       /* (0042) failure already notified: only for this cycle */
     if (lpz_framegen_running()) { logf2("LPZ Framegen is running too: stopping, nothing applied"); notify(LPZ_BOTH_MSG); break; }
     int r = launch_retry(elf_patch, elf_patch_end, 10, -1);   /* (0058) */
-    snprintf(line, sizeof line, "cycle %d: boot3 started rc=%d", ciclo, r); logf2(line);
+    snprintf(line, sizeof line, "cycle %d: game patch started rc=%d", ciclo, r); logf2(line);
     if (r) { if (find_game() > 0) last_pid = find_game(); idle(10); continue; }
     /* 2. wait for the game to open and the 3rd buffer to be registered */
     pid_t pid = -1;
     last_pid = -1;
-    /* (fix 0003) boot3 gives up after 10 min without the game (it checks every 1 ms); without it nobody prepares the game:
+    /* (fix 0003) game patch gives up after 10 min without the game (it checks every 1 ms); without it nobody prepares the game:
      * start it again, right after it exits (601 s), until the game opens */
     { time_t t0 = time(NULL);
       for (;;) { pid = find_game(); if (pid > 0) break; idle(1);
-        if (!lpz_power_ok()) { t0 = time(NULL); continue; }   /* (0070) does not start boot3 in rest mode; counts again after waking up */
+        if (!lpz_power_ok()) { t0 = time(NULL); continue; }   /* (0070) does not start game patch in rest mode; counts again after waking up */
         if (time(NULL) - t0 >= 601) { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q);   /* (0035) no notification */
           r = launch(elf_patch, elf_patch_end); t0 = time(NULL);
-          snprintf(line, sizeof line, "cycle %d: 10 min without the game, boot3 started again rc=%d", ciclo, r); logf2(line); } } }
+          snprintf(line, sizeof line, "cycle %d: 10 min without the game, game patch started again rc=%d", ciclo, r); logf2(line); } } }
     int ok = 0;
-    /* safety net: boot3 freezes the game (SIGSTOP) to apply the fixes; if it dies in the middle, the game
+    /* safety net: game patch freezes the game (SIGSTOP) to apply the fixes; if it dies in the middle, the game
      * would stay stopped forever. In the first 30 s, send SIGCONT every second (no effect if it is already running). */
     int hdr = 0, waited = 0;
     for (int t = 0; t < 600 && find_game() == pid && !game_leaving(pid); t++, waited = t) {   /* (0008) */
@@ -222,9 +222,9 @@ int main(void) {
                ciclo, g[0], g[1], (int)g[6], (int)g[7], g[8], g[9], waited); logf2(line);
       { uint32_t ax[2] = {0}; if (find_game() == pid) kernel_proc_copyout(pid, BASE + 0xE7C6F80 + 0x28, ax, sizeof ax);   /* (0037) */
         snprintf(line, sizeof line, "cycle %d: 2nd video output=%u entry=%u", ciclo, ax[1], ax[0]); logf2(line); }
-      const char *why = hdr ? "game in HDR but the routine has no HDR mode (old boot3?)"
+      const char *why = hdr ? "game in HDR but the routine has no HDR mode (old game patch?)"
                       : find_game() != pid || game_leaving(pid) ? "the game closed before registering its display buffers"
-                      : g[0] == 0 ? "the 3rd buffer routine did not run (boot3 missed the game start: see the boot3 lines above)"
+                      : g[0] == 0 ? "the 3rd buffer routine did not run (game patch missed the game start: see the game patch lines above)"
                       : g[0] == 1 ? "the routine ran but the buffer was not created (see rc_alloc/rc_map)"
                       : g[0] > 3 ? "another tool wrote into LILFORKgen memory (mod menu or patch)"
                       : "10 min without the 3rd buffer";

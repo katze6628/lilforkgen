@@ -44,7 +44,7 @@ static const int RES_VAL[] = {50, 55, 60, 65, 67};
 /* fg, res, fila, fps, c_menu, c_fg: the player's choices (res, c_menu, c_fg: indices). No sharpness: it only worked with
  * MihawkGen (removed), so the row and the nitidez key are gone.
  * Fixed in LILFORKgen: modo 6 (Lossless + Guard), preset Performance, fx = Guard switches of Performance, no motion blur,
- * gfx 0 (lighter graphics, applied by boot3). fluxo is not used. */
+ * gfx 0 (lighter graphics, applied by game patch). fluxo is not used. */
 struct settings {
   int fg, modo, res, fila, fps, c_menu, c_fg, fluxo, preset, gfx, fx, blur;
 };
@@ -60,7 +60,7 @@ static char g_pack_msg[96] = "not loaded";   /* result of loading the pack (goes
 static int lossless_ready(void) { return g_has_lsfg; }
 static int g_res_boot = 2;   /* resolution the game opened with */
 static int g_vg_hold = 0;    /* frame gen held until the game's final textures are found */
-/* boot3 reads these keys when the game opens; the injector only keeps them in the file, follows the scale and shows the
+/* game patch reads these keys when the game opens; the injector only keeps them in the file, follows the scale and shows the
  * output item. saida: 1440 or 1080. nativo (default 1) also swaps the video mode table (the game sees a 1440p screen);
  * res_1440 / res_1080: scene scale (% of the output, 50..100). -1 = was not in the file */
 static int g_saida = 1440, g_saida_boot = -1,
@@ -70,9 +70,9 @@ static int g_native;       /* the injector found the native mode table this sess
 static int g_rb_hold;      /* tables/lists being rebuilt or the rebuild failed: frame gen paused until a complete one */
 /* the TAA2U scale applies to the size of the game's display buffers (measured on a console: native 1080p, 50% = 960x540) */
 static int res_native_of(int pct) { int p = pct * 3 / 2; return p > 100 ? 100 : p; }   /* the same render size as pct% of 4K */
-/* scale boot3 used: res_1440 from the config, else the Render resolution x 1.5 */
+/* scale game patch used: res_1440 from the config, else the Render resolution x 1.5 */
 __attribute__((unused)) static int res1440n_pct(void) { return g_res1440 >= 50 && g_res1440 <= 100 ? g_res1440 : res_native_of(RES_VAL[g_res_boot]); }
-/* the same calculation as boot3: res_1080 from the config (50..100), else Render resolution x 2 up to 100% (1920x1080) */
+/* the same calculation as game patch: res_1080 from the config (50..100), else Render resolution x 2 up to 100% (1920x1080) */
 __attribute__((unused)) static int res1080n_pct(void) { int p = RES_VAL[g_res_boot] * 2; return g_res1080 >= 50 && g_res1080 <= 100 ? g_res1080 : p > 100 ? 100 : p; }
 __attribute__((unused)) static int res1440_pct(void) { return g_res1440 >= 50 && g_res1440 < 67 ? g_res1440 : 67; }
 
@@ -116,7 +116,7 @@ static void settings_save(void) {
   if (c) {
     fprintf(c, "frame_gen=%d\nres_pct=%d\nfila_max=%d\nfps_na_tela=%d\natalho_menu=%d\natalho_fg=%d\nsaida=%d\n",
             g_set.fg, RES_VAL[g_set.res], g_set.fila, g_set.fps, g_set.c_menu, g_set.c_fg, g_saida);
-    if (g_nativo >= 0) fprintf(c, "nativo=%d\n", g_nativo);   /* boot3's keys come back as they were */
+    if (g_nativo >= 0) fprintf(c, "nativo=%d\n", g_nativo);   /* game patch's keys come back as they were */
     if (g_res1440 >= 0) fprintf(c, "res_1440=%d\n", g_res1440);
     if (g_res1080 >= 0) fprintf(c, "res_1080=%d\n", g_res1080);
     if (g_saida_cb >= 0) fprintf(c, "saida_cb=%d\n", g_saida_cb);

@@ -15,7 +15,7 @@ jobs:
     # PC tests of the menu and settings logic (tests/run.sh). No PS5 involved.
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Allow the tests to write /data/lfg
         run: sudo mkdir -p /data/lfg && sudo chown -R "$USER" /data
       - name: Run tests
@@ -24,7 +24,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install clang 18 and lld 18
         run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 unzip
@@ -38,7 +38,7 @@ jobs:
       - name: Build
         run: ./build.sh
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: lilforkgen-${{ github.sha }}
           path: out/lilforkgen.elf

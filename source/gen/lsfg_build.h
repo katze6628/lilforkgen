@@ -65,7 +65,7 @@ static int lp_pack_load(const char *path, char *why, size_t whysz, uint32_t res)
 #define LP_KIND 8   /* mh_state.pipe_kind of Lossless + Guard (the only pipe) */
 #define LP_NVAR 3
 static const struct lp_pipe *g_lp = &LG50;
-/* output = the game's display buffers (the swapchain): 2560x1440 or 1920x1080 with boot3's saida. Read once at the start
+/* output = the game's display buffers (the swapchain): 2560x1440 or 1920x1080 with game patch's saida. Read once at the start
  * from the game's own variables (lp_set_output). Anything else (4K) is refused before the frame gen is set up. */
 static uint32_t g_out_w = 3840, g_out_h = 2160;
 static int lp_out_1440(void) { return g_out_w == 2560 && g_out_h == 1440; }

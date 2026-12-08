@@ -10,7 +10,7 @@
  * kernel_mprotect(RWX) of the module + code at the end of .eh_frame. The dynlib object layout comes from PS Patch System (shared/dynlib.h).
  * Cost: ~6 KB of unwind data at the end of .eh_frame are overwritten; they only matter if the game throws/debugs a C++ exception.
  *
- * boot3 (3rd buffer routine) and the injector (blob) compute the SAME address: it does not have to be passed between them.
+ * game patch (3rd buffer routine) and the injector (blob) compute the SAME address: it does not have to be passed between them.
  */
 #pragma once
 #include <stdint.h>
