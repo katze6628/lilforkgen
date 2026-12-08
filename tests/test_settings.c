@@ -62,8 +62,10 @@ int main(void) {
   for (int it = 0; it < NADV; it++) menu_change(1, it == AV_NAT || it == AV_CMENU || it == AV_BACK ? AV_FPS : it, BT_RIGHT);   /* no row changes the image fixes */
   CHECK(g_set.fx == (int)FX_PERF && g_set.preset == PRESET_PADRAO, "a More settings row changed the preset: fx %d preset %d", g_set.fx, g_set.preset);
   { struct md_view v; g_page = 1; g_ovmenu = 1; menu_view(&v); int bad = 0;
-    for (int r = 0; r < v.n; r++) if (v.r[r].label && (strstr(v.r[r].label, "Report") || strstr(v.r[r].label, "Image fixes") || strstr(v.r[r].label, "HDR"))) bad = 1;
-    CHECK(!bad, "More settings still shows Report, Image fixes or HDR"); g_page = 0; }
+    for (int r = 0; r < v.n; r++) if (v.r[r].label && (strstr(v.r[r].label, "Report") || strstr(v.r[r].label, "Image fixes") || strstr(v.r[r].label, "HDR")
+        || strstr(v.r[r].label, "graphics") || strstr(v.r[r].label, "Vignette") || strstr(v.r[r].label, "weather"))) bad = 1;
+    CHECK(!bad, "More settings still shows a row that is not about frame gen"); g_page = 0; }
+  write_cfg("gfx_leve=0\n"); reset(); settings_load(); CHECK(g_set.gfx == 0, "gfx_leve=0 in an old config turned lighter graphics off");
 
   /* 3. save -> load keeps the choices */
   remove(CFG_PATH); reset(); settings_load();
@@ -72,7 +74,8 @@ int main(void) {
   CHECK(g_saida == 1080 && g_set.fila == 3 && g_set.fps == 1, "round trip: saida %d fila %d fps %d", g_saida, g_set.fila, g_set.fps);
   { FILE *c = fopen(CFG_PATH, "r"); char buf[4096] = {0}; size_t n = c ? fread(buf, 1, sizeof buf - 1, c) : 0; if (c) fclose(c);
     CHECK(n > 0, "config.txt empty after save");
-    CHECK(!strstr(buf, "id="), "config.txt contains an ID"); }
+    CHECK(!strstr(buf, "id="), "config.txt contains an ID");
+    CHECK(!strstr(buf, "weather_fix") && !strstr(buf, "no_vignette") && !strstr(buf, "gfx_leve"), "config.txt still has weather/vignette/graphics keys"); }
 
   /* 4. menu: Output resolution only toggles 1440p <-> 1080p, Generator never leaves Lossless */
   g_saida = 1440;

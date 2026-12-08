@@ -18,7 +18,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **LFG Builder:** the builder in this repository (`builder/index.html`) is now the LFG Builder. It is black and white (the LPZ builder is blue), so you can see which one you have open. It says LILFORKgen supports only 1440p and 1080p, and it refuses to hand out a pack without the 1440p and 1080p parts. Don't use the LPZ Framegen builder: its packs can have only a 4K part, which LILFORKgen can't use.
 - **Clear message for an old pack:** a `lossless.pack` from an old builder (4K part only) now gives *"your lossless.pack has no 1440p part (old builder)…"* instead of saying the pack is missing.
 - **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lfg/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
-- **Cleaner menu:** *Report a problem*, *Image fixes*, *Motion blur* and the HDR row are gone from *More settings*; only options that do something in LILFORKgen are left. Problems go to the [issues of this fork](https://github.com/katze6628/lilforkgen/issues) with `LFG_LOG.txt`.
+- **Menu only for frame generation:** *More settings* keeps only Sharpness, Render resolution, Output resolution, Input lag, FPS counter and Menu shortcut. *Report a problem*, *Image fixes*, *Motion blur*, the HDR row, *Lighter graphics*, *Vignette* and *Built-in weather fix* are gone. Lighter shadows and fog are now always applied; the weather fix and the vignette removal are gone completely, so weather and vignette stay as the game (or VI-Patch) has them. Problems go to the [issues of this fork](https://github.com/katze6628/lilforkgen/issues) with `LFG_LOG.txt`.
 - **Only the Performance preset:** *Balanced* and *Custom* are gone, and so is *Image fixes* in *More settings*. Performance (generator plus character and subtitle fixes) is the lightest and steadiest. An old config with Balanced or Custom becomes Performance.
 - **After a crash** the next start shows a notification and points to `LFG_LOG_prev.txt`.
 
@@ -60,7 +60,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 
 ### For the steadiest 60 FPS
 
-- *Performance* preset, *Render resolution* 60%, *Lighter graphics* on, *Output resolution* 1440p (or 1080p on a 1080p screen).
+- *Performance* preset, *Render resolution* 60%, *Output resolution* 1440p (or 1080p on a 1080p screen).
 - HDR off (required), a 60 Hz TV or monitor with 120 Hz off.
 - No other FPS, resolution or motion blur patch running at the same time.
 
@@ -95,9 +95,10 @@ LILFORKgen does not need any other FPS unlocker. When the game starts, it applie
 
 - **1440p or 1080p output** instead of 4K, and a lower internal resolution to match (see *Output resolution*);
 - **motion blur off** (the game's own blur smears the generated frames);
-- fixes for the **error when closing the game** (CE-108255-1) and for **weather variation**;
-- **lighter shadows and fog** (*Lighter graphics*, on by default) for GPU headroom. Turn it off in *More settings* if you prefer the game's own, or if another patch sets them;
-- **no vignette** (the dark screen edges when driving or aiming). Turn *Vignette* back on in *More settings* if you want it.
+- a fix for the **error when closing the game** (CE-108255-1);
+- **lighter shadows and fog**, always, for GPU headroom (this is not in the menu).
+
+LILFORKgen does not change the weather or the vignette (the dark screen edges): those stay as the game, or VI-Patch, has them.
 
 Each change is written only if the game code matches the expected bytes, so a different game version is left untouched. **Do not run another FPS unlocker or another patch that changes resolution, FPS or motion blur together with LILFORKgen**: LILFORKgen puts its values back while you play and tells you once.
 
@@ -135,9 +136,6 @@ Frame generation keeps running while the menu is open.
 | Output resolution | **1440p** (default) or **1080p**. LILFORKgen has no 4K output: a smaller output means less work per frame for the generator. Old settings with 4K or Auto become 1440p. At 1440p the game renders at 2304x1296; at 1080p, at 1920x1080. Applies the next time the game starts. |
 | Input lag | *Lower lag* (default, frame queue of 2) or *Smoother* (3: steadier pacing, a little more delay). |
 | FPS counter | Shows the frame rate on screen in large type and, below it, the late frames in the last second (0.0 = smooth). |
-| Lighter graphics | Lighter shadows and fog (on by default). Applies the next time the game starts. |
-| Vignette | The game's dark screen edges (off by default). Applies the next time the game starts. |
-| Built-in weather fix | On by default. Turn it off to use VI-Patch's weather fix instead. Applies the next time the game starts. |
 | Menu shortcut | Change the button combination. |
 
 ## Lossless (required)
@@ -191,7 +189,7 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lfg/` folder (a
 - `source/mihawk`: the injector (`main.c`, menu, GPU command lists) and the in-game blob. The MihawkGen pipeline code is still in the source but never runs, and its weights are removed (`weights.c` is a 16-byte placeholder).
 - `source/vg`: Guard, the block mask, the motion blur and the game-vector shaders (`*.comp`; compiled binaries in `vg/out`).
 - `source/lsfg`: builds the GPU sequence. MihawkGen: `LSFG_MIHAWK=1 LSFG_NAME=MG python mklsfg.py`. The Lossless pack: `LSFG_PSBC=1 LSFG_GUARD=1 LSFG_PACK=1` (what the builder runs).
-- `source/boot3`: prepares the game at launch (third display buffer and memory, resolution, graphics, close and weather fixes).
+- `source/boot3`: prepares the game at launch (third display buffer and memory, resolution, lighter graphics, motion blur off, close fix).
 - `source/auto`: the resident launcher. It embeds the other two payloads: build boot3 and the injector first, then the launcher with `-DBOOT3_ELF=<path> -DMIHAWK_ELF=<path>`.
 - `source/packer`: the Lossless Builder. `opengnm-psbc` (SPIR-V to PS5 shader compiler) is compiled to WebAssembly with Emscripten (`build_wasm.sh`, with the OS-only adjustments in `patch_psbc_wasm.py`); `make_bundle.py` packs the scripts and LILFORKgen's own shaders for the page.
 

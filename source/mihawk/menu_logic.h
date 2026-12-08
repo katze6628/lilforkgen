@@ -86,19 +86,18 @@ static int preset_guess(void) {   /* config antigo, sem preset: acha o que bate 
   for (int i = 0; i < PRESET_CUSTOM; i++) if (PRESETS[i].fx == g_set.fx) return i;
   return PRESET_CUSTOM;
 }
-static int g_res_boot = 2, g_gfx_boot;                             /* resolucao com que o jogo abriu */
+static int g_res_boot = 2;                             /* resolucao com que o jogo abriu */
 static int g_vg_stage = 2;   /* vetores do jogo: 1 = so medir/projetar/preencher (gerado = copia do atual), 2 = completo */
 static int g_vg_hold = 0;    /* vetores do jogo: frame gen segurada ate achar as texturas definitivas */
 static int g_ib = 0;  /* desligado: no PS5 o INDIRECT_BUFFER vindo da lista do jogo travou a abertura */                                   /* lista por INDIRECT_BUFFER (lista_ib=0 desliga) */
 static int g_hdr_opt = 1, g_hdr_boot = 1;   /* "hdr=1": frame gen tambem com o jogo em HDR (experimental; o boot3 le ao abrir o jogo) */
-static int g_vig_boot = 1;   /* o que valia quando o jogo abriu (o boot3 aplica na abertura) */
-static int g_hdr_guard = 1, g_no_vig = 1, g_weather = 1, g_weather_boot = 1, g_network =
+static int g_hdr_guard = 1, g_network =
 #ifdef LPZ_OFFLINE
   0;   /* (fork) tudo local: sem pagina web, sem report, sem consulta de versao */
 #else
   1;
 #endif
-/* (0012) g_network: 0 = sem pagina e sem report */   /* (0004) g_weather: correcao de clima embutida */
+/* (0012) g_network: 0 = sem pagina e sem report */
 static int g_hdr_guard_dummy_0004;   /* em HDR fica o gerador puro (30/11: a textura de vetores do jogo chega com LIXO em HDR; "hdr_guard=1" so para teste); "no_vignette=0": vignette do jogo (o boot3 le) */
 static int g_hdr_now = 0;                   /* o jogo esta em HDR nesta sessao (o injetor preenche) */
 /* (0041) em HDR o jogo entrega os mesmos vetores/profundidade do SDR (2304x1296, achados depois da 2a busca); a "textura com lixo"
@@ -145,14 +144,11 @@ static void settings_load(void) {
       if (cfg_int(l, "lista_ib", &v)) g_ib = v != 0;
       if (cfg_int(l, "hdr_mode", &v)) g_hdr_opt = 1;   /* (0036) sempre experimental: hdr_mode=0 antigo ignorado (e regravado 1) */
       if (cfg_int(l, "hdr_guard", &v)) g_hdr_guard = v != 0;
-      if (cfg_int(l, "no_vignette", &v)) g_no_vig = v != 0;
 #ifdef LPZ_OFFLINE
       (void)0;   /* (fork) build offline: network fica 0, o config nao liga de volta */
 #else
       if (cfg_int(l, "network", &v)) g_network = v != 0;
 #endif   /* (0012, ideia da danidomi) */
-      if (cfg_int(l, "weather_fix", &v)) g_weather = v != 0;   /* (0004, danidomi) 0 = correcao de clima embutida desligada */
-      if (cfg_int(l, "gfx_leve", &v)) g_set.gfx = v == 0;   /* gfx: 1 = como o jogo vem (padrao), 0 = sombras/volumetricos leves */
       if (cfg_int(l, "vg_etapa", &v)) g_vg_stage = v;
       if (cfg_int(l, "nitidez", &v) && v >= 0 && v < NSHARP) g_set.sharp = v;
       if (cfg_int(l, "fila_max", &v)) g_set.fila = v >= 3 ? 3 : v > 0 ? 2 : 0;
@@ -179,8 +175,9 @@ static void settings_load(void) {
 #endif
   if (!have_preset) g_set.preset = preset_guess();
   if (g_set.preset != PRESET_CUSTOM) { int bl = g_set.blur, hb = have_blur; preset_apply(g_set.preset); if (hb) g_set.blur = bl; }
-  (void)have_blur; preset_apply(PRESET_PADRAO); g_set.blur = 0;   /* (LILFORKgen) Performance is the only preset: Balanced/Custom from an old config become Performance */
-  g_weather_boot = g_weather; g_vig_boot = g_no_vig; g_hdr_boot = g_hdr_opt; g_res_boot = g_set.res; g_gfx_boot = g_set.gfx; g_modo_saved = g_set.modo; g_fluxo_saved = g_set.fluxo; g_saida_boot = g_saida;
+  (void)have_blur; preset_apply(PRESET_PADRAO); g_set.blur = 0; g_set.gfx = 0;   /* (LILFORKgen) lighter graphics always on (boot3 applies them) */
+    /* (LILFORKgen) Performance is the only preset: Balanced/Custom from an old config become Performance */
+  g_hdr_boot = g_hdr_opt; g_res_boot = g_set.res; g_modo_saved = g_set.modo; g_fluxo_saved = g_set.fluxo; g_saida_boot = g_saida;
   if (g_set.c_fg == g_set.c_menu) g_set.c_fg = (g_set.c_menu + 1) % NCOMBOS;
 }
 static void settings_save(void) {
@@ -188,8 +185,8 @@ static void settings_save(void) {
    * grava num .tmp, forca para o disco e so entao troca (rename e atomico) */
   FILE *c = fopen(CFG_PATH ".tmp", "w");
   if (c) {
-    fprintf(c, "frame_gen=%d\npreset_v3=%d\nguard_fx=%d\nmotion_blur=%d\nmodo=%s\nres_pct=%d\ngfx_leve=%d\nnitidez=%d\nfila_max=%d\nfps_na_tela=%d\natalho_menu=%d\natalho_fg=%d\nfluxo=%d\nlista_ib=%d\nvg_etapa=%d\nhdr_mode=%d\nhdr_guard=%d\nno_vignette=%d\nweather_fix=%d\nnetwork=%d\n",
-            g_set.fg, g_set.preset, g_set.fx, g_set.blur, MODO_CFG[g_modo_saved], RES_VAL[g_set.res], !g_set.gfx, g_set.sharp, g_set.fila, g_set.fps, g_set.c_menu, g_set.c_fg, g_fluxo_saved, g_ib, g_vg_stage, g_hdr_opt, g_hdr_guard, g_no_vig, g_weather, g_network);
+    fprintf(c, "frame_gen=%d\npreset_v3=%d\nguard_fx=%d\nmotion_blur=%d\nmodo=%s\nres_pct=%d\nnitidez=%d\nfila_max=%d\nfps_na_tela=%d\natalho_menu=%d\natalho_fg=%d\nfluxo=%d\nlista_ib=%d\nvg_etapa=%d\nhdr_mode=%d\nhdr_guard=%d\nnetwork=%d\n",
+            g_set.fg, g_set.preset, g_set.fx, g_set.blur, MODO_CFG[g_modo_saved], RES_VAL[g_set.res], g_set.sharp, g_set.fila, g_set.fps, g_set.c_menu, g_set.c_fg, g_fluxo_saved, g_ib, g_vg_stage, g_hdr_opt, g_hdr_guard, g_network);
     /* (1440p) o arquivo e reescrito inteiro: as chaves do 1440p voltam como estavam (saida so se ligada) */
     fprintf(c, "saida=%d\n", g_saida);   /* (06/12) sempre: -1 Auto, 0 4K, 1440, 1080 */
     if (g_nativo >= 0) fprintf(c, "nativo=%d\n", g_nativo);
@@ -232,7 +229,7 @@ static void ui_action(int row, int sel, const char *label) {
 /* duas paginas: 0 = principal, 1 = mais ajustes. Cada item tem 2 linhas de explicacao no rodape (linhas 12 e 13). */
 enum { IT_FG, IT_GEN, IT_PRESET, IT_ADV, IT_CLOSE, NMAIN };   /* (0025) Report e (0026) Motion blur foram para More settings */
 /* (0026) More settings: primeiro o que o Custom usa, depois o resto */
-enum { AV_SHARP, AV_RES, AV_NAT, AV_FILA, AV_FPS, AV_GFX, AV_VIG, AV_WEATHER, AV_CMENU, AV_BACK, NADV };   /* (LILFORKgen) no Image fixes, Motion blur, HDR or Report rows */   /* (1440p) AV_NAT: Native 1440p */
+enum { AV_SHARP, AV_RES, AV_NAT, AV_FILA, AV_FPS, AV_CMENU, AV_BACK, NADV };   /* (LILFORKgen) frame gen settings only (lighter graphics always on; no weather/vignette patch) */   /* (1440p) AV_NAT: Native 1440p */
 static const char *gen_name(void) { return lossless_ready() ? "Lossless" : "Lossless (missing)"; }   /* (LILFORKgen) o unico gerador */
 /* no menu: so 50% (com aviso de glitches) e 60% */
 static const char *BLUR_NAME[] = {"Off", "Low", "Medium", "High"};
@@ -270,7 +267,7 @@ static void ui_build(void) {
     case IT_GEN: h1 = "Lossless: the only generator in LILFORKgen.";
       h2 = lossless_ready() ? "Built from your own Lossless Scaling." : "Missing: copy lossless.pack to /data/lfg/"; break;
     case IT_PRESET: h1 = "Performance: the only preset in LILFORKgen."; h2 = "Lightest: character + subtitle fix."; break;
-    case IT_ADV: h1 = "Resolution, lag, FPS counter,"; h2 = "game tweaks and shortcuts."; break;
+    case IT_ADV: h1 = "Resolution, lag, FPS counter,"; h2 = "and the menu shortcut."; break;
     case IT_CLOSE: h1 = "Saves your settings and closes this menu."; break;
     }
   } else {
@@ -279,20 +276,14 @@ static void ui_build(void) {
     ui_item(4, g_sel == AV_RES, "Render resolution", v);
     ui_item(5, g_sel == AV_FILA, "Input lag", g_set.fila == 3 ? "Smoother" : g_set.fila ? "Lower lag" : "Unlimited");
     ui_item(6, g_sel == AV_FPS, "FPS counter", g_set.fps ? "On" : "Off");
-    ui_item(9, g_sel == AV_WEATHER, "Built-in weather fix", g_weather ? (g_weather != g_weather_boot ? "On (restart)" : "On") : (g_weather != g_weather_boot ? "Off (restart)" : "Off"));
-    ui_item(8, g_sel == AV_VIG, "Vignette", g_no_vig ? (g_no_vig != g_vig_boot ? "Off (restart)" : "Off") : (g_no_vig != g_vig_boot ? "On (restart)" : "On"));
-    ui_item(7, g_sel == AV_GFX, "Lighter graphics", g_set.gfx ? (g_set.gfx != g_gfx_boot ? "Off (restart)" : "Off") : (g_set.gfx != g_gfx_boot ? "On (restart)" : "On"));
-    ui_item(10, g_sel == AV_CMENU, "Menu shortcut", COMBOS[g_set.c_menu].name);
+    ui_item(7, g_sel == AV_CMENU, "Menu shortcut", COMBOS[g_set.c_menu].name);
     switch (g_sel) {
     case AV_RES: h1 = "Lower = lighter. Needs a game restart.";
       h2 = RES_VAL[g_set.res] <= 50 ? "WARNING: 50% is unstable, visual glitches." : "60% is the recommended value."; break;
     case AV_SHARP: h1 = "Sharpens the image.  4 is the default."; break;
     case AV_FILA: h1 = "Lower lag: faster controls (default)."; h2 = "Smoother: steadier pacing, a bit more lag."; break;
     case AV_FPS: h1 = "Shows the frame rate in the corner."; break;
-    case AV_WEATHER: h1 = "Rain, storms, fog and seasons (Classic fix)."; h2 = "Off: use VI-Patch's Weather fix. Needs a game restart."; break;
-    case AV_VIG: h1 = "The dark screen edges when driving/aiming."; h2 = "Off removes them. Needs a game restart."; break;
     case AV_CMENU: h1 = "Hold these buttons to open this menu."; h2 = "L3+R3 options avoid L1+R1 (cheat codes)."; break;
-    case AV_GFX: h1 = "Lighter shadows and fog: smoother 60 FPS."; h2 = "Turn off if another patch sets graphics."; break;
     case AV_NAT: h1 = "1440p (default) or 1080p. No 4K in LILFORKgen."; h2 = "Needs a game restart."; break;
     case AV_BACK: h1 = "Back to the main page."; break;
     }
@@ -357,9 +348,6 @@ static void menu_view(struct md_view *v) {
     ROW(MD_GAP, 0, 0, 24, 0, 0, 0, 0, 0);
     ROW(MD_VALUE, g_sel == AV_FILA, 0, 0, 0, 0, 0, "Input lag", g_set.fila == 3 ? "Smoother" : g_set.fila ? "Lower lag" : "Unlimited");
     ROW(MD_TOGGLE, g_sel == AV_FPS, (uint8_t)g_set.fps, 0, 0, 0, 0, "FPS counter", 0);
-    ROW(MD_TOGGLE, g_sel == AV_GFX, (uint8_t)!g_set.gfx, 0, 0, 0, 0, "Lighter graphics", 0);
-    ROW(MD_TOGGLE, g_sel == AV_VIG, (uint8_t)!g_no_vig, 0, 0, 0, 0, "Vignette", 0);
-    ROW(MD_TOGGLE, g_sel == AV_WEATHER, (uint8_t)g_weather, 0, 0, 0, 0, "Built-in weather fix", 0);
     ROW(MD_VALUE, g_sel == AV_CMENU, 0, 0, 0, 1, 0, "Menu shortcut", combo_pretty(g_set.c_menu));
     if (*msg) { ROW(MD_HELP, 0, 0, 0, 0, 0, 1, msg, 0); ROW(MD_HELP, 0, 0, 0, 0, 0, 0, "", 0); }
     else { ROW(MD_HELP, 0, 0, 0, 0, 0, 0, g_h1, 0); ROW(MD_HELP, 0, 0, 0, 0, 0, (uint8_t)g_hwarn, g_h2, 0); }
@@ -412,8 +400,6 @@ static void menu_change(int page, int sel, uint32_t pressed) {
   case AV_SHARP: g_set.sharp = (g_set.sharp + NSHARP + d) % NSHARP; break;
   case AV_FILA: g_set.fila = g_set.fila == 2 ? 3 : 2; break;
   case AV_FPS: g_set.fps = !g_set.fps; break;
-  case AV_WEATHER: g_weather = !g_weather; if (g_weather != g_weather_boot) snprintf(g_msg, sizeof g_msg, "  Weather fix applies after game restart"); break;
-  case AV_VIG: g_no_vig = !g_no_vig; if (g_no_vig != g_vig_boot) snprintf(g_msg, sizeof g_msg, "  Vignette applies after game restart"); break;
   case AV_NAT: { (void)d; g_saida = g_saida == 1080 ? 1440 : 1080; if (g_saida == 1440) g_nativo = 1; }   /* (LILFORKgen) so 1440p <-> 1080p */   /* (1440p) liga com a tabela de modos (nativo); 1080p e sempre nativo */
     if (g_saida != g_saida_boot) snprintf(g_msg, sizeof g_msg, "  Output resolution applies after game restart"); break;
   case AV_CMENU: g_set.c_menu = (g_set.c_menu + NCOMBOS + d) % NCOMBOS;
@@ -421,7 +407,6 @@ static void menu_change(int page, int sel, uint32_t pressed) {
     if (COMBOS[g_set.c_menu].mask & BT_L3) g_set.c_fg = (COMBOS[g_set.c_menu].mask & BT_RIGHT) ? 8 : 7;
     else if (COMBOS[g_set.c_fg].mask & BT_L3 || g_set.c_fg == g_set.c_menu) g_set.c_fg = g_set.c_menu == 1 ? 0 : 1;
     break;
-  case AV_GFX: g_set.gfx = !g_set.gfx; if (g_set.gfx != g_gfx_boot) snprintf(g_msg, sizeof g_msg, "  Graphics apply after game restart"); break;
   case AV_BACK: if (pressed & (BT_CROSS | BT_LEFT)) { g_page = 0; g_sel = IT_ADV; } break;
   }
 }

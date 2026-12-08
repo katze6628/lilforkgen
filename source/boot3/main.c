@@ -64,16 +64,6 @@ static pid_t find_game(void) {
     if (!sceKernelGetAppInfo(ki->ki_pid, &ai) && strstr(ai.title_id, "38500")) { found = ki->ki_pid; break; } }
   free(buf); return found;
 }
-static int read_weather_fix(void) {   /* (0004, danidomi) "weather_fix=0" no config deixa o clima para outro patch */
-  int v = 1; FILE *c = fopen("/data/lfg/config.txt", "r");
-  if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "weather_fix=", 12)) v = atoi(l + 12); fclose(c); }
-  return v;
-}
-static int read_no_vignette(void) {
-  int v = 1; FILE *c = fopen("/data/lfg/config.txt", "r");
-  if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "no_vignette=", 12)) v = atoi(l + 12); fclose(c); }
-  return v != 0;
-}
 #include <errno.h>
 #ifndef P_WEXIT
 #define P_WEXIT 0x02000   /* sys/proc.h: saindo */
@@ -375,21 +365,11 @@ static int try_patch(pid_t pid) {
 }
 /* Correcoes do jogo trazidas do FPS Unlocker (leomars32012-cyber) (PPSA38500 01.002.001), so as correcoes:
  *  close_fix   - CE-108255-1 ao fechar o jogo: pula a checagem sincrona SAVEDATAA00/SPACECHECK00.dat
- *  weather_fix - devolve a variacao de clima
  * Cada trecho so e escrito se estiver com os bytes originais; se ja estiver corrigido (pelo desbloqueador),
  * fica como esta. Grupo com bytes desconhecidos ou misturados: nao mexe. */
 struct fix_site { uint32_t rva; uint8_t len; uint8_t orig[20], patch[20]; };
 static const struct fix_site CLOSE_FIX[] = {
   {0x65742c0u, 7, {0x48,0x8d,0x9d,0x54,0xfe,0xff,0xff}, {0x31,0xdb,0xe9,0x49,0x04,0x00,0x00}},   /* lea rbx,[rbp-0x1ac] -> xor ebx,ebx; jmp */
-};
-static const struct fix_site WEATHER_FIX[] = {
-  {0x14e749fu, 4, {0x41,0x8b,0x0c,0x90}, {0x89,0xd1,0x66,0x90}},
-  {0x14e744du, 3, {0x8d,0x42,0xff}, {0x8d,0x42,0x72}},
-  {0x14e7445u, 4, {0x41,0x8b,0x04,0x90}, {0x89,0xd0,0x66,0x90}},
-  {0x14e7439u, 5, {0x4c,0x8b,0x44,0xfe,0x08}, {0x0f,0x1f,0x44,0x00,0x00}},
-  {0x14e7435u, 4, {0x41,0x89,0x57,0x08}, {0x0f,0x1f,0x40,0x00}},
-  {0x14e742cu, 6, {0x44,0x0f,0xb7,0x4c,0xfe,0x10}, {0x41,0xb9,0xb5,0x00,0x00,0x00}},
-  {0x14e7421u, 9, {0x48,0x8b,0x74,0xd6,0x08,0x48,0x8d,0x3c,0xbf}, {0x6b,0xc0,0x43,0x66,0x0f,0x1f,0x44,0x00,0x00}},
 };
 #ifdef LPZ_SKIP_INTRO
 /* (0028, so na build de teste: -DLPZ_SKIP_INTRO) pula o video do logo da Rockstar na abertura. "Skip intro logos" do
@@ -408,13 +388,7 @@ static const struct fix_site MB_FIX[] = {
   {0x4067792u, 6, {0x8a,0x80,0x28,0x05,0x00,0x00}, {0x30,0xc0,0x90,0x90,0x90,0x90}},   /* motion blur: mov al,[rax+0x528] -> xor al,al */
   {0x64bbf36u, 6, {0x8a,0x80,0x28,0x05,0x00,0x00}, {0x30,0xc0,0x90,0x90,0x90,0x90}},   /* motion blur (2o) */
 };
-/* vignette (bordas escurecidas ao dirigir/mirar): os 2 pontos achados pelo FPS Unlocker (leomars32012-cyber). Em HDR o escurecido fica
- * bem mais evidente. "no_vignette=0" no config do LPZ deixa como o jogo vem. */
-static const struct fix_site VIG_FIX[] = {
-  {0x00a722afu, 6, {0x0f,0x85,0xa3,0x00,0x00,0x00}, {0xe9,0xa4,0x00,0x00,0x00,0x90}},
-  {0x00a724cdu, 6, {0x0f,0x85,0x30,0x01,0x00,0x00}, {0xe9,0x31,0x01,0x00,0x00,0x90}},
-};
-/* modo Performance (padrao; menu: Graphics): sombras e volumetricos mais leves. Native: como o jogo vem */
+/* (LILFORKgen) lighter shadows and volumetrics, always applied (GPU headroom for the frame gen); not in the menu */
 static const struct fix_site GFX_FIX[] = {
   {0x3f74417u, 6, {0x8b,0x83,0x64,0x0c,0x00,0x00}, {0xb8,0x01,0x00,0x00,0x00,0x90}},   /* sombras: mapa tier 1 (1280) */
   {0x3f741b9u, 6, {0x8b,0x83,0xa8,0x0d,0x00,0x00}, {0x31,0xc0,0x90,0x90,0x90,0x90}},   /* volumetricos (raymarch) tier 0 */
@@ -428,12 +402,6 @@ static int read_res_pct(void) {   /* "res_pct=" no config do LPZ (menu: Render r
   int v = 60; FILE *c = fopen("/data/lfg/config.txt", "r");
   if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "res_pct=", 8)) v = atoi(l + 8); fclose(c); }
   return v >= 50 && v <= 60 ? v : 60;   /* (v1.2.1) acima de 60% o jogo crasha na abertura: valor antigo (65/67%) vira 60 */
-}
-static int read_native_gfx(void) {   /* (30/11) padrao: graficos como o jogo vem (muita gente ja usa outros patches).
-   * "gfx_leve=1" no config do LPZ liga sombras e volumetricos mais leves. (A chave antiga graficos_nativos e ignorada.) */
-  int v = 1; FILE *c = fopen("/data/lfg/config.txt", "r");   /* padrao: ligado (folga de GPU para a frame gen); o menu desliga */
-  if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, "gfx_leve=", 9)) v = atoi(l + 9); fclose(c); }
-  return v == 0;
 }
 static void build_res_fix(int pct) {
   float f = pct / 100.0f; uint32_t b; memcpy(&b, &f, 4);
@@ -511,15 +479,8 @@ int main(void) {
 #ifdef LPZ_SKIP_INTRO
     apply_fix_group(pid, INTRO_FIX, 2, "skip intro (test build)");
 #endif
-    if (vi_on("Weather fix") || vi_on("Weather fix Classic")) fprintf(g_log, "weather_fix: VI-Patch handles it (vipatch.txt): not applied\n");   /* (0038) */
-    else if (read_weather_fix()) apply_fix_group(pid, WEATHER_FIX, 7, "weather_fix (weather)");
-    else fprintf(g_log, "weather_fix: off (weather_fix=0 in config)\n");
     apply_fix_group(pid, MB_FIX, 2, "motion blur");
-    if (vi_on("No Vignette")) fprintf(g_log, "vignette: VI-Patch handles it (No Vignette): not applied\n");   /* (0038) */
-    else if (read_no_vignette()) apply_fix_group(pid, VIG_FIX, 2, "vignette (dark edges)");
-    else fprintf(g_log, "vignette: as the game has it (no_vignette=0)\n");
-    if (read_native_gfx()) fprintf(g_log, "graphics: as the game has them (gfx_leve=1 in config turns on lighter shadows and fog)\n");
-    else apply_fix_group(pid, GFX_FIX, 3, "graphics (shadows, fog)");
+    apply_fix_group(pid, GFX_FIX, 3, "lighter graphics (shadows, fog)");   /* (LILFORKgen) always on; weather and vignette are left to the game */
     int pct = read_res_pct();
     if (g_saida == 1080) {   /* (1080p, sempre nativo e so em SDR) % de 1920x1080: o mesmo tamanho de render do 4K seria Render
                               * resolution x 2 (60% = 2304x1296 > 1080p), entao fica 100% (1920x1080) salvo res_1080 */
