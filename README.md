@@ -12,13 +12,28 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 
 ## What is different from LPZ Framegen
 
-- **Offline build** (`-DLPZ_OFFLINE`): no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. `network=1` in `config.txt` cannot turn it back on. Everything is set from the in-game menu.
-- **Only 1440p and 1080p output, SDR only** (no 4K, no HDR): less work per frame for steadier pacing. HDR is dropped because the PS5 always outputs 4K in HDR.
-- **Stable build** (`-DLPZ_STABLE`): starts with *Input lag* on *Smoother* (frame queue of 3) for steadier pacing, at the cost of a little more input delay.
-- **Fixes:** the browser menu (when it is on) only answers requests to the console's IP and only takes setting changes from its own page; a slow client can no longer stall the frame generation loop; a memory leak and a possible endless loop in the game detection are fixed; uploads to the GPU stop at once when the game closes.
-- **Planned:** a lightweight generator of its own that uses only the game's motion vectors and depth, with a fixed GPU cost per frame.
+*Kept up to date with every change. Last updated: 8 December 2026.*
 
-Settings and logs stay in `/data/lpz/`, so an existing LPZ Framegen setup keeps working. The payload file is still called `lpz_framegen.elf`.
+**Display**
+- **Only 1440p and 1080p output** (default 1440p). No 4K: a smaller output means less work per frame and steadier pacing. Old settings with 4K or Auto become 1440p.
+- **No HDR.** In HDR the PS5 always outputs 4K, so frame generation does not start in HDR; the game keeps running at 30 FPS and a notification asks you to turn HDR off.
+
+**Stability**
+- **Stable profile** (`-DLPZ_STABLE`, on by default in `build.sh`): *Input lag* starts on *Smoother* (frame queue of 3) for more even frame pacing, at the cost of a little more input delay.
+- **Fixes:** a memory leak and a possible endless loop in the game detection; uploads to the GPU stop at once when the game closes instead of waiting 2 seconds; the launcher no longer waits 10 seconds for a network address when the network is off.
+
+**Privacy and security**
+- **Offline profile** (`-DLPZ_OFFLINE`, on by default in `build.sh`): no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. `network=1` in `config.txt` cannot turn it back on. Everything is set from the in-game menu.
+- **Safer browser menu** (only in `PROFILE=upstream` builds): answers only requests addressed to the console's IP, takes setting changes only from its own page, and a slow client can no longer stall the frame generation loop.
+
+**Project**
+- **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; settings and logs stay in `/data/lpz/` and the file is still `lpz_framegen.elf`, so an existing setup keeps working.
+- **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
+- **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
+- **Problem reports** go to the issues of this fork, not to Lilpez.
+
+**Planned**
+- A lightweight generator of its own that uses only the game's motion vectors and depth, with a fixed GPU cost per frame.
 
 ### For the steadiest 60 FPS
 
