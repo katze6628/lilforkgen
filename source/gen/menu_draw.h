@@ -135,7 +135,7 @@ static int md_row_h(const struct md_row *r) {
   }
 }
 /* draws the whole view; returns the image height used (panel + margins) */
-static int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
+static __attribute__((unused)) int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
   g_md_buf = buf; g_md_w = w; g_md_h = h;
   g_md_compact = 0;   /* (0025) page that does not fit: option rows of 88 px */
   int ph = 0; for (int i = 0; i < v->n; i++) ph += md_row_h(&v->r[i]);

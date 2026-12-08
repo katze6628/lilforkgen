@@ -38,15 +38,14 @@ int main(void) {
 
   /* 2b. Performance is the only preset: Balanced (0) and Custom (2) from an old config become Performance */
   for (int pv = 0; pv < 3; pv++) { char cfg[32]; snprintf(cfg, sizeof cfg, "preset_v3=%d\nguard_fx=23\n", pv); write_cfg(cfg); reset(); settings_load();
-    CHECK(g_set.preset == PRESET_PADRAO && g_set.fx == (int)FX_PERF && g_set.blur == 0, "preset_v3=%d -> preset %d fx %d blur %d, want Performance", pv, g_set.preset, g_set.fx, g_set.blur); }
-  menu_change(0, IT_PRESET, BT_RIGHT); CHECK(g_set.preset == PRESET_PADRAO, "preset changed in the menu to %d", g_set.preset);
+    CHECK(g_set.fx == (int)FX_PERF, "preset_v3=%d -> fx %d, want Performance", pv, g_set.fx); }
+  menu_change(0, IT_PRESET, BT_RIGHT); CHECK(g_set.fx == (int)FX_PERF, "the Preset row changed the Guard switches to %d", g_set.fx);
   for (int it = 0; it < NADV; it++) menu_change(1, it == AV_NAT || it == AV_CMENU || it == AV_BACK ? AV_FPS : it, BT_RIGHT);   /* no row changes the image fixes */
-  CHECK(g_set.fx == (int)FX_PERF && g_set.preset == PRESET_PADRAO, "a More settings row changed the preset: fx %d preset %d", g_set.fx, g_set.preset);
+  CHECK(g_set.fx == (int)FX_PERF, "a More settings row changed the preset: fx %d", g_set.fx);
   { struct md_view v; g_page = 1; g_ovmenu = 1; menu_view(&v); int bad = 0;
     for (int r = 0; r < v.n; r++) if (v.r[r].label && (strstr(v.r[r].label, "Report") || strstr(v.r[r].label, "Image fixes") || strstr(v.r[r].label, "HDR")
         || strstr(v.r[r].label, "graphics") || strstr(v.r[r].label, "Vignette") || strstr(v.r[r].label, "weather"))) bad = 1;
     CHECK(!bad, "More settings still shows a row that is not about frame gen"); g_page = 0; }
-  write_cfg("gfx_leve=0\n"); reset(); settings_load(); CHECK(g_set.gfx == 0, "gfx_leve=0 in an old config turned lighter graphics off");
 
   /* 3. save -> load keeps the choices */
   remove(CFG_PATH); reset(); settings_load();

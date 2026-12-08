@@ -43,18 +43,16 @@ static const int RES_VAL[] = {50, 55, 60, 65, 67};
 
 /* fg, res, fila, fps, c_menu, c_fg: the player's choices (res, c_menu, c_fg: indices). No sharpness: it only worked with
  * MihawkGen (removed), so the row and the nitidez key are gone.
- * Fixed in LILFORKgen: modo 6 (Lossless + Guard), preset Performance, fx = Guard switches of Performance, no motion blur,
- * gfx 0 (lighter graphics, applied by game patch). fluxo is not used. */
+ * Fixed in LILFORKgen: modo 6 (Lossless + Guard) and fx = the Guard switches of Performance, the only preset. */
 struct settings {
-  int fg, modo, res, fila, fps, c_menu, c_fg, fluxo, preset, gfx, fx, blur;
+  int fg, modo, res, fila, fps, c_menu, c_fg, fx;
 };
 #define FX_PERF 49u   /* Guard switches: subtitle + car zone + no check at all */
 /* defaults: queue 3 ("Smoother": steadier pacing, a little more delay), no FPS on screen */
-static struct settings g_set = {1, 6, 2, 3, 0, 0, 1, 0, 1, 0, FX_PERF, 0};
+static struct settings g_set = {1, 6, 2, 3, 0, 0, 1, FX_PERF};
 /* the only preset (shown in the menu) */
 struct preset { const char *name, *d1, *d2; };
 static const struct preset PERF = {"Performance", "Lightest: character + subtitle fix.", "Recommended for most players."};
-#define PRESET_PADRAO 1
 static int g_has_lsfg = 0;   /* 1 when the player's lossless.pack is loaded (/data/lfg/lossless.pack) */
 static char g_pack_msg[96] = "not loaded";   /* result of loading the pack (goes to the log) */
 static int lossless_ready(void) { return g_has_lsfg; }
@@ -105,7 +103,7 @@ static void settings_load(void) {
     }
     fclose(c);
   }
-  g_set.modo = 6; g_set.preset = PRESET_PADRAO; g_set.fx = (int)FX_PERF; g_set.blur = 0; g_set.gfx = 0;   /* fixed (see struct settings) */
+  g_set.modo = 6; g_set.fx = (int)FX_PERF;   /* fixed (see struct settings) */
   g_res_boot = g_set.res; g_saida_boot = g_saida;
   if (g_set.c_fg == g_set.c_menu) g_set.c_fg = (g_set.c_menu + 1) % NCOMBOS;
 }
@@ -209,7 +207,7 @@ static void ui_build(void) {
     case AV_BACK: h1 = "Back to the main page."; break;
     }
   }
-  { char d[64]; snprintf(d, sizeof d, "  %s", h1); ui_line(12, 6, d); snprintf(d, sizeof d, "  %s", h2); ui_line(13, 6, d); }
+  { char d[72]; snprintf(d, sizeof d, "  %s", h1); ui_line(12, 6, d); snprintf(d, sizeof d, "  %s", h2); ui_line(13, 6, d); }
   snprintf(g_h1, sizeof g_h1, "%s", h1); snprintf(g_h2, sizeof g_h2, "%s", h2);
   g_hwarn = g_page && g_sel == AV_RES && RES_VAL[g_set.res] <= 50;
   ui_line(14, 3, "  D-pad: select and change  ·  O: close");
@@ -228,7 +226,7 @@ static const char *combo_pretty(int i) {   /* "L1+R1+Right" -> "L1 + R1 + Right"
   for (; *p && n < 36; p++) { if (*p == '+') { o[n++] = ' '; o[n++] = '+'; o[n++] = ' '; } else o[n++] = *p; }
   o[n] = 0; return o;
 }
-static void menu_view(struct md_view *v) {
+static __attribute__((unused)) void menu_view(struct md_view *v) {
   int n = 0; static char val[4][48];
   #define ROW(...) v->r[n++] = (struct md_row){__VA_ARGS__}
   const char *msg = g_msg; while (*msg == ' ') msg++;
@@ -311,7 +309,8 @@ static void menu_change(int page, int sel, uint32_t pressed) {
   case AV_FILA: g_set.fila = g_set.fila == 2 ? 3 : 2; break;
   case AV_FPS: g_set.fps = !g_set.fps; break;
   case AV_NAT: { (void)d; g_saida = g_saida == 1080 ? 1440 : 1080; if (g_saida == 1440) g_nativo = 1; }   /* (LILFORKgen) only 1440p <-> 1080p */   /* (1440p) turns on with the mode table (native); 1080p is always native */
-    if (g_saida != g_saida_boot) snprintf(g_msg, sizeof g_msg, "  Output resolution applies after game restart"); break;
+    if (g_saida != g_saida_boot) snprintf(g_msg, sizeof g_msg, "  Output resolution applies after game restart");
+    break;
   case AV_CMENU: g_set.c_menu = (g_set.c_menu + NCOMBOS + d) % NCOMBOS;
     /* (v1.2.1) the on/off shortcut follows the menu shortcut's family: with L3+R3 for the menu, neither uses L1+R1 */
     if (COMBOS[g_set.c_menu].mask & BT_L3) g_set.c_fg = (COMBOS[g_set.c_menu].mask & BT_RIGHT) ? 8 : 7;
@@ -327,7 +326,7 @@ static uint64_t g_hold_menu_ms, g_hold_fg_ms, g_repeat_ms;
 static int g_combo_fired;
 static void notify(const char *);
 static uint32_t g_taps;   /* (0020) buttons seen by the controller hook since the last read (quick tap) */
-static void menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
+static __attribute__((unused)) void menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
   uint32_t cm = COMBOS[g_set.c_menu].mask, cf = COMBOS[g_set.c_fg].mask;
   uint32_t cm2 = (cm & BT_L1) ? (BT_L3 | BT_R3 | BT_RIGHT) : 0;   /* (v1.2.1) second menu shortcut, without L1+R1 */
   static int seen; if (!seen && b && log) { seen = 1; fprintf(log, "controller: buttons arriving (%#x)\n", b); }   /* diagnostics: menu that does not open */

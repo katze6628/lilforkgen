@@ -47,7 +47,7 @@ static int lpz_power_ok(void) {
   if (!g_pw_seen_ok) { if (++g_pw_bad0 >= 8) { g_pw_open = 0; g_pw_off = 1; } return 1; }   /* (0073) trava 1 */
   return 0;
 }
-static uint64_t lpz_power_false_alarm(void) {   /* (0073) guard 2: returns the bits that are now ignored */
+static __attribute__((unused)) uint64_t lpz_power_false_alarm(void) {   /* (0073) guard 2: returns the bits that are now ignored */
   uint64_t v[2]; if (g_pw_open != 3 || lpz_power_read(v)) return 0;
   if ((uint16_t)v[0] != 1000) { g_pw_open = 0; g_pw_off = 1; return 0; }
   uint64_t b = v[1] & LPZ_PW_MASK & ~g_pw_ign; g_pw_ign |= b;
