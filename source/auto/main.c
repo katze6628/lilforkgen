@@ -204,9 +204,9 @@ int main(void) {
   logf2("passo 3: abrindo a pagina (porta 7979)");
   { int wo = web_open(); char l3[64]; snprintf(l3, sizeof l3, "passo 3: pagina rc=%d", wo); logf2(l3); }
   logf2("passo 4: buscando o IP");
-  { char ip[32] = "", m[160]; for (int i = 0; i < 10 && !web_ip(ip, sizeof ip); i++) { heartbeat(); sleep(1); }   /* (a rede pode demorar no boot) */
+  { char ip[32] = "", m[160]; for (int i = 0; g_network && i < 10 && !web_ip(ip, sizeof ip); i++) { heartbeat(); sleep(1); }   /* (a rede pode demorar no boot) */
     { char l5[80]; snprintf(l5, sizeof l5, "passo 5: IP=%s, mandando a notificacao", ip[0] ? ip : "(nenhum)"); logf2(l5); }
-    if (ip[0]) snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game (settings: http://%s:%d)", ip, WEB_PORT); else snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game");   /* (0042) */
+    if (ip[0]) snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game (settings: http://%s:%d). Untested build, own risk", ip, WEB_PORT); else snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game. Untested build, own risk");   /* (0042); (fork) waarschuwing: vibe-coded */
     notify(m); }
 #if defined(LPZ_UPDATE_CHECK) && !defined(LPZ_OFFLINE)
   logf2("passo 6: consulta de versao");
