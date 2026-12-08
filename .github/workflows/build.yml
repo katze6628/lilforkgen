@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@v5
       - name: Allow the tests to write /data/lfg
         run: sudo mkdir -p /data/lfg && sudo chown -R "$USER" /data
+      - name: Software GPU for the block mask test (Mesa lavapipe, glslang)
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers glslang-tools libvulkan-dev
       - name: Run tests
         run: CC=gcc tests/run.sh
 
