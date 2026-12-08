@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Kuri - LPZ (derivative of LPZ Framegen by Lilpez, GPL-3.0-or-later)
-/* [unified] Cueva de codigo en el FINAL del .eh_frame del juego (RVA calculado en tiempo de ejecucion).
+/* [unified] Code cave at the END of the game's .eh_frame (RVA computed at runtime).
  *
- * Por que: las cuevas de .text (0x8F69300-0x8F6C000, ~11 KB) y el bss (0xE7C6000-0xE7C8000) son de VI-Patch: con todas sus
- * opciones (radio, freecam, gyro, ropa, Mandy...) no queda ningun hueco, y VI-Patch apaga su funcion si encuentra su cueva ocupada.
- * VI-Patch / PS Patch System no usan el .eh_frame del juego, asi que el codigo de LPZ vive ahi y no compite con nada de VI-Patch.
+ * Why: the .text caves (0x8F69300-0x8F6C000, ~11 KB) and the bss (0xE7C6000-0xE7C8000) belong to VI-Patch: with all its
+ * options (radio, freecam, gyro, clothing, Mandy...) no gap is left, and VI-Patch turns off its feature if it finds its cave taken.
+ * VI-Patch / PS Patch System do not use the game's .eh_frame, so our code lives there and competes with nothing from VI-Patch.
  *
- * Tecnica: la misma que PS Patch System (illusionyy, Apache-2.0; patch/patch_shellcore.c) y VI-Patch usan para SceShellCore:
- * kernel_mprotect(RWX) del modulo + codigo en el final de .eh_frame. El diseno del objeto dynlib sale de PS Patch System (shared/dynlib.h).
- * Coste: se pisan ~6 KB de datos de desenrollado (unwind) al final del .eh_frame; solo importan si el juego lanza/depura una excepcion C++.
+ * Technique: the same one PS Patch System (illusionyy, Apache-2.0; patch/patch_shellcore.c) and VI-Patch use for SceShellCore:
+ * kernel_mprotect(RWX) of the module + code at the end of .eh_frame. The dynlib object layout comes from PS Patch System (shared/dynlib.h).
+ * Cost: ~6 KB of unwind data at the end of .eh_frame are overwritten; they only matter if the game throws/debugs a C++ exception.
  *
- * boot3 (rutina del 3er buffer) y mihawk (blob) calculan la MISMA direccion: no hay que pasarla entre ellos.
+ * boot3 (3rd buffer routine) and the injector (blob) compute the SAME address: it does not have to be passed between them.
  */
 #pragma once
 #include <stdint.h>
@@ -19,15 +19,15 @@
 #include <sys/types.h>
 #include <ps5/kernel.h>
 
-#define EH_BASE_VA     0x400000ULL     /* eboot del juego */
+#define EH_BASE_VA     0x400000ULL     /* the game's eboot */
 #define EH_SPAN        0x1900u         /* 6400 B reservados */
-#define EH_CAVE3_OFF   0x0000u         /* rutina del 3er buffer: hasta 0x200 B */
-#define EH_CAVE3_MAX   0x0280u   /* (0069 LPZ) a rotina cresceu (registros seguintes): 0x200 -> 0x280 */
+#define EH_CAVE3_OFF   0x0000u         /* 3rd buffer routine: up to 0x200 B */
+#define EH_CAVE3_MAX   0x0280u   /* (0069 LPZ) the routine grew (following registrations): 0x200 -> 0x280 */
 #define EH_BLOB_OFF    0x0280u         /* blob de mihawk: hasta 0x1600 B */
-#define EH_BLOB_MAX    0x1680u         /* (0039 LPZ) ate o fim da area: o LPZ nao usa o espaco do wrapper de 120 Hz do Kuri */
-#define EH_F120_OFF    0x1800u         /* (Kuri) wrapper de sceVideoOutOpen 120 Hz: NAO usado no LPZ (o blob pode ocupar este espaco) */
+#define EH_BLOB_MAX    0x1680u         /* (0039 LPZ) up to the end of the area: we do not use the space of Kuri's 120 Hz wrapper */
+#define EH_F120_OFF    0x1800u         /* (Kuri) sceVideoOutOpen 120 Hz wrapper: NOT used here (the blob may take this space) */
 #define EH_F120_MAX    0x0080u
-#define EH_TAIL_KEEP   0x40u           /* se respeta el terminador y el ultimo trozo del .eh_frame */
+#define EH_TAIL_KEEP   0x40u           /* the terminator and the last chunk of .eh_frame are kept */
 #define EH_MIN_SIZE    0x10000u
 
 struct eh_obj {   /* dynlib_obj_t de PS5 (PS Patch System shared/dynlib.h) */
@@ -38,7 +38,7 @@ struct eh_obj {   /* dynlib_obj_t de PS5 (PS Patch System shared/dynlib.h) */
   unsigned long unknown4[5], dynsec, unknown5[6];
 };
 
-/* modulo principal (mapbase == 0x400000) de la lista de objetos del proceso: proc + 0x3e8 */
+/* main module (mapbase == 0x400000) from the process object list: proc + 0x3e8 */
 static int eh_main_obj(pid_t pid, struct eh_obj *o) {
   intptr_t kproc = kernel_get_proc(pid); unsigned long k = 0;
   if (!kproc || kernel_copyout(kproc + 0x3e8, &k, 8) < 0) return -1;
@@ -50,7 +50,7 @@ static int eh_main_obj(pid_t pid, struct eh_obj *o) {
   return -1;
 }
 
-/* VA del inicio de la cueva (16 alineado), o 0 si no se puede garantizar. No escribe nada. */
+/* VA of the start of the cave (16-aligned), or 0 if it cannot be guaranteed. Writes nothing. */
 static uint64_t eh_cave_base(pid_t pid, FILE *log) {
   struct eh_obj o; memset(&o, 0, sizeof o);
   if (eh_main_obj(pid, &o)) { if (log) fprintf(log, "eh-cave: main module not found\n"); return 0; }
@@ -66,7 +66,7 @@ static uint64_t eh_cave_base(pid_t pid, FILE *log) {
   return base;
 }
 
-/* RWX (7) sobre las paginas de 16 KB que cubren la cueva, igual que PS Patch System; confirma que quedo ejecutable. */
+/* RWX (7) on the 16 KB pages that cover the cave, like PS Patch System; confirms it stayed executable. */
 static int eh_make_exec(pid_t pid, uint64_t base, FILE *log) {
   intptr_t pg = (intptr_t)(base & ~0x3fffULL); size_t n = (size_t)(((base + EH_SPAN + 0x3fff) & ~0x3fffULL) - (uint64_t)pg);
   int rc = kernel_mprotect(pid, pg, n, 7);
@@ -75,7 +75,7 @@ static int eh_make_exec(pid_t pid, uint64_t base, FILE *log) {
   return (rc == 0 && prot >= 0 && (prot & 7) == 7) ? 0 : -1;
 }
 
-/* escribe y verifica (sin devolver la proteccion: tiene que seguir ejecutable) */
+/* writes and verifies (without restoring the protection: it has to stay executable) */
 static int eh_write(pid_t pid, uint64_t addr, const void *buf, size_t len) {
   static uint8_t chk[0x1800];
   if (len > sizeof chk) return -1;

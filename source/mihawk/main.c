@@ -27,7 +27,7 @@ static uint64_t g_blob_addr;
 #include "blob_bin.h"
 #include "blob_off.h"
 #include "font_bin.h"
-#include "overlay_k.h"   /* (0019) contador de FPS novo */
+#include "overlay_k.h"   /* (0019) new FPS counter */
 #include "overlay_k_1440.h"   /* (1440p) the same counter at 2/3 (overlay.comp -DOVS) */
 #include "overlay_k_1080.h"   /* (1080p) the same counter at 1/2 */
 #include "guard_k.h"     /* (0021) Guard with the HUD that changes at 60 FPS */
@@ -50,7 +50,7 @@ int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
 #define LPZ_VERSION "v1.2.1"
 #endif
 static void notify(const char *msg) {
-  char mv[300]; if (!strncmp(msg, "LILFORKgen", 10)) { snprintf(mv, sizeof mv, "LILFORKgen " LPZ_VERSION "%s", msg + 10); msg = mv; }   /* versao em toda notificacao */
+  char mv[300]; if (!strncmp(msg, "LILFORKgen", 10)) { snprintf(mv, sizeof mv, "LILFORKgen " LPZ_VERSION "%s", msg + 10); msg = mv; }   /* version in every notification */
   lpz_notify(msg);
 }
 /* (fix 0007) kernel panic when closing the game: every copy from/to game memory (loop, menu and web page) first checks
@@ -64,7 +64,7 @@ static void notify(const char *msg) {
 #define SZOMB 5           /* sys/proc.h: zumbi */
 #endif
 #ifndef SSTOP
-#define SSTOP 4           /* sys/proc.h: parado ou suspenso */
+#define SSTOP 4           /* sys/proc.h: stopped or suspended */
 #endif
 #ifndef P_STOPPED
 #define P_STOPPED (0x20000 | 0x40000 | 0x80000)   /* sys/proc.h: P_STOPPED_SIG | _TRACE | _SINGLE */
@@ -77,14 +77,14 @@ static int game_state(pid_t pid) {
   if (pid <= 0) return 0;
   static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
-  if (sysctl(mib, 4, &u, &sz, NULL, 0)) return errno == ESRCH ? 2 : 0;   /* sumiu: saindo; outro erro: nao bloqueia */
+  if (sysctl(mib, 4, &u, &sz, NULL, 0)) return errno == ESRCH ? 2 : 0;   /* gone: exiting; other error: does not block */
   if (sz < __builtin_offsetof(struct kinfo_proc, ki_stat) + 1) return 0;
   g_last_stat = u.ki.ki_stat; g_last_flag = u.ki.ki_flag;
   if ((u.ki.ki_flag & P_WEXIT) || u.ki.ki_stat == SZOMB) return 2;
   if (u.ki.ki_stat == SSTOP || (u.ki.ki_flag & P_STOPPED)) return 1;
   return 0;
 }
-static int game_blocked(pid_t pid) {   /* -1 = nao tocar agora */
+static int game_blocked(pid_t pid) {   /* -1 = do not touch now */
   if (pid == g_gone_pid) return 1;
   int st = game_state(pid);
   if (st == 2) { g_gone_pid = pid; return 1; }
@@ -126,11 +126,11 @@ static int game_gone(pid_t pid) {
 static pid_t find_game(void) {
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0}; size_t sz = 0; pid_t found = -1;
   if (sysctl(mib, 4, NULL, &sz, NULL, 0)) return -1;
-  sz += sz / 8;   /* folga: processos novos entre as duas chamadas */
+  sz += sz / 8;   /* headroom: new processes between the two calls */
   void *buf = malloc(sz); if (!buf) return -1;
   if (sysctl(mib, 4, buf, &sz, NULL, 0)) { free(buf); return -1; }   /* before, the buffer leaked on every attempt */
   for (char *p = buf, *end = (char *)buf + sz; p + sizeof(int) <= end;) { struct kinfo_proc *ki = (struct kinfo_proc *)p;
-    if (ki->ki_structsize <= 0 || p + ki->ki_structsize > end) break;   /* tamanho 0 ou cortado: antes era laco infinito / leitura fora */
+    if (ki->ki_structsize <= 0 || p + ki->ki_structsize > end) break;   /* size 0 or cut short: before this was an endless loop / out-of-bounds read */
     p += ki->ki_structsize;
     app_info_t ai; memset(&ai, 0, sizeof ai);
     if (!sceKernelGetAppInfo(ki->ki_pid, &ai) && !strcmp(ki->ki_comm, "eboot.bin") && strstr(ai.title_id, "38500")) { found = ki->ki_pid; break; } }
@@ -225,7 +225,7 @@ static uint32_t *emit_pass(uint32_t *at, int pi, uint64_t table, uint64_t mk, ui
   v[0] = kk->rsrc1; v[1] = kk->rsrc2;                  at = sh(at, 0xb848, 2, v);
   v[0] = 0; v[1] = 0; v[2] = (uint32_t)table;
   uint32_t n = 3;
-  if (p->mode == 1) {                                             /* captura: push = endereco da copia */
+  if (p->mode == 1) {                                             /* capture: push = address of the copy */
     int first = 0; while (MP_PASSES[first].mode != 1) first++;
     int which = pi == first ? 0 : 1;
     uint64_t a = img_addr(which ? MP_IMG_SNAP1 : MP_IMG_SNAP0);
@@ -369,15 +369,15 @@ static void menu_present(pid_t pid, FILE *f, struct mh_state *s, uint64_t now_ms
 /* FPS counter: measures over the last second and reads /data/lfg/config.txt (fps_na_tela=0|1) */
 static uint64_t g_lc, g_lg, g_lt;
 static uint64_t g_tr_bad;          /* (LILFORKgen) declared here: the FPS counter shows the late frames */
-static uint64_t g_tr_bad_seen;     /* tropecos ja mostrados no contador */
+static uint64_t g_tr_bad_seen;     /* late frames already shown on the counter */
 static uint64_t g_min_ticks, g_min_on;   /* (0019) per-frame minimum: value and what is on in the game */
 static void ov_update(pid_t pid, struct mh_state *s) {
   struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
   uint64_t now = (uint64_t)ts.tv_sec * 1000000ULL + (uint64_t)ts.tv_nsec / 1000ULL;
-  uint32_t on = (uint32_t)g_set.fps | (g_set.fps && g_hdr ? 2u : 0u);   /* (0019) bit 1: HDR, cores mais baixas */
+  uint32_t on = (uint32_t)g_set.fps | (g_set.fps && g_hdr ? 2u : 0u);   /* (0019) bit 1: HDR, lower colours */
   if (g_lt && now > g_lt) {
     double dt = (now - g_lt) / 1e6;
-    /* mesma ordem da struct: ov_on, ov_real10, ov_tela10 */
+    /* same order as the struct: ov_on, ov_real10, ov_tela10 */
 #ifdef LPZ_STABLE
     /* (LILFORKgen) small number = late frames since the last read (~1 s): 0.0 = smooth. The game's FPS is always 30,
      * so its place shows what matters for stability. trip_sample counts every delivery that did not become 2 flips. */
@@ -426,7 +426,7 @@ static void pace_report(FILE *f, struct mh_state *s) {
 }
 /* continuous late frame counter: a game delivery that did not become exactly 2 flips on screen (with the frame gen on,
  * each game frame = generated + real; 3 + 1 = one frame 50 ms and the next 16.7 ms). Report every 30 s. */
-static uint32_t g_tr_last; static uint64_t g_tr_n;   /* g_tr_bad: la em cima */
+static uint32_t g_tr_last; static uint64_t g_tr_n;   /* g_tr_bad: further up */
 /* detail of each late frame (to find the cause): up to 40 lines per 30 s report, in /data/lfg/tropecos.txt
  *   jogo_ms  = interval between this game delivery and the previous one (33.3 = normal; larger = the game itself was late)
  *   antes_ms = the interval of the previous delivery;  trocas = flips on screen between the two (2 = right)
@@ -543,7 +543,7 @@ static const char *g_why = "";   /* (0042) short reason for the stop notificatio
 static void ext_max(const struct lp_pipe *p, uint32_t *w, uint32_t *h) {
   int p60 = p == &LH50 || p == &LG50 || p == &MG;
   *w = p == &MG1440 ? 2560u : p == &MG1080 ? 1920u : p60 ? 2304u : 2580u; *h = p == &MG1440 ? 1440u : p == &MG1080 ? 1080u : p60 ? 1296u : 1452u;
-  if (p == &LG50 && lp_out_1440()) { *w = 2560u; *h = 1440u; } else if (p == &LG50 && lp_out_1080()) { *w = 1920u; *h = 1080u; }   /* (06/12) Lossless + Guard na saida menor */   /* (1080p) the native scene up to 1920x1080 */
+  if (p == &LG50 && lp_out_1440()) { *w = 2560u; *h = 1440u; } else if (p == &LG50 && lp_out_1080()) { *w = 1920u; *h = 1080u; }   /* (06/12) Lossless + Guard at the smaller output */   /* (1080p) the native scene up to 1920x1080 */
 }
 static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
   g_va = s->va; g_lp = LP_PIPES[s->pipe_kind - 1];
@@ -575,7 +575,7 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
   for (uint32_t i = 0; i < g_lp->npasses; i++) if (lp_is_ov(&g_lp->passes[i])) { g_ovk = g_lp->passes[i].k; break; }
   if (g_ovk >= 0) {
     uint64_t a = (g_lp->off_ui + 4096 + FONT_LEN + 255) & ~255ULL, lim = g_lp->off_images;
-    if (s->pipe_kind == 9 && lim > MH_OFF_DBL) lim = MH_OFF_DBL;                   /* MihawkGen: as listas duplas ficam ali */
+    if (s->pipe_kind == 9 && lim > MH_OFF_DBL) lim = MH_OFF_DBL;                   /* MihawkGen: the double lists are there */
     if (a + ovk_len > lim) { a = ((uint64_t)g_lp->code_len + 255) & ~255ULL; lim = g_lp->off_tables; }
     if (a + ovk_len <= lim) {
       const uint32_t *oc = OVK_SEL(CODE); const uint16_t *oh = OVK_SEL(HI);
@@ -824,7 +824,7 @@ static int ext_scan(pid_t pid, FILE *f) {
   for (int j = 0; j < nc; j++) if (c[j].fmt == 22 && best[0] >= 0 && c[j].w == c[best[0]].w && c[j].h == c[best[0]].h)
     if (best[1] < 0 || c[j].n > c[best[1]].n) best[1] = j;
   if (stick1 >= 0 && best[0] >= 0 && c[stick1].w == c[best[0]].w && c[stick1].h == c[best[0]].h) best[1] = stick1;
-  for (int j = 0; j < nc; j++) if (c[j].fmt == 22 && c[j].base == DP_KNOWN && c[j].n >= 3 && best[0] >= 0 && c[j].w == c[best[0]].w && c[j].h == c[best[0]].h) best[1] = j;   /* a conhecida primeiro */
+  for (int j = 0; j < nc; j++) if (c[j].fmt == 22 && c[j].base == DP_KNOWN && c[j].n >= 3 && best[0] >= 0 && c[j].w == c[best[0]].w && c[j].h == c[best[0]].h) best[1] = j;   /* the known one first */
   for (int j = 0; j < nc; j++) if (g_dp_good && c[j].fmt == 22 && c[j].base == g_dp_good && c[j].n >= 3 && best[0] >= 0 && c[j].w == c[best[0]].w && c[j].h == c[best[0]].h) best[1] = j;
   int alt = -1;   /* the other candidate (the GPU counts the content of both; the injector keeps the one that has it) */
   for (int j = 0; j < nc; j++) if (c[j].fmt == 22 && best[1] >= 0 && j != best[1] && c[j].base != c[best[1]].base && c[j].n >= 20 && c[j].w == c[best[1]].w && c[j].h == c[best[1]].h)
@@ -954,7 +954,7 @@ static void gpu_time_sample(pid_t pid, struct mh_state *s) {
 }
 static void gpu_time_report(FILE *f) {
   if (!g_ts_n) return;
-  /* relogio: assume 100 MHz; confere pelo intervalo entre quadros (deveria dar ~33,3 ms) */
+  /* clock: assumes 100 MHz; checked against the interval between frames (should be ~33.3 ms) */
   double per = g_ts_per_n ? (double)g_ts_per_sum / g_ts_per_n / 100000.0 : 0;
   fprintf(f, "GPU our list: avg %.2f ms, max %.2f ms, vector part (+counter) %.2f ms (%lu frames; frame interval %.1f ms at 100 MHz)\n",
           g_ts_sum / (double)g_ts_n / 100000.0, g_ts_max / 100000.0, g_ts_cmp_sum / (double)g_ts_n / 100000.0, g_ts_n, per);
@@ -1053,7 +1053,7 @@ int main(void) {
   g_diag.prev_end = prev_end;   /* (0011) */
   if (prev_end >= 0) fprintf(f, "previous load: %s (log in LFG_LOG_prev.txt)\n", prev_end ? "ended normally" : "ended early (crash, kernel panic, rest mode or console turned off)");
 #ifdef NO_LSFG
-  { char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, 0); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why); }   /* Lossless do proprio jogador */
+  { char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, 0); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why); }   /* the player's own Lossless */
 #endif
   settings_load(); player_id_load();
   if (!access(MODE_GUARD, F_OK)) {                     /* the last mode setup did not reach 15 s: it crashed */
@@ -1102,7 +1102,7 @@ int main(void) {
         char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, (uint32_t)r); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why);
         fprintf(f, "Lossless pack for %dp: %s\n", r, g_pack_msg); }
       if (!lp_out_ok(want_kind())) {   /* (6cfa5c0, only the mode part) saved mode without a pipe at this output */
-        fprintf(f, "mode %d has no %dp pipe: lossless.pack has no part for this output\n", g_set.modo, r); g_has_lsfg = 0; }   /* (LILFORKgen) sem MihawkGen: recusa */
+        fprintf(f, "mode %d has no %dp pipe: lossless.pack has no part for this output\n", g_set.modo, r); g_has_lsfg = 0; }   /* (LILFORKgen) no MihawkGen: refused */
       uint32_t mt[2] = {0, 0};   /* native boot3: the video mode table constant {3840,2160} became the output size */
       g_native = !kernel_proc_copyout(pid, BASE + 0x9aaacc0, mt, 8) && mt[0] == ow && mt[1] == oh;
       fprintf(f, "video mode table: %ux%u (%s)\n", mt[0], mt[1], g_native ? "native: HUD and post at output size" : "4K display: HUD and post at 4K");
@@ -1173,7 +1173,7 @@ int main(void) {
    * got through, the generated frame did not fit in the 2 refreshes (queue 1 flip/delivery) and the image stuttered (ghosting, "stuck").
    * In v1.3.1 the minimum held at most 34 ms per session; in v1.3.3, 27 to 174 s. A game locked at 30 delivers at ~33.3 ms
    * (32.6 at least in good logs): 32.5 only catches the unlocked game */
-  g_min_ticks = s.fn_usleep && access("/data/lfg/sem_piso", F_OK) ? (uint64_t)(32.5 * 1000.0 * g_tsc_mhz) : 0;   /* ligado pelo ov_update */
+  g_min_ticks = s.fn_usleep && access("/data/lfg/sem_piso", F_OK) ? (uint64_t)(32.5 * 1000.0 * g_tsc_mhz) : 0;   /* turned on by ov_update */
   fprintf(f, "minimum time per game frame: %s (clock %.1f MHz)\n", g_min_ticks ? "32.5 ms while frame gen is generating" : "off (/data/lfg/sem_piso)", g_tsc_mhz);
   /* extra frame: only with the 4th buffer (Private boot3). Running screen balance in units of 1 refresh (16.67 ms) */
   s.gen_idx2 = -1;
@@ -1238,7 +1238,7 @@ int main(void) {
   g_disp_fmt = s.fmt == 24 ? 50u : 56u;
   g_hdr = s.fmt == 24; g_hdr_now = g_hdr; g_hdr_novec = g_hdr;
   { int reg = -1; FILE *tr = fopen("/data/lfg/tela_reg", "r"); if (tr) { if (fscanf(tr, "%d", &reg) != 1) reg = -1; fclose(tr); }
-    FILE *th = fopen("/data/lfg/tela_hdr", "w"); if (th) { fprintf(th, "%d %d\n", g_hdr, reg); fclose(th); } }   /* (06/12) HDR visto + opcao do PS5 */   /* (06/12) boot3 reads it at the next launch */   /* (0044) HDR comeca sem vetores */
+    FILE *th = fopen("/data/lfg/tela_hdr", "w"); if (th) { fprintf(th, "%d %d\n", g_hdr, reg); fclose(th); } }   /* (06/12) HDR seen + PS5 option */   /* (06/12) boot3 reads it at the next launch */   /* (0044) HDR starts without vectors */
   if (g_hdr && access("/data/lfg/hdr_avisado", F_OK)) {   /* (0013) once per console */
     FILE *ha = fopen("/data/lfg/hdr_avisado", "w"); if (ha) fclose(ha);
     }   /* (0041) no "experimental" notification: HDR is a normal mode (Performance only: the game gives no vectors in HDR, 0044) */
@@ -1327,8 +1327,8 @@ int main(void) {
         if (st == 2) g_gone_pid = pid; else if (st == 1) continue; else g_game_paused = 0;
       }
       if (g_web < 0 && t % 2 == 0 && !g_game_paused) web_open();       /* (the launcher releases the port when it starts the injector) */
-      for (int q = 0; q < 100; q++) {                /* controle: 100 leituras por segundo */
-        if (g_web >= 0) web_poll(10); else usleep(10000);   /* espera atendendo a pagina */
+      for (int q = 0; q < 100; q++) {                /* controller: 100 reads per second */
+        if (g_web >= 0) web_poll(10); else usleep(10000);   /* waits while serving the page */
         if (g_gone_pid == pid) break;                 /* (0007) the game is closing: do not touch it any more */
         /* (0072) the PS5 is going into rest mode (1st notice, ~130 ms before freezing the game): pauses our lists on the GPU and
          * stays; on wake-up (game running and system normal again) it turns back on by itself, without restarting the game */
@@ -1381,7 +1381,7 @@ int main(void) {
                                      : "LILFORKgen: a 60 FPS game patch is on. Turn it off - LILFORKgen already makes it 60 FPS"); } }
           last_fast = s.fast_n; } }
       { static int32_t last_fix; if (s.rate_fix != last_fix) { fprintf(f, "t=%d the game went back to 30 Hz: 60 Hz again (%d times)\n", t, s.rate_fix); last_fix = s.rate_fix; } }
-      if (t % 5 == 2) enforce_needs(pid, f, s.calls);   /* outro patch mexeu em resolucao / motion blur? devolve */
+      if (t % 5 == 2) enforce_needs(pid, f, s.calls);   /* another patch changed resolution / motion blur? restore */
       if (g_rb_hold && t % 5 == 4 && s.stage == 5) {   /* (1440p) rebuild failed or no valid textures: try again */
         if (g_native && (!g_ext_addr[0] || !g_ext_addr[1])) ext_scan(pid, f);
         int r = lsfg_rebuild(pid, f, &s); fprintf(f, "t=%d rebuild again: ok=%d\n", t, r); }
@@ -1393,7 +1393,7 @@ int main(void) {
         if (fm != last_fm) { fprintf(f, "t=%d display flip: game mode=%u (%s), force vsync=%u\n", t, fm, fm == 1 ? "vsync" : (fm == 2 || fm == 3 || fm == 6) ? "NO vsync: tearing" : "other", fv); last_fm = fm; }
       }
       RD(); ov_update(pid, &s);
-      if (s.stage == 5 && want_kind() != s.pipe_kind && !g_menu_open && !lp_out_ok(want_kind())) {   /* (1440p) modo sem pipe nessa saida */
+      if (s.stage == 5 && want_kind() != s.pipe_kind && !g_menu_open && !lp_out_ok(want_kind())) {   /* (1440p) mode without a pipe at this output */
         static const int K2M0[] = {0, 1, 1, 1, 2, 4, 3, 5, 6, 7};
         fprintf(f, "mode %u has no pipe for output %ux%u: keeping mode %u\n", want_kind(), g_out_w, g_out_h, s.pipe_kind);
         g_set.modo = s.pipe_kind <= 9 ? K2M0[s.pipe_kind] : 7;
@@ -1425,7 +1425,7 @@ int main(void) {
         if (nv != g_hdr_novec) { g_hdr_novec = nv; apply_live(pid); ui_push(pid); g_ov_dirty = 1;
           fprintf(f, "t=%d HDR: game vectors %s (%s, %ux%u)\n", t, nv ? "OFF" : "on",
                   prov ? "temporary loading texture" : arq ? "file hdr_com_vetores" : "HDR default", g_ext_w[0], g_ext_h[0]); } }
-      if (g_hdr) { FILE *hg = fopen("/data/lfg/hdr_sem_guard", "rb"); int on = hg == NULL; if (hg) fclose(hg);   /* arquivo presente: gerador puro em HDR */
+      if (g_hdr) { FILE *hg = fopen("/data/lfg/hdr_sem_guard", "rb"); int on = hg == NULL; if (hg) fclose(hg);   /* file present: plain generator in HDR */
         if (on != g_hdr_guard) { g_hdr_guard = on; apply_live(pid); ui_push(pid); fprintf(f, "t=%d HDR: Guard %s (file hdr_sem_guard)\n", t, on ? "on" : "stopped"); } }
       if (t == 20 || (t > 0 && t % 120 == 0)) space_report(f, &s);
       if (g_vg_hold && s.stage == 5 && (g_vg_early || t % 5 == 0) && s.pipe_kind >= 1 && s.pipe_kind <= LP_NPIPES && LP_PIPES[s.pipe_kind - 1]->need_ext) {
@@ -1435,7 +1435,7 @@ int main(void) {
           static int live, full, logt = -100, last_ok = -1;
           uint32_t nz, chg, nz2 = 0, chg2 = 0;
           int ok = dp_probe(pid, 0, g_ext_addr[1], g_ext_w[1], g_ext_h[1], &nz, &chg), tot = ok * 64;
-          int ok2 = g_ext_addr[6] ? dp_probe(pid, 1, g_ext_addr[6], g_ext_w[6], g_ext_h[6], &nz2, &chg2) : 0;   /* a outra candidata */
+          int ok2 = g_ext_addr[6] ? dp_probe(pid, 1, g_ext_addr[6], g_ext_w[6], g_ext_h[6], &nz2, &chg2) : 0;   /* the other candidate */
           (void)ok2;
           if (nz2 > nz) { nz = nz2; chg = chg2; }
           int has = ok && nz * 5 >= (uint32_t)tot;              /* >= 20% of the samples with content (the same cut as the GPU counter) */

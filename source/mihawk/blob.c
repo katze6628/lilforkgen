@@ -50,7 +50,7 @@ static __attribute__((noinline)) void mh_snapshot(struct mh_state *s, int idx) {
 }
 static __attribute__((noinline)) int mh_live(struct mh_state *s, struct agc_cb *cb, int idx, int handle, int solo, int dbl) {
   if (idx < 0 || idx > 1) { s->skip_idx++; return 0; }
-  { const uint64_t *a = (const uint64_t *)s->ui; uint64_t *b = (uint64_t *)(s->va + s->off_ui);   /* texto do menu */
+  { const uint64_t *a = (const uint64_t *)s->ui; uint64_t *b = (uint64_t *)(s->va + s->off_ui);   /* menu text */
     for (uint32_t i = 0; i < (MH_UI_BYTES + 7) / 8; i++) b[i] = a[i]; }
   uint32_t nv = s->nvar ? s->nvar : 1;
   uint32_t slot = solo ? s->solo0 + (uint32_t)idx : (uint32_t)idx * nv + s->hist % nv;
@@ -228,11 +228,11 @@ void *mh_flip(void *dcb, int handle, int idx, unsigned mode, int64_t arg) {
           if (late && s->gen_idx2 >= 0 && idx >= 0 && idx <= 1 && s->dbl_words[idx] && mh_live(s, (struct agc_cb *)dcb, idx, handle, 0, 1)) {
             dup = 0;
             s->gen_frames += 2; s->dbl_frames++; s->dbl_acc -= (int64_t)s->dbl_ticks;
-            ((fn_setflip_t)s->fn_setflip)(dcb, handle, s->gen_idx, mode, arg);    /* t = 1/3 no 3o buffer */
-            ((fn_setflip_t)s->fn_setflip)(dcb, handle, s->gen_idx2, mode, arg);   /* t = 2/3 no 4o buffer */
+            ((fn_setflip_t)s->fn_setflip)(dcb, handle, s->gen_idx, mode, arg);    /* t = 1/3 in the 3rd buffer */
+            ((fn_setflip_t)s->fn_setflip)(dcb, handle, s->gen_idx2, mode, arg);   /* t = 2/3 in the 4th buffer */
           } else if (mh_live(s, (struct agc_cb *)dcb, idx, handle, 0, 0)) {
             s->gen_frames++; dup = 0;
-            ((fn_setflip_t)s->fn_setflip)(dcb, handle, s->gen_idx, mode, arg);   /* quadro gerado no 3o buffer */
+            ((fn_setflip_t)s->fn_setflip)(dcb, handle, s->gen_idx, mode, arg);   /* generated frame in the 3rd buffer */
           }
         } else if (!s->rest_hold && mh_live(s, (struct agc_cb *)dcb, idx, handle, 1, 0)) s->solo_frames++;
         /* 30/11: the output always stays at 60 Hz. Without a generated frame this frame (frame gen off, loading, paused)

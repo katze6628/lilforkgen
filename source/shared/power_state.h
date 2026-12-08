@@ -27,7 +27,7 @@ static void lpz_power_open(FILE *log) {
  * (2) lpz_power_false_alarm(): the injector calls it when the game did NOT freeze 3 s after the notice; the bits on at that
  * moment are ignored from then on (and, if the state is not 1000, the whole signal is turned off). */
 #define LPZ_PW_MASK (UINT64_C(0x200000) | UINT64_C(0x80000) | UINT64_C(0x40000) | UINT64_C(0x400) | UINT64_C(0x200) | UINT64_C(0x100))
-static uint64_t g_pw_ign, g_pw_last[2]; static int g_pw_seen_ok, g_pw_bad0, g_pw_off;   /* g_pw_off: 1 = desligado por leitura estranha */
+static uint64_t g_pw_ign, g_pw_last[2]; static int g_pw_seen_ok, g_pw_bad0, g_pw_off;   /* g_pw_off: 1 = turned off because of a strange read */
 static int lpz_power_read(uint64_t v[2]) {
   for (int i = 0; i < 2; i++) {
     v[i] = 0; int rc = sceKernelPollEventFlag(g_pw_ef[i], UINT64_MAX, 2u, &v[i]);

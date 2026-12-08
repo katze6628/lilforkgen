@@ -25,11 +25,11 @@ struct mh_state {
   int32_t stage, req_stop, mode, after_stop;
   int32_t rc_alloc, rc_map, rc_submit, rc_munmap, rc_release, fmt;
   int64_t phys; uint64_t va;
-  uint32_t slot_words[8], last_words;    /* palavras de cada lista (slot) */
+  uint32_t slot_words[8], last_words;    /* words of each list (slot) */
   uint32_t snap_idx, pad;
-  uint64_t fn_mmap, stg;                 /* area de passagem (memoria comum, 1 MiB) */
+  uint64_t fn_mmap, stg;                 /* staging area (common memory, 1 MiB) */
   int32_t rc_stg, rc_stg_unmap;
-  uint64_t copy_off, copy_len;           /* pedido: copiar stg[0..len) para va+off */
+  uint64_t copy_off, copy_len;           /* request: copy stg[0..len) to va+off */
   uint32_t copy_seq, copy_done;
   int32_t gen_idx, wait_rc;              /* index of the 3rd display buffer */
   uint64_t fn_wait, skip_wait;           /* sceAgcDriverWaitUntilSafeForRendering */
@@ -39,7 +39,7 @@ struct mh_state {
   uint64_t min_ticks, rel_tsc; uint32_t fast_n, rate_hooked;   /* (0020) fast_n: half ms held only by the minimum; rate_hooked: rate hook active */   /* rel_tsc: when the previous frame was released */
   /* FPS counter on screen */
   uint32_t ov_on, ov_real10, ov_tela10, pad6;
-  uint32_t slot_ov[8][3];                /* [slot][overlay j]: posicao (palavras) dos 3 parametros */
+  uint32_t slot_ov[8][3];                /* [slot][overlay j]: position (words) of the 3 parameters */
   /* pacing diagnostics: per flip call, rdtsc + sceVideoOutGetFlipStatus */
   uint64_t fn_flipstatus; uint32_t ring_i, pad7;
   /* queue limiter (latency): before the frame, wait until pending <= fila_max (0 = off) */
@@ -49,7 +49,7 @@ struct mh_state {
   uint64_t fn_padread; uint32_t pad_buttons, pad_seq, pad_or, menu_open, pad_masked, pad_rc;
   uint8_t pad_sticks[4];
   /* menu: frame gen on/off, combinations the game does not see, sharpness, menu text */
-  int32_t fg_on, rate_mode;              /* rate_mode: 0 = nao mexido, 1 = 60 Hz, 2 = 30 Hz */
+  int32_t fg_on, rate_mode;              /* rate_mode: 0 = untouched, 1 = 60 Hz, 2 = 30 Hz */
   uint32_t mask_c1, mask_c2;             /* combinations (3 buttons): with all pressed the game gets an idle controller */
   uint32_t slot_rc[8], rc_scale;         /* RCAS: push position in each slot and value (float) */
   /* lists: live = slot k * nvar + (hist % nvar); "game only" = solo0 + k; snapshot = slot 2 */
@@ -88,6 +88,6 @@ struct mh_state {
 };
 #define MH_STG_SIZE 0x100000ULL
 #define MH_DBL_SLOT 0x10000ULL
-#define MH_OFF_DBL 0x100000ULL           /* listas duplas (2 x 64 KB) */
+#define MH_OFF_DBL 0x100000ULL           /* double lists (2 x 64 KB) */
 #define MH_OFF_DBL_TABLES 0x120000ULL    /* tables of the passes that write to the 4th buffer */
 _Static_assert(sizeof(struct mh_state) <= 0xF00, "estado grande demais");

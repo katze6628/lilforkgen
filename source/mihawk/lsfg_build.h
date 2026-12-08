@@ -140,18 +140,18 @@ static int lp_is_disp_img(int ref) {
   return 0;
 }
 static void lp_image_desc(uint32_t *d, int ref, int k) {
-  if (ref == -1) tdesc(d, g_game[1 - k], g_out_w, g_out_h, 1, g_disp_fmt, 27);       /* quadro anterior */
-  else if (ref == -2) tdesc(d, g_game[k], g_out_w, g_out_h, 1, g_disp_fmt, 27);      /* quadro atual */
-  else if (ref == -3) tdesc(d, g_dbl_tbl ? g_gen2 : g_gen, g_out_w, g_out_h, 1, g_disp_fmt, 27);   /* 3o buffer (quadro gerado); 4o nas tabelas da lista dupla */
+  if (ref == -1) tdesc(d, g_game[1 - k], g_out_w, g_out_h, 1, g_disp_fmt, 27);       /* previous frame */
+  else if (ref == -2) tdesc(d, g_game[k], g_out_w, g_out_h, 1, g_disp_fmt, 27);      /* current frame */
+  else if (ref == -3) tdesc(d, g_dbl_tbl ? g_gen2 : g_gen, g_out_w, g_out_h, 1, g_disp_fmt, 27);   /* 3rd buffer (generated frame); 4th in the double list tables */
   else if (ref <= -20 && ref > -20 - NEXT) {
     int e = -20 - ref;
     if (g_ext_addr[e]) { for (int j = 0; j < 8; j++) d[j] = g_ext_desc[e][j]; }   /* the game's own descriptor (with the compression) */
     else { const struct lp_image *im = &g_lp->images[g_lp->null_img]; tdesc(d, lp_img_addr(g_lp->null_img), im->w, im->h, 1, 20, im->sw); }
   }
-  else { const struct lp_image *im = &g_lp->images[ref]; uint32_t ly = im->fmt >> 16;   /* camadas nos bits altos do formato */
+  else { const struct lp_image *im = &g_lp->images[ref]; uint32_t ly = im->fmt >> 16;   /* layers in the high bits of the format */
          uint32_t fmt = im->fmt & 0xffffu;
          if (g_hdr && fmt == 56) {          /* HDR: our colour images are 10 bits like the display buffers */
-           int cap = 0; for (int j = 0; j < 8; j++) if (g_lp->cap_img[j] && g_lp->cap_img[j] == ref) cap = 1;   /* capturas: 8 bits (lidas no PC) */
+           int cap = 0; for (int j = 0; j < 8; j++) if (g_lp->cap_img[j] && g_lp->cap_img[j] == ref) cap = 1;   /* captures: 8 bits (read on a PC) */
            if (!cap && lp_is_disp_img(ref)) fmt = g_disp_fmt;
          }
          tdesc(d, lp_img_addr(ref), im->w, im->h, ly ? ly : 1, fmt, im->sw); }
@@ -189,7 +189,7 @@ static void lp_build_table(uint32_t *t, const struct lp_pass *p, int k) {
     if ((pass == 0) != (LP_ALIGN(ty) == first)) continue;
     if (ty == 'T' || ty == 'I' || ty == 'S') at = (at + 31) & ~31u;
     uint32_t *d = t + at / 4;
-    if (ty == 'U') {                                    /* constantes do LSFG (48 bytes cada) */
+    if (ty == 'U') {                                    /* LSFG constants (48 bytes each) */
       uint64_t a = g_va + g_lp->off_const + (uint64_t)(-100 - ref) * 48;
       d[0] = (uint32_t)a; d[1] = (uint32_t)(a >> 32) & 0xffff; d[2] = 48; d[3] = 0x31016facu; at += 16;
     } else if (ty == 'B') {                             /* buffer: the menu's (text + font) or one of our images used raw */
@@ -211,7 +211,7 @@ static void lp_build_table(uint32_t *t, const struct lp_pass *p, int k) {
 }
 static uint32_t *lp_emit(uint32_t *at, const struct lp_pass *p, uint64_t table, uint64_t mk, uint32_t val, const uint32_t *push, int npush) {
   struct lp_kernel ko; const struct lp_kernel *kk = &g_lp->kernels[p->k];
-  if (g_ovk >= 0 && p->k == (uint32_t)g_ovk) { ko = *kk; ko.off = (uint32_t)g_ovk_off; ko.rsrc1 = OVK_SEL(R1); ko.rsrc2 = OVK_SEL(R2); kk = &ko; }   /* (0019) contador novo */
+  if (g_ovk >= 0 && p->k == (uint32_t)g_ovk) { ko = *kk; ko.off = (uint32_t)g_ovk_off; ko.rsrc1 = OVK_SEL(R1); ko.rsrc2 = OVK_SEL(R2); kk = &ko; }   /* (0019) new counter */
   else if (g_gdk >= 0 && p->k == (uint32_t)g_gdk) { ko = *kk; ko.off = (uint32_t)g_gdk_off; ko.rsrc1 = GDK_SEL(R1); ko.rsrc2 = GDK_SEL(R2); kk = &ko; }   /* (0021) Guard novo */
   uint64_t cva = g_va + kk->off;                         /* code at the start of the allocation */
   uint32_t v[16];
@@ -256,7 +256,7 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
   uint64_t save = mk + 0x100;                          /* the game's COMPUTE_TMPRING_SIZE (saved and restored) */
   if (g_lp->scr_wave && !solo) {
     at[0] = 0xc0044000u; at[1] = 0u | (5u << 8) | (1u << 20); at[2] = 0xb860u >> 2; at[3] = 0;
-    at[4] = (uint32_t)save; at[5] = (uint32_t)(save >> 32); at += 6;            /* COPY_DATA registrador -> memoria */
+    at[4] = (uint32_t)save; at[5] = (uint32_t)(save >> 32); at += 6;            /* COPY_DATA register -> memory */
     v[0] = g_lp->scr_waves | ((g_lp->scr_wave >> 10) << 12); at = sh(at, 0xb860, 1, v);
   }
   *ovn = 0; cap[0] = cap[1] = 0; int ts_mid = 0;
@@ -279,7 +279,7 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
     if (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + h) continue;
     uint64_t table = g_va + g_lp->off_tables + ((uint64_t)(k * LP_NVAR + h) * g_lp->npasses + i) * (uint64_t)g_lp->table_sz;
     static const uint32_t zero3[3] = {0, 0, 0};
-    int npush = (int)g_lp->kernels[p->k].npush;           /* overlay: 3 push (valores entram a cada quadro) */
+    int npush = (int)g_lp->kernels[p->k].npush;           /* overlay: 3 pushes (values go in every frame) */
     if (!solo && !ts_mid && p->push[0] == 0xEEEE0001u) { at = gpu_ts(at, mk + 0x208); ts_mid = 1; }   /* time: start of the part with vectors */
     /* per-pass profile (30/11): GPU clock at the start of each pass from the part with vectors on (mk + 0x300...) */
     if (!solo && ts_mid && !p->cap && g_prof_n < 24) {
@@ -294,13 +294,13 @@ static uint32_t lp_build_stream(uint32_t *w, int k, int h, int solo, uint32_t *o
       uint32_t v = p->push[j]; pext[j] = v == 0xEEEE0001u ? g_ext_w[0] : v == 0xEEEE0002u ? g_ext_h[0] : v;
     }
     if (npush == 2 && (p->push[0] & 0xffff0000u) == 0xEEEE0000u) { at = lp_emit(at, p, table, mk, val++, pext, npush); continue; }
-    pext[0] = p->push[0] ? p->push[0] : 2560; pext[1] = p->push[1] ? p->push[1] : 1440;   /* push fixo do passe */
+    pext[0] = p->push[0] ? p->push[0] : 2560; pext[1] = p->push[1] ? p->push[1] : 1440;   /* fixed push of the pass */
     if (npush == 2 && p->ref[0] <= -20 && p->ref[0] >= -21 && !(p->push[0] & 0x80000000u)) {   /* bit 31: push fixo (gravacao) */ int e = -20 - p->ref[0]; if (g_ext_w[e]) { pext[0] = g_ext_w[e]; pext[1] = g_ext_h[e]; } }
     at = lp_emit(at, p, table, mk, val++, npush == 6 ? p->push : npush == 2 ? pext : zero3, npush);   /* boxcopy: 6 push fixos */
     if (p->cap) cap[1] = (uint32_t)(at - w) - cap[0];
     if (npush == 3 && *ovn < 3) ov[(*ovn)++] = (uint32_t)(g_push_at - w);
   }
-  if (!solo) at = gpu_ts(at, mk + 0x210);              /* tempo: fim da nossa lista */
+  if (!solo) at = gpu_ts(at, mk + 0x210);              /* time: end of our list */
   if (g_lp->scr_wave && !solo) {                       /* LOAD_SH_REG: restores the game's value */
     at[0] = 0xc0035f00u; at[1] = (uint32_t)save; at[2] = (uint32_t)(save >> 32); at[3] = (0xb860u - 0xb000u) >> 2; at[4] = 1; at += 5;
   }
@@ -317,8 +317,8 @@ static int lp_binds(const struct lp_pass *p, int ref) { for (int j = 0; j < p->n
 static int lp_t_slot(const struct lp_pass *p, uint32_t i) {    /* position of t in the fixed push (-1: the pass does not use t) */
   if (p->cap != 2 || !g_lp->xpush) return -1;
   const uint32_t *x = g_lp->xpush + 8 * i; uint32_t np = g_lp->kernels[p->k].npush;
-  if (np == 6 && x[3] == 0x3f000000u) return 3;        /* prep de cada nivel: [w, h, primeiro, t, razao, raio] */
-  if (np == 7 && x[5] == 0x3f000000u) return 5;        /* final: [W, H, WW, WH, escala, t, 0] */
+  if (np == 6 && x[3] == 0x3f000000u) return 3;        /* prep of each level: [w, h, first, t, ratio, radius] */
+  if (np == 7 && x[5] == 0x3f000000u) return 5;        /* final: [W, H, WW, WH, scale, t, 0] */
   return -1;
 }
 static uint32_t *lp_emit_t(uint32_t *at, const struct lp_pass *p, uint32_t i, uint64_t table, uint64_t mk, uint32_t val, float t) {
@@ -366,7 +366,7 @@ static uint32_t lp_build_dbl(uint32_t *w, int k, uint32_t *ov) {
   #define TBL4(i) (g_va + MH_OFF_DBL_TABLES + ((uint64_t)k * g_lp->npasses + (i)) * (uint64_t)g_lp->table_sz)
   for (uint32_t i = 0; i < g_lp->npasses; i++) {
     const struct lp_pass *p = &g_lp->passes[i];
-    if (p->mode == 4) continue;                          /* so contador+menu (lista "game only") */
+    if (p->mode == 4) continue;                          /* only counter+menu ("game only" list) */
     if (lp_ov_skip(p)) continue;                         /* (0019) */
     if (p->mode == 8 && g_vg_stage >= 2) continue;
     if (p->mode == 9 && g_vg_stage < 2) continue;
@@ -393,7 +393,7 @@ static uint32_t lp_build_dbl(uint32_t *w, int k, uint32_t *ov) {
       }
       pp = pext;
     } else if (npush != 6) { static const uint32_t z3[3] = {0, 0, 0}; pp = z3; }
-    for (int copy = 0; copy < (lp_binds(p, -3) ? 2 : 1); copy++) {   /* HUD/menu do quadro gerado: nos dois */
+    for (int copy = 0; copy < (lp_binds(p, -3) ? 2 : 1); copy++) {   /* HUD/menu of the generated frame: on both */
       at = lp_emit(at, p, copy ? TBL4(i) : TBL(i), mk, val++, pp, npush);
       if (npush == 3 && ovn < 4) ov[ovn++] = (uint32_t)(g_push_at - w);
     }

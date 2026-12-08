@@ -29,7 +29,7 @@ static void web_before(void);
 static void web_after(void);
 
 static int web_open(void) {
-  if (!g_network) return 0;   /* (0012) network=0: sem pagina */
+  if (!g_network) return 0;   /* (0012) network=0: no page */
   if (g_web >= 0) return 1;
   int s = socket(AF_INET, SOCK_STREAM, 0); if (s < 0) return 0;
   int one = 1; setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
@@ -55,7 +55,7 @@ static int web_ip(char *out, size_t n) {
 #define W_403 "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 #define W_404 "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
 static void w_send(int s, const char *p, size_t n) { while (n) { ssize_t w = send(s, p, n, 0); if (w <= 0) return; p += w; n -= (size_t)w; } }
-static size_t w_js(char *o, size_t n, const char *t) {   /* texto JSON entre aspas */
+static size_t w_js(char *o, size_t n, const char *t) {   /* JSON text between quotes */
   size_t L = 0; if (n < 3) return 0; o[L++] = '"';
   for (const char *p = t ? t : ""; *p && L < n - 8; p++) {
     unsigned char c = (unsigned char)*p;
@@ -93,7 +93,7 @@ static int w_arg(const char *q, const char *key) {
     if ((*p == '?' || *p == '&') && !strncmp(p + 1, key, kl)) return atoi(p + 1 + kl);
   return -1;
 }
-static char w_argc(const char *q, const char *key) {   /* primeira letra do valor (k=r|l|x) */
+static char w_argc(const char *q, const char *key) {   /* first letter of the value (k=r|l|x) */
   size_t kl = strlen(key);
   for (const char *p = strchr(q, '?'); p && *p && *p != ' ' && *p != '\r' && *p != '\n'; p++)
     if ((*p == '?' || *p == '&') && !strncmp(p + 1, key, kl)) return p[1 + kl];
@@ -103,7 +103,7 @@ static char w_argc(const char *q, const char *key) {   /* primeira letra do valo
 static int w_header(const char *req, const char *name, char *out, size_t n) {
   size_t nl = strlen(name);
   for (const char *l = strstr(req, "\r\n"); l && l[2]; l = strstr(l + 2, "\r\n")) {
-    const char *h = l + 2; if (h[0] == '\r') break;   /* fim dos cabecalhos */
+    const char *h = l + 2; if (h[0] == '\r') break;   /* end of the headers */
     if (!strncasecmp(h, name, nl) && h[nl] == ':') {
       h += nl + 1; while (*h == ' ' || *h == '\t') h++;
       size_t k = 0; while (h[k] && h[k] != '\r' && h[k] != '\n' && k < n - 1) { out[k] = h[k]; k++; }
@@ -174,7 +174,7 @@ static void web_serve(int s) {
         w_send(s, W_403, sizeof W_403 - 1); close(s); return; }
       char kc = w_argc(req, "k=");
       uint32_t bt = kc == 'r' ? BT_RIGHT : kc == 'l' ? BT_LEFT : kc == 'x' ? BT_CROSS : 0;
-      int skip = (!p && (sl == IT_ADV || sl == IT_CLOSE)) || (p && sl == AV_BACK);   /* paginas: na propria pagina */
+      int skip = (!p && (sl == IT_ADV || sl == IT_CLOSE)) || (p && sl == AV_BACK);   /* pages: on the page itself */
       if (bt && !skip) { int gp = g_page, gs = g_sel; menu_change(p, sl, bt); g_page = gp; g_sel = gs;
         if (!p && sl == IT_GEN && !g_menu_open && lossless_ready()) snprintf(g_msg, sizeof g_msg, "  Switching generator...");
         web_after(); }

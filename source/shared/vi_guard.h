@@ -28,7 +28,7 @@ static void vi_cfg_load(void) {
   }
   fclose(f);
 }
-/* 1 = VI-Patch presente y la opcion activada. Sin archivo: 0. */
+/* 1 = VI-Patch present and the option on. Without the file: 0. */
 static int vi_on(const char *name) {
   vi_cfg_load(); if (!g_vi_present) return 0;
   for (unsigned i = 0; i < VI_NGRPS; i++) if (!strcasecmp(name, VI_GRPS[i].name)) return g_vi_state[i];

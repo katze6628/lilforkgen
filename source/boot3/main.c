@@ -45,7 +45,7 @@ static void notify(const char *msg) {
 #ifdef FOUR_BUF
 #define POOL_CUT         0xA000000ULL        /* 160 MB: 2 display buffers (64) + frame gen (94) */
 #else
-#define POOL_CUT         0x8000000ULL        /* 128 MB tirados do pool principal */
+#define POOL_CUT         0x8000000ULL        /* 128 MB taken from the main pool */
 #endif
 static const uint8_t STOCK[10] = {0xb8, 0x50, 0x35, 0x00, 0x00, 0xbb, 0x80, 0x2d, 0x00, 0x00};
 
@@ -109,7 +109,7 @@ static const uint64_t POOL_STOCK = 0x185c00000ULL;
  *    2/3 (0x9c7b9ec) instead of 1.0.
  * Living together with VI-Patch: of its options, only the resolution ones (1080p, 720p) touch a byte of ours here (the TAA2U
  * scale); with one of them on, the whole 1440p part is left out (log). */
-static int g_saida, g_nativo;   /* 1440 ou 1080 / 1 quando aplicados */
+static int g_saida, g_nativo;   /* 1440 or 1080 / 1 when applied */
 static int read_cfg(const char *key, int def) {
   int v = def; size_t n = strlen(key); FILE *c = fopen("/data/lfg/config.txt", "r");
   if (c) { char l[128]; while (fgets(l, sizeof l, c)) if (!strncmp(l, key, n) && l[n] == '=') v = atoi(l + n + 1); fclose(c); }
@@ -124,7 +124,7 @@ int sceRegMgrGetInt(uint32_t key, int *val);
 static int read_reg_hdr(void) {   /* key value (0/1/...) or -1 if not read */
   int v = -1; return sceRegMgrGetInt(0x0a150000u, &v) == 0 ? v : -1;
 }
-static int read_tela_hdr(void) {   /* 1 = HDR, 0 = SDR, -1 = nao sabe */
+static int read_tela_hdr(void) {   /* 1 = HDR, 0 = SDR, -1 = unknown */
   int reg = read_reg_hdr(), h = -1, r = -2;
   FILE *c = fopen("/data/lfg/tela_hdr", "r"); if (c) { if (fscanf(c, "%d %d", &h, &r) < 1) h = -1; fclose(c); }
   FILE *w = fopen("/data/lfg/tela_reg", "w"); if (w) { fprintf(w, "%d\n", reg); fclose(w); }   /* the injector adds it to tela_hdr */
@@ -133,7 +133,7 @@ static int read_tela_hdr(void) {   /* 1 = HDR, 0 = SDR, -1 = nao sabe */
           reg, h == 1 ? "HDR" : h == 0 ? "SDR" : "?", v == 1 ? "HDR" : v == 0 ? "SDR" : "unknown");
   return v;
 }
-static int modetab_check(pid_t pid, int filled[2]) {   /* 0 = original (pode aplicar), <0 = bytes desconhecidos: nao mexe */
+static int modetab_check(pid_t pid, int filled[2]) {   /* 0 = original (can apply), <0 = unknown bytes: not touched */
   static const uint8_t K4[16] = {0x00, 0x0f, 0, 0, 0x70, 0x08, 0, 0, 0x3c, 0, 0, 0, 0x01, 0, 0, 0};   /* {3840,2160,60,1} */
   static const uint32_t ENT[2] = {0xe3bd4acu, 0xe3bd504u};
   uint8_t k[16]; uint32_t t[4];
@@ -174,14 +174,14 @@ static const struct fix_ui { uint32_t rva; uint8_t len, old[9], neu[9]; } UI5[7]
   {0x1c8acb2u, 6, {0x8b, 0x05, 0xac, 0x35, 0x0c, 0x0b},       {0xb8, 0x70, 0x08, 0x00, 0x00, 0x90}},         /* mov eax,2160 */
   {0x1c8b12au, 7, {0x44, 0x8b, 0x25, 0x2f, 0x31, 0x0c, 0x0b}, {0x41, 0xbc, 0x00, 0x0f, 0x00, 0x00, 0x90}},   /* mov r12d,3840 */
   {0x1c8b145u, 6, {0x8b, 0x05, 0x19, 0x31, 0x0c, 0x0b},       {0xb8, 0x70, 0x08, 0x00, 0x00, 0x90}},         /* mov eax,2160 */
-  {0x1c8a400u, 9, {0xc4, 0xe2, 0x79, 0x18, 0x05, 0xd3, 0xfe, 0xfe, 0x07}, {0xc4, 0xe2, 0x79, 0x18, 0x05, 0xe3, 0x15, 0xff, 0x07}},   /* vbroadcastss [1.0] -> [2/3] (1080p: ui_write troca o rel32) */
+  {0x1c8a400u, 9, {0xc4, 0xe2, 0x79, 0x18, 0x05, 0xd3, 0xfe, 0xfe, 0x07}, {0xc4, 0xe2, 0x79, 0x18, 0x05, 0xe3, 0x15, 0xff, 0x07}},   /* vbroadcastss [1.0] -> [2/3] (1080p: ui_write swaps the rel32) */
 };
 /* (1080p) the same HUD scale for a 1920x1080 output: 0.5 = 1920/3840, the game's own 0.5f constant at 0x9aaa210
  * (checked in the eboot: 00 00 00 3f); rel32 of the vbroadcastss (end 0x1c8a409) = 0x07e1fe07 */
 static const uint8_t UI_HALF[9] = {0xc4, 0xe2, 0x79, 0x18, 0x05, 0x07, 0xfe, 0xe1, 0x07};
-static int g_ui_out;   /* 1440 ou 1080: qual escala o ui_write escreve */
+static int g_ui_out;   /* 1440 or 1080: which scale ui_write writes */
 static const uint8_t *ui_neu(int j) { return j == 6 && g_ui_out == 1080 ? UI_HALF : UI5[j].neu; }
-static int ui_check(pid_t pid) {   /* 0 = tudo original */
+static int ui_check(pid_t pid) {   /* 0 = all original */
   uint8_t cur[9]; uint32_t rel, k23 = 0, kh = 0;
   for (int i = 0; i < 12; i++)
     if (kernel_proc_copyout(pid, BASE + VP[i].rva, cur, 8) || memcmp(cur, VP[i].op, 4) || (memcpy(&rel, cur + 4, 4), rel != VP[i].old)) return -1 - i;
@@ -297,7 +297,7 @@ static int game_fingerprint_ok(pid_t pid) {
 /* with the process frozen: 1 = applied, 0 = not loaded yet (try again), <0 = give up */
 static int try_patch(pid_t pid) {
   uint8_t cur[10]; uint64_t created = 0;
-  if (kernel_proc_copyout(pid, HEAP_IMM, cur, sizeof cur)) return 0;      /* eboot ainda nao mapeado */
+  if (kernel_proc_copyout(pid, HEAP_IMM, cur, sizeof cur)) return 0;      /* eboot not mapped yet */
   if (cur[0] == 0 && cur[5] == 0) return 0;
   if (memcmp(cur, STOCK, 10)) {
     fprintf(g_log, "heap bytes differ: "); for (int i = 0; i < 10; i++) fprintf(g_log, "%02x", cur[i]);

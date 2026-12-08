@@ -95,7 +95,7 @@ static uint32_t third_buffer_state(pid_t pid) {
   if (game_leaving(pid)) return 0;   /* (0008) */
   uint32_t st = 0; kernel_proc_copyout(pid, BASE + 0xE7C6F80, &st, 4); return st;
 }
-/* o desbloqueador (FPS Unlocker (leomars32012-cyber): FPS 30, resolucao, sombras, volumetricos, motion blur, correcoes) ja roda? */
+/* is the unlocker (FPS Unlocker (leomars32012-cyber): FPS 30, resolution, shadows, volumetrics, motion blur, fixes) already running? */
 static int unlocker_running(void) {
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PROC, 0}; size_t sz = 0; int found = 0;
   if (sysctl(mib, 4, NULL, &sz, NULL, 0)) return 0;
@@ -174,7 +174,7 @@ static int lpz_framegen_running(void) {
   return op > 0 && op != getpid() && ob && ob == boot_time() && now - ot >= 0 && now - ot < 15;
 }
 #define LPZ_BOTH_MSG "LILFORKgen: LPZ Framegen is running too. Remove lpz_framegen.elf from autoload and restart the PS5. LILFORKgen stopped"
-static void idle(int secs) {   /* espera atendendo a pagina */
+static void idle(int secs) {   /* waits while serving the page */
   time_t end = time(NULL) + secs;
   for (;;) { time_t now = time(NULL); heartbeat(); if (now >= end) return;
     if (!lpz_power_ok()) { if (g_web >= 0) web_close(); sleep(1); continue; }   /* (0070) repouso: porta 7979 fechada */
@@ -263,7 +263,7 @@ int main(void) {
     { time_t t0 = time(NULL);
       for (;;) { pid = find_game(); if (pid > 0) break; idle(1);
         if (!lpz_power_ok()) { t0 = time(NULL); continue; }   /* (0070) does not start boot3 in rest mode; counts again after waking up */
-        if (time(NULL) - t0 >= 601) { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q);   /* (0035) sem notificacao */
+        if (time(NULL) - t0 >= 601) { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q);   /* (0035) no notification */
           r = launch(elf_boot3, elf_boot3_end); t0 = time(NULL);
           snprintf(line, sizeof line, "cycle %d: 10 min without the game, boot3 started again rc=%d", ciclo, r); logf2(line); } } }
     int ok = 0;

@@ -8,9 +8,9 @@
 #include "menu_font.h"
 
 #define MD_MARGIN 60            /* transparent border around the panel (shadow) */
-#define MD_PW 1080              /* largura do painel */
+#define MD_PW 1080              /* panel width */
 #define MD_OW (MD_PW + 2 * MD_MARGIN)
-#define MD_OH_MAX 1464          /* altura maxima da imagem */
+#define MD_OH_MAX 1464          /* maximum image height */
 #define MD_PAD 76               /* margem interna */
 
 enum { MD_HEADER, MD_TOGGLE, MD_VALUE, MD_ACTION, MD_LINK, MD_SECTION, MD_PRESET, MD_DESC, MD_HELP, MD_FOOTER, MD_GAP };
@@ -152,7 +152,7 @@ static int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
   memset(buf, 0, (size_t)w * h * 4);
   md_shadow(X0 + 8, Y0 + 24, X1 + 8, Y1 + 24, 52, 50, 0.55f);
   md_rrect(X0, Y0, X1, Y1, 52, 0.0f, 0.0f, 0.0f, 0.95f);   /* painel (LILFORKgen: black) */
-  for (int y = (int)Y0; y < (int)Y0 + 300; y++)               /* brilho suave no topo */
+  for (int y = (int)Y0; y < (int)Y0 + 300; y++)               /* soft glow at the top */
     for (int x = (int)X0; x < (int)X1; x++) if (md_sd_rrect(x + 0.5f, y + 0.5f, X0, Y0, X1, Y1, 52) < 0) md_px(x, y, 1.0f, 1.0f, 1.0f, 0.05f * (1.0f - (y - Y0) / 300.0f));
   md_rrect_stroke(X0, Y0, X1, Y1, 52, 3, 1, 1, 1, 0.13f);
   if (cache) { memcpy(base, buf, sizeof base); base_ph = ph; }
