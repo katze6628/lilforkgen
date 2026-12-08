@@ -40,7 +40,6 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 
 - **One job:** a steady 30 → 60 FPS. Anything that is not needed for that is left out or removed (other generators, 4K, HDR, network features, weather and vignette patches).
 - **Few choices:** one generator, one preset, two output resolutions. Fixed values that are known to work replace switches that could be set wrong; what LILFORKgen always does is listed here in the README instead of in the menu.
-- **Less code, less risk:** every line that is not there cannot crash, leak or conflict with another patch.
 - **Leave the rest alone:** what is not about frame generation stays as the game (or another patch such as VI-Patch) has it.
 
 ## Test status
