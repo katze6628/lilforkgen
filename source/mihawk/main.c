@@ -1195,7 +1195,10 @@ int main(void) {
      * quase sempre o jogo so foi fechado (ou o console dormiu) antes dos 15 s: fica como esta. Antes ia para "MihawkGen sem Guard"
      * e ficava gravado para sempre (sem a correcao da personagem; visto em varios reports da v1.2). */
     g_guard_msg = bad;
-    if (bad != 9) {   /* (LILFORKgen) sem MihawkGen para onde voltar: o Lossless fica, com o preset mais leve */
+    /* (LILFORKgen) the marker is also left when the game is closed (or setup refused) within 15 s. Only a real crash counts:
+     * the previous log must not end normally. Seen on a console: "previous load: ended normally" + "stopped early" */
+    if (prev_end == 1) { fprintf(f, "setup marker from the previous load (kind %d) ignored: that load ended normally\n", bad); g_guard_msg = -2; }
+    else if (bad != 9) {   /* (LILFORKgen) sem MihawkGen para onde voltar: o Lossless fica, com o preset mais leve */
       if (g_set.preset != PRESET_PADRAO) { preset_apply(PRESET_PADRAO); settings_save(); }
       notify("LILFORKgen: stopped early last time - using the Performance preset (lightest)");
     }
@@ -1244,7 +1247,9 @@ int main(void) {
   /* (LILFORKgen) so Lossless: sem um lossless.pack valido para esta saida, nada e escrito no jogo (nem a alocacao) */
   if (!g_has_lsfg) {
     fprintf(f, "frame gen not started: no valid lossless.pack for this output (%s)\n", g_pack_msg);
-    notify("LILFORKgen: 60 FPS needs lossless.pack from your own Lossless Scaling (see README). The game keeps running at 30 FPS");
+    if (strstr(g_pack_msg, "part:")) {   /* (LILFORKgen) pack found, but made by an old builder (4K part only) */
+      char m[200]; snprintf(m, sizeof m, "LILFORKgen: your lossless.pack has no %dp part (old builder). Build it again with the builder from LILFORKgen (see README). 30 FPS for now", lp_out_1080() ? 1080 : 1440); notify(m);
+    } else notify("LILFORKgen: 60 FPS needs lossless.pack from your own Lossless Scaling (see README). The game keeps running at 30 FPS");
     fclose(f); return 0;
   }
   notify("LILFORKgen: loading 60 FPS... it turns on when the game finishes loading");

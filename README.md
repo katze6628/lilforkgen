@@ -15,6 +15,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 *Kept up to date with every change. Last updated: 8 December 2026.*
 
 **Generator**
+- **Clear message for an old pack:** a `lossless.pack` from an old builder (4K part only) now gives *"your lossless.pack has no 1440p part (old builder)…"* instead of saying the pack is missing.
 - **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lfg/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
 - **After a crash** the next start uses the lightest preset (*Performance*) instead of switching generator.
 
@@ -23,6 +24,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **No HDR.** In HDR the PS5 always outputs 4K, so frame generation does not start in HDR; the game keeps running at 30 FPS and a notification asks you to turn HDR off.
 
 **Stability**
+- **No false "stopped early":** closing the game (or a refused start) within 15 s no longer counts as a crash when the previous log ended normally, so the Performance preset is not forced for nothing.
 - **Never together with LPZ Framegen:** if the original `lpz_framegen.elf` is also running, LILFORKgen stops and changes nothing in the game, with a notification to remove it from autoload. Running both left the game half patched (1440p picture with a 4K video mode, 60 FPS refused). If something else already changed the game's resolution, the notification now says so (LPZ Framegen or another patch such as VI-Patch) and the log shows the bytes it found.
 - **Runs once** (`-DLPZ_RUN_ONCE`, on by default in `build.sh`): LILFORKgen handles one game session and then exits when you close the game. Nothing keeps running in the background. Load it again before you start the game the next time (or restart the PS5 with autoload on).
 - **Stable profile** (`-DLPZ_STABLE`, on by default in `build.sh`): *Input lag* starts on *Smoother* (frame queue of 3) for more even frame pacing, at the cost of a little more input delay.
@@ -139,7 +141,7 @@ Changing the generator applies when the menu closes (a notification shows while 
 
 LILFORKgen needs Lossless Scaling, a paid app by THS on Steam. **LILFORKgen does not include any of it.** You build a small file from your own copy that LILFORKgen loads on the PS5. Without it, LILFORKgen does nothing and the game stays at 30 FPS.
 
-1. Open the **[LPZ Lossless Builder](https://lilpez.github.io/LPZ-Framegen/builder/)** in Chrome, Edge or Firefox, on Windows, macOS or Linux. Nothing to install. (Prefer to keep it local? The same page is in the `builder/` folder of this repository: download it and open `builder/index.html`.) Use a builder from LPZ Framegen v1.3.4 or newer, so the pack has the 1440p and 1080p parts LILFORKgen needs.
+1. Open the **Lossless Builder from this repository**: download the repository (green *Code* button > *Download ZIP*), unzip it and open `builder/index.html` in Chrome, Edge or Firefox, on Windows, macOS or Linux. Nothing to install. **Use this builder, not an older copy:** LILFORKgen needs the 1440p and 1080p parts, and a pack from an old builder only has a 4K part (about 120 KB instead of about 400 KB). LILFORKgen then says *"your lossless.pack has no 1440p part (old builder)"*.
 2. Update Lossless Scaling on Steam (**3.2.2 or newer** is needed), then find `Lossless.dll` in its folder, usually
    `C:\Program Files (x86)\Steam\steamapps\common\Lossless Scaling\Lossless.dll`
    (in Steam: right click Lossless Scaling > Manage > Browse local files).
@@ -148,7 +150,7 @@ LILFORKgen needs Lossless Scaling, a paid app by THS on Steam. **LILFORKgen does
 5. With the game closed, copy it to the PS5 by FTP: **`/data/lfg/lossless.pack`**.
 6. Load LILFORKgen and start the game. Lossless is used automatically.
 
-The pack is made from your copy. **Do not share it:** it contains Lossless Scaling's shaders. If LILFORKgen says the pack is missing or has no part for your resolution, build it again. The page needs an internet connection the first time it opens (to load its Python runtime); your file still stays on your computer.
+The pack is made from your copy. **Do not share it:** it contains Lossless Scaling's shaders. If LILFORKgen says the pack is missing or has no part for your resolution, build it again with the builder from this repository. The page needs an internet connection the first time it opens (to load its Python runtime); your file still stays on your computer.
 
 ## HDR
 
