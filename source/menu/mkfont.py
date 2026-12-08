@@ -3,8 +3,6 @@
 #   python3 -I mkfont.py      (needs Pillow)
 # Writes:
 #   ../gen/menu_font.h  - panel menu glyphs (ASCII 32..126, 8-bit coverage) in 9 sizes
-#   font.bin               - old text menu font: 192 cells of 16x32 (ASCII 32..127, Latin-1 160..255; only ASCII and the
-#                            middle dot are drawn); gen/main.c includes it as into font_bin.h (same size and layout as before)
 # The strokes are drawn 4x larger with round ends and scaled down, which gives smooth (anti-aliased) edges.
 import os
 from PIL import Image, ImageDraw
@@ -89,29 +87,7 @@ def panel_fonts(fonts):
     print('menu_font.h: %d bytes of glyphs' % len(data))
 
 
-def text_font(fonts):
-    W, H = 16, 32
-    font = fonts['futuram']
-    k = 15.0 / CAP                                          # cap height 15 px, baseline at y = 24
-    out = bytearray()
-    for c in list(range(32, 128)) + list(range(160, 256)):
-        if c in font and font[c][2]:
-            width, left, strokes = font[c]
-            xs = [x for s in strokes for x, _ in s]
-            mid = (min(xs) + max(xs)) / 2
-            im = draw(strokes, k, 1.8, W / 2 - mid * k, 24 - 9 * k, W, H)
-        elif c == 183:                                      # middle dot (used in the help line)
-            im = Image.new('L', (W, H), 0); ImageDraw.Draw(im).ellipse([6, 16, 9, 19], fill=255)
-        else:
-            im = Image.new('L', (W, H), 0)
-        out += im.tobytes()
-    assert len(out) == 192 * W * H
-    with open(os.path.join(HERE, 'font.bin'), 'wb') as fh:
-        fh.write(out)
-    print('font.bin: %d bytes' % len(out))
-
 
 if __name__ == '__main__':
     f = load()
     panel_fonts(f)
-    text_font(f)

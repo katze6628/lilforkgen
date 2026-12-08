@@ -24,7 +24,7 @@ static uint64_t g_blob_addr;
 #define MH_BLOB_ADDR g_blob_addr
 #include "blob_bin.h"
 #include "blob_off.h"
-#include "font_bin.h"
+#define FONT_LEN 98304   /* room the old text menu font had after the menu words; kept free so the pack layout stays the same */
 #include "overlay_k_1440.h"   /* (0019) FPS counter at 1440p (overlay.comp -DOVS: 4K pixels at 2/3) */
 #include "overlay_k_1080.h"   /* the same counter at 1080p (1/2) */
 #include "guard_k_1440.h" /* (0021) Guard (HUD that changes at 60 FPS) compiled for the 2560x1440 output */
@@ -62,9 +62,6 @@ static int lpz_copyout(pid_t pid, intptr_t a, void *b, size_t n) {
 #define kernel_proc_copyin lpz_copyin
 #define kernel_proc_copyout lpz_copyout
 #include "menu_logic.h"
-#ifndef LPZ_VERSION
-#define LPZ_VERSION "v1.2.1"
-#endif
 /* (LILFORKgen) no player ID: an id.txt from older versions is deleted */
 static void player_id_load(void) { remove("/data/lpz/id.txt"); remove("/data/lfg/id.txt"); }
 /* (0011) session summary (filled in during the session) */
@@ -448,7 +445,6 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
            upload(pid, g_va + g_lp->off_mark, zero, 0x1000, f, "marks") == 0 &&
            upload(pid, g_va + g_lp->off_const, g_lp->consts, g_lp->consts_len, f, "consts") == 0 &&
            upload(pid, g_va + g_lp->off_stream, streams, 8 * MH_STREAM_SLOT, f, "lists") == 0 &&
-           upload(pid, g_va + g_lp->off_ui + 4096, FONT, FONT_LEN, f, "font") == 0 &&
            upload(pid, lp_img_addr(g_lp->null_img), zero, 0x10000, f, "black") == 0;
   if (ok) { uint32_t a[4]; kernel_proc_copyout(pid, g_va, a, 16); ok = !memcmp(a, code, 16); fprintf(f, "check ok=%d\n", ok); }
   free(code); free(tables); free(streams);

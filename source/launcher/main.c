@@ -20,12 +20,8 @@
 #include "../shared/pack_check.h"   /* (LILFORKgen) lossless.pack check before the game starts */
 #include "../shared/power_state.h"   /* (0070) repouso */
 #include "../shared/game.h"   /* find_game, game_state, game_leaving, game_suspended */
-#include "../shared/rest_trace.h"   /* (0071) rest mode trace, test builds only */
 static void notify(const char *msg) {
   lpz_notify(msg);
-}
-static intptr_t sym(pid_t pid, const char *lib, const char *name) {
-  uint32_t h = 0; if (kernel_dynlib_handle(pid, lib, &h)) return 0; return kernel_dynlib_dlsym(pid, h, name);
 }
 #define BASE 0x400000
 #include <sys/socket.h>
@@ -160,7 +156,7 @@ int main(void) {
   { char why[64], l[112]; int ok = lfg_pack_check("/data/lfg/lossless.pack", why, sizeof why);   /* (LILFORKgen) before the game, not after */
     snprintf(l, sizeof l, "lossless.pack %s", why); logf2(l);
     if (!ok) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: lossless.pack %s. Build it with the LFG Builder and copy it to /data/lfg/ - until then the game stays at 30 FPS", why); notify(m); } }
-  lpz_power_open(NULL); logf2(g_pw_open == 3 ? "rest mode: system flags readable (0070)" : "rest mode: system flags not readable, continuing as before (0070)"); lpz_rest_trace_start();   /* (0070) */
+  lpz_power_open(NULL); logf2(g_pw_open == 3 ? "rest mode: system flags readable (0070)" : "rest mode: system flags not readable, continuing as before (0070)");   /* (0070) */
   logf2("step 7: waiting for the game");
   remove("/data/lfg/boot3_quieto");   /* (0035) the 1st wait notifies ("ready"); the next ones do not */
   pid_t last_pid = -1;   /* (0058) the game from the previous cycle */
