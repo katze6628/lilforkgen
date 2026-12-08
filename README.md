@@ -50,17 +50,16 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **Settings reset:** put an empty file named `reset` in `/data/lfg/` and load LILFORKgen: `config.txt` is written again with the defaults, the `reset` file is removed and a notification confirms it.
 - **No false "stopped early":** closing the game (or a refused start) within 15 s no longer counts as a crash when the previous log ended normally.
 - **Never together with LPZ Framegen:** if the original `lpz_framegen.elf` is also running, LILFORKgen stops and changes nothing in the game, with a notification to remove it from autoload. Running both left the game half patched (1440p picture with a 4K video mode, 60 FPS refused). If something else already changed the game's resolution, the notification now says so (LPZ Framegen or another patch such as VI-Patch) and the log shows the bytes it found.
-- **Runs once** (`-DLPZ_RUN_ONCE`, on by default in `build.sh`): LILFORKgen handles one game session and then exits when you close the game. Nothing keeps running in the background. Load it again before you start the game the next time (or restart the PS5 with autoload on).
-- **Stable profile** (`-DLPZ_STABLE`, on by default in `build.sh`): *Input lag* starts on *Smoother* (frame queue of 3) for more even frame pacing, at the cost of a little more input delay.
+- **Runs once:** LILFORKgen handles one game session and then exits when you close the game. Nothing keeps running in the background. Load it again before you start the game the next time (or restart the PS5 with autoload on).
+- **Steadier default:** *Input lag* starts on *Smoother* (frame queue of 3) for more even frame pacing, at the cost of a little more input delay.
 - **Stutter meter:** with *FPS counter* on, the large number is still the frame rate on screen; the small number below now shows **late frames in the last second** (0.0 = perfectly smooth) instead of the game's own frame rate, which is always 30. Each game frame that did not turn into exactly two screen refreshes counts as late.
 - **Fixes:** a memory leak and a possible endless loop in the game detection; uploads to the GPU stop at once when the game closes instead of waiting 2 seconds; the launcher no longer waits 10 seconds for a network address when the network is off.
 
 **Privacy and security**
-- **Offline profile** (`-DLPZ_OFFLINE`, on by default in `build.sh`): the network code is **not in the file at all**: no browser menu on port 7979, no GitHub version check (and *Report a problem* is removed in every build). The only connection left is the local one to elfldr on the console itself (127.0.0.1:9021), used to start the frame generation part. Everything is set from the in-game menu.
+- **Offline, one build:** the network code is **not in the file at all**: no browser menu on port 7979, no GitHub version check, no *Report a problem*. There is only one build (the old `PROFILE=upstream` variant with the browser menu is gone). The only connection left is the local one to elfldr on the console itself (127.0.0.1:9021), used to start the frame generation part. Everything is set from the in-game menu.
 - **No player ID:** the random ID (`id.txt`) is gone and an old one is deleted. Logs no longer contain an ID or an IP address; they keep only the firmware version (needed to find compatibility problems) and never leave the PS5.
 - **Smaller logs:** `LFG_LOG.txt` rolls over at 512 KB (was 2 MB), with one previous log kept.
 - **All-or-nothing game check:** before writing anything, boot3 checks that every place it and the frame generation will change still has the exact bytes of the supported game version. If one does not match (other game version, another patch), nothing at all is written and the game runs at 30 FPS. Before, a few changes could already be written before a later check failed.
-- **Safer browser menu** (only in `PROFILE=upstream` builds): answers only requests addressed to the console's IP, takes setting changes only from its own page, and a slow client can no longer stall the frame generation loop.
 
 **Lighter**
 - **1.6 MB instead of 8.6 MB:** the MihawkGen weights were stored four times in the file; they are now removed completely.
@@ -70,10 +69,10 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 **Project**
 - **Shorter credits:** LILFORKgen is presented as *based on LPZ Framegen*, and the credits list only people whose code is actually included (plus the builder's bundled libraries). Thanks for ideas or tools without included code are gone.
 - **Design rule:** a variant of KISS and the Unix philosophy (do one thing well, keep it simple); see [Why so little?](#why-so-little).
-- **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings, logs and `lossless.pack` live in LILFORKgen's own folder **`/data/lfg/`** (was `/data/lpz/`). Nothing is taken over from `/data/lpz/`: on the first start LILFORKgen creates a fresh `config.txt` with its own defaults, and you copy `lossless.pack` to `/data/lfg/` yourself. The log is now **`/data/lfg/LFG_LOG.txt`** (`LFG_LOG_prev.txt` for the previous load), and in-game messages say LILFORKgen instead of LPZ. **The log is in English** (it was Portuguese). **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
+- **New name:** LILFORKgen. In-game notifications, and the menu title say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings, logs and `lossless.pack` live in LILFORKgen's own folder **`/data/lfg/`** (was `/data/lpz/`). Nothing is taken over from `/data/lpz/`: on the first start LILFORKgen creates a fresh `config.txt` with its own defaults, and you copy `lossless.pack` to `/data/lfg/` yourself. The log is now **`/data/lfg/LFG_LOG.txt`** (`LFG_LOG_prev.txt` for the previous load), and in-game messages say LILFORKgen instead of LPZ. **The log is in English** (it was Portuguese). **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
 - **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
-- **PC tests for the menu and settings:** `tests/run.sh` checks on a PC, for both build profiles, that old settings land inside LILFORKgen's scope (1440p/1080p, Lossless only, no network in the offline build), that saving and loading keeps your choices, that no ID is written, and that the menu only toggles 1440p/1080p. They run in GitHub Actions on every push. They test the logic, not the game or the PS5.
+- **PC tests for the menu and settings:** `tests/run.sh` checks on a PC that old settings land inside LILFORKgen's scope (1440p/1080p, Lossless only, no network key), that saving and loading keeps your choices, that no ID is written, and that the menu only toggles 1440p/1080p. They run in GitHub Actions on every push. They test the logic, not the game or the PS5.
 - **No LPZ Framegen binary in the repository:** the old `install/payload/lpz_framegen.elf` (the original LPZ Framegen, which uses `/data/lpz/`) is removed, so it can't be installed by mistake. Only use `lilforkgen.elf` from the Actions tab.
 - **Repository:** [github.com/katze6628/lilforkgen](https://github.com/katze6628/lilforkgen).
 - **Problem reports** go to the issues of this fork, not to Lilpez.
@@ -133,7 +132,7 @@ Each change is written only if the game code matches the expected bytes, so a di
 
 Frame generation keeps running while the menu is open.
 
-**Menu in the browser:** only in `PROFILE=upstream` builds. The default offline build has no browser menu: use the in-game menu.
+**No menu in the browser:** LILFORKgen has no network code. Use the in-game menu.
 
 ### Generator and preset
 
@@ -175,7 +174,7 @@ The pack is made from your copy. **Do not share it:** it contains Lossless Scali
 
 ## Known issues
 
-- **The menu does not open** for some players (remapped controller buttons, some firmwares). Try **L3 + R3 + Right**. The offline build has no browser menu to fall back on.
+- **The menu does not open** for some players (remapped controller buttons, some firmwares). Try **L3 + R3 + Right**. There is no browser menu to fall back on.
 - **Other game patches:** since v1.3.2 LILFORKgen works together with VI-Patch and the translation patches. Patches that change resolution, FPS or motion blur can still conflict: turn those options off in the other patch (VI-Patch keeps its settings in `/data/vi-patch/vipatch.txt`, even when it is not running). If a VI-Patch option needs the same memory, LILFORKgen stays off and tells you which option to turn off.
 - **50% resolution** shows visual glitches.
 - **Hair** can still look a little soft in motion; the game gives no motion vectors for it.
@@ -194,7 +193,7 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lfg/` folder (a
 
 ## Building from source
 
-**Quick build:** install the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and clang/lld 18, then run `PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh`. The payload lands in `out/lilforkgen.elf` (stable + offline profile; `PROFILE=upstream` builds without those flags). Every push is also compiled by GitHub Actions (*Actions* tab), with the `.elf` attached to each run. A green build only means the code compiles: **it is not tested on a PS5.**
+**Quick build:** install the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and clang/lld 18, then run `PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh`. The payload lands in `out/lilforkgen.elf` (one build, no variants). Every push is also compiled by GitHub Actions (*Actions* tab), with the `.elf` attached to each run. A green build only means the code compiles: **it is not tested on a PS5.**
 
 
 `source/` has everything needed to rebuild the payloads and the builder (no Lossless Scaling code or data):

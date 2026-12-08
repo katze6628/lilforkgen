@@ -53,7 +53,7 @@ static void notify(const char *msg) {
   char mv[300]; if (!strncmp(msg, "LILFORKgen", 10)) { snprintf(mv, sizeof mv, "LILFORKgen " LPZ_VERSION "%s", msg + 10); msg = mv; }   /* version in every notification */
   lpz_notify(msg);
 }
-/* (fix 0007) kernel panic when closing the game: every copy from/to game memory (loop, menu and web page) first checks
+/* (fix 0007) kernel panic when closing the game: every copy from/to game memory (loop and menu) first checks
  * whether the process is exiting. Through sysctl (the layout of the start of kinfo_proc is the same on every firmware), no kernel
  * offsets. At the first sign the pid is marked and nothing touches it again. */
 #include <errno.h>
@@ -102,11 +102,6 @@ static int lpz_copyout(pid_t pid, intptr_t a, void *b, size_t n) {
 #define kernel_proc_copyin lpz_copyin
 #define kernel_proc_copyout lpz_copyout
 #include "menu_logic.h"
-#define WEB_IN_GAME 1
-#include "web_menu.h"   /* (v1.2.1) the menu in the browser: http://<PS5 IP>:7979, changes right away (upstream builds only) */
-static pid_t g_web_pid;
-static void web_before(void) {}
-static void web_after(void) { settings_save(); apply_live(g_web_pid); ui_push(g_web_pid); }
 #ifndef LPZ_VERSION
 #define LPZ_VERSION "v1.2.1"
 #endif
@@ -378,14 +373,10 @@ static void ov_update(pid_t pid, struct mh_state *s) {
   if (g_lt && now > g_lt) {
     double dt = (now - g_lt) / 1e6;
     /* same order as the struct: ov_on, ov_real10, ov_tela10 */
-#ifdef LPZ_STABLE
     /* (LILFORKgen) small number = late frames since the last read (~1 s): 0.0 = smooth. The game's FPS is always 30,
      * so its place shows what matters for stability. trip_sample counts every delivery that did not become 2 flips. */
     uint64_t late = g_tr_bad - g_tr_bad_seen; g_tr_bad_seen = g_tr_bad; if (late > 99) late = 99;
     uint32_t v[3] = {on, (uint32_t)(late * 10), (uint32_t)((s->calls - g_lc + s->gen_frames - g_lg) * 10.0 / dt + 0.5)};
-#else
-    uint32_t v[3] = {on, (uint32_t)((s->calls - g_lc) * 10.0 / dt + 0.5), (uint32_t)((s->calls - g_lc + s->gen_frames - g_lg) * 10.0 / dt + 0.5)};
-#endif
     kernel_proc_copyin(pid, v, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, ov_on), sizeof v);
   }
   /* (0019) minimum only while the frame gen generates frames (loading, pause and frame gen off are left out) */
@@ -1226,10 +1217,7 @@ int main(void) {
   }
   fprintf(f, "game flip rate: sceVideoOutSetFlipRate=%#lx (system %#lx) hook rc=%d\n", rate_orig, s.fn_fliprate, rate_rc); g_diag.rate_rc = rate_rc;
   if (rate_rc == 0) { uint32_t one = 1; kernel_proc_copyin(pid, &one, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, rate_hooked), 4); }   /* (0020) */
-  if (pad_rc != 0) { char ip[32], m[160];   /* (v1.2.1) without the controller hook the menu does not open (seen on 7.00) */
-    if (web_ip(ip, sizeof ip)) snprintf(m, sizeof m, "LILFORKgen: controller shortcut not available here. Change settings at http://%s:%d", ip, WEB_PORT);
-    else snprintf(m, sizeof m, "LILFORKgen: controller shortcut not available on this console");
-    notify(m); }
+  if (pad_rc != 0) notify("LILFORKgen: controller shortcut not available on this console");   /* (v1.2.1) without the controller hook the menu does not open (seen on 7.00) */
 #define RD() kernel_proc_copyout(pid, MH_STATE_ADDR, &s, sizeof s)
 #define SETI(field, val) do { int32_t _v = (val); kernel_proc_copyin(pid, &_v, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, field), 4); } while (0)
   int i;
@@ -1297,7 +1285,6 @@ int main(void) {
     }
   } else if (ok && MODE == 2) {
 #ifdef AUTO
-    g_web_pid = pid; web_open();
     if (!g_vg_hold) { char hm[160]; snprintf(hm, sizeof hm, "LILFORKgen: 60 FPS ON. Menu: hold %s", COMBOS[g_set.c_menu].name);   /* (0042) */
       notify(hm); }
 #else
@@ -1322,13 +1309,11 @@ int main(void) {
        * wake up on the 2nd rest (or froze going in) only with the game + frame gen running; since v1.3, which brought the fsync (0010)
        * and the launcher stamp (0002) writing to disk every 5 s during rest mode */
       if (g_game_paused && g_gone_pid != pid) {
-        if (g_web >= 0) { web_close(); fprintf(f, "t=%d rest mode: port 7979 closed until the game is back\n", t); }
         sleep(1); int st = game_state(pid);
         if (st == 2) g_gone_pid = pid; else if (st == 1) continue; else g_game_paused = 0;
       }
-      if (g_web < 0 && t % 2 == 0 && !g_game_paused) web_open();       /* (the launcher releases the port when it starts the injector) */
       for (int q = 0; q < 100; q++) {                /* controller: 100 reads per second */
-        if (g_web >= 0) web_poll(10); else usleep(10000);   /* waits while serving the page */
+        usleep(10000);
         if (g_gone_pid == pid) break;                 /* (0007) the game is closing: do not touch it any more */
         /* (0072) the PS5 is going into rest mode (1st notice, ~130 ms before freezing the game): pauses our lists on the GPU and
          * stays; on wake-up (game running and system normal again) it turns back on by itself, without restarting the game */
@@ -1354,7 +1339,7 @@ int main(void) {
       }
       if (t % 5 == 4 && !g_game_paused) { fflush(f); fsync(fileno(f)); }   /* (0051) no disk with the game suspended */   /* (0023: fflush first; the lines stayed in the process buffer) (0010) to disk every 5 s: the last lines survive a panic */
       if (g_gone_pid == pid) { fprintf(f, "t=%d game closing: stopped touching its memory, generated=%lu\n", t, s.gen_frames); fclose(f); return 0; }
-      if (rest_stop) { web_close(); g_rest_stop = 1;   /* (0070) */
+      if (rest_stop) { g_rest_stop = 1;   /* (0070) */
         remove(MODE_GUARD); remove("/data/lfg/ib_em_teste");   /* not a crash: the protection does not switch the mode next time */
         fprintf(f, "t=%d the PS5 started going to rest mode: turning frame gen off before suspend\n", t); fflush(f); break; }
       { /* (0008) game stopped/suspended (rest mode): pause everything until it runs again */
@@ -1450,8 +1435,7 @@ int main(void) {
         }
         {
           if (r) { g_vg_hold = 0; g_vg_early = 0; g_vg_started = 1; apply_live(pid); t_vg_on = t; fprintf(f, "t=%d game vectors ready: frame gen on\n", t);
-                   { char hm[160], ip[32]; g_web_pid = pid; web_open();
-      (void)ip; snprintf(hm, sizeof hm, "LILFORKgen: 60 FPS ON. Menu: hold %s", COMBOS[g_set.c_menu].name);   /* (0042) */
+                   { char hm[160]; snprintf(hm, sizeof hm, "LILFORKgen: 60 FPS ON. Menu: hold %s", COMBOS[g_set.c_menu].name);   /* (0042) */
       notify(hm); } }
         }
         RD();

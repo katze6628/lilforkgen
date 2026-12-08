@@ -7,9 +7,9 @@ injected into PPSA38500 on a jailbroken base PS5. Goal: as light, stable, privat
 - **Every change that a player would notice must update the "What is different from LPZ Framegen" section
   of README.md in the same commit**, including its "Last updated" date. Remove lines that are no longer true.
 - Keep the vibe-coded / use at your own risk warning at the top of README.md.
-- Nothing is tested on a PS5. Run `./build.sh` (both `PROFILE=stable` and `PROFILE=upstream`) before pushing
+- Nothing is tested on a PS5. Run `./build.sh` (one build, no profiles) and `tests/run.sh` before pushing
   when the ps5-payload-sdk is available, and check the GitHub Actions run after pushing.
-- Scope: Lossless + Guard is the only generator (MihawkGen removed), only 1440p and 1080p output, SDR only (no 4K, no HDR). Default build profile: `-DLPZ_OFFLINE -DLPZ_STABLE`.
+- Scope: Lossless + Guard is the only generator (MihawkGen removed), only 1440p and 1080p output, SDR only (no 4K, no HDR). One build: offline (no network code), one game session, stable defaults.
 - LILFORKgen's own folder on the PS5 is `/data/lfg/` (the owner asked for this). Nothing is copied from the old `/data/lpz/`:
   the launcher creates a fresh `config.txt`, the player copies `lossless.pack`. Never write to `/data/lpz/` (only an old `id.txt` there is deleted). The payload file is `lilforkgen.elf`.
 - GPL-3.0: keep all copyright notices and credits; LILFORKgen stays GPL-3.0-or-later.

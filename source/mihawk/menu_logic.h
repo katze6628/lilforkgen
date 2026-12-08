@@ -47,12 +47,8 @@ static const int RES_VAL[] = {50, 55, 60, 65, 67};
 struct settings {
   int fg, modo, res, sharp, fila, fps, c_menu, c_fg, fluxo, preset, gfx, fx, blur;   /* fx: Guard switches (1 subtitle, 2 edge, 4 text, 16 car zone without check, 32 no check at all) */   /* res, sharp, c_menu, c_fg, fluxo: indices; gfx: 0 Performance, 1 Native */
 };
-#ifdef LPZ_STABLE
-/* (fork) stable profile: queue 3 ("Smoother") = steadier pacing, a little more delay. The rest as the default. */
+/* defaults: Performance, queue 3 ("Smoother": steadier pacing, a little more delay), no FPS on screen */
 static struct settings g_set = {1, 7, 2, 4, 3, 0, 0, 1, 0, 1, 0, 49, 0};
-#else
-static struct settings g_set = {1, 7, 2, 4, 2, 0, 0, 1, 0, 1, 0, 49, 0};
-#endif   /* (30/11) defaults: preset Performance (generator + character + subtitle), queue 2, no FPS on screen */
 static const int FLUXO_PCT[] = {50, 65, 75};
 static const char *const MODO_CFG[] = {"mihawk", "lossless", "qualidade", "vetores", "captura", "hibrido", "guard", "mihawkguard"};
 static const char *const MODO_NAME[] = {"MihawkGen (no Guard)", "Lossless", "Lossless Quality", "Game vectors", "Capture (test)", "Lossless + vectors", "Lossless + Guard", "MihawkGen + Guard"};
@@ -90,13 +86,7 @@ static int g_vg_stage = 2;   /* game vectors: 1 = only measure/project/fill (gen
 static int g_vg_hold = 0;    /* game vectors: frame gen held until the final textures are found */
 static int g_ib = 0;  /* off: on the PS5 the INDIRECT_BUFFER from the game's list froze the launch */                                   /* list by INDIRECT_BUFFER (lista_ib=0 turns it off) */
 static int g_hdr_opt = 1, g_hdr_boot = 1;   /* "hdr=1": frame gen with the game in HDR too (experimental; boot3 reads it when the game opens) */
-static int g_hdr_guard = 1, g_network =
-#ifdef LPZ_OFFLINE
-  0;   /* (fork) everything local: no web page, no report, no version check */
-#else
-  1;
-#endif
-/* (0012) g_network: 0 = no page and no report */
+static int g_hdr_guard = 1;
 static int g_hdr_guard_dummy_0004;   /* in HDR the plain generator stays (30/11: the game's vector texture arrives with GARBAGE in HDR; "hdr_guard=1" only for testing) */
 static int g_hdr_now = 0;                   /* the game is in HDR this session (the injector fills it in) */
 /* (0041) in HDR the game delivers the same vectors/depth as in SDR (2304x1296, found after the 2nd search); the "garbage texture"
@@ -143,11 +133,6 @@ static void settings_load(void) {
       if (cfg_int(l, "lista_ib", &v)) g_ib = v != 0;
       if (cfg_int(l, "hdr_mode", &v)) g_hdr_opt = 1;   /* (0036) always on: an old hdr_mode=0 is ignored (and written back as 1) */
       if (cfg_int(l, "hdr_guard", &v)) g_hdr_guard = v != 0;
-#ifdef LPZ_OFFLINE
-      (void)0;   /* (fork) offline build: network stays 0, the config does not turn it back on */
-#else
-      if (cfg_int(l, "network", &v)) g_network = v != 0;
-#endif   /* (0012, idea by danidomi) */
       if (cfg_int(l, "vg_etapa", &v)) g_vg_stage = v;
       if (cfg_int(l, "nitidez", &v) && v >= 0 && v < NSHARP) g_set.sharp = v;
       if (cfg_int(l, "fila_max", &v)) g_set.fila = v >= 3 ? 3 : v > 0 ? 2 : 0;
@@ -184,8 +169,8 @@ static void settings_save(void) {
    * write to a .tmp, force it to disk and only then swap (rename is atomic) */
   FILE *c = fopen(CFG_PATH ".tmp", "w");
   if (c) {
-    fprintf(c, "frame_gen=%d\npreset_v3=%d\nguard_fx=%d\nmotion_blur=%d\nmodo=%s\nres_pct=%d\nnitidez=%d\nfila_max=%d\nfps_na_tela=%d\natalho_menu=%d\natalho_fg=%d\nfluxo=%d\nlista_ib=%d\nvg_etapa=%d\nhdr_mode=%d\nhdr_guard=%d\nnetwork=%d\n",
-            g_set.fg, g_set.preset, g_set.fx, g_set.blur, MODO_CFG[g_modo_saved], RES_VAL[g_set.res], g_set.sharp, g_set.fila, g_set.fps, g_set.c_menu, g_set.c_fg, g_fluxo_saved, g_ib, g_vg_stage, g_hdr_opt, g_hdr_guard, g_network);
+    fprintf(c, "frame_gen=%d\npreset_v3=%d\nguard_fx=%d\nmotion_blur=%d\nmodo=%s\nres_pct=%d\nnitidez=%d\nfila_max=%d\nfps_na_tela=%d\natalho_menu=%d\natalho_fg=%d\nfluxo=%d\nlista_ib=%d\nvg_etapa=%d\nhdr_mode=%d\nhdr_guard=%d\n",
+            g_set.fg, g_set.preset, g_set.fx, g_set.blur, MODO_CFG[g_modo_saved], RES_VAL[g_set.res], g_set.sharp, g_set.fila, g_set.fps, g_set.c_menu, g_set.c_fg, g_fluxo_saved, g_ib, g_vg_stage, g_hdr_opt, g_hdr_guard);
     /* (1440p) the file is rewritten whole: the 1440p keys come back as they were (saida only if on) */
     fprintf(c, "saida=%d\n", g_saida);   /* (06/12) always: -1 Auto, 0 4K, 1440, 1080 */
     if (g_nativo >= 0) fprintf(c, "nativo=%d\n", g_nativo);
@@ -379,7 +364,7 @@ static void ui_push(pid_t pid) {
   kernel_proc_copyin(pid, g_ui, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, ui), sizeof g_ui);
 }
 
-/* changes item 'sel' on page 'page' (button: BT_RIGHT, BT_LEFT or BT_CROSS). Used by the controller and the web page. */
+/* changes item 'sel' on page 'page' (button: BT_RIGHT, BT_LEFT or BT_CROSS). Used by the controller. */
 static void menu_change(int page, int sel, uint32_t pressed) {
   int d = (pressed & BT_RIGHT) ? 1 : (pressed & BT_LEFT) ? -1 : (pressed & BT_CROSS) ? 1 : 0;
   if (!d) return;

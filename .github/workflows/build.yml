@@ -23,10 +23,6 @@ jobs:
 
   build:
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        profile: [stable, upstream]
     steps:
       - uses: actions/checkout@v4
 
@@ -39,11 +35,11 @@ jobs:
           sudo unzip -q -d /opt ps5-payload-sdk.zip
           echo "PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk" >> "$GITHUB_ENV"
 
-      - name: Build (${{ matrix.profile }})
-        run: PROFILE=${{ matrix.profile }} ./build.sh
+      - name: Build
+        run: ./build.sh
 
       - uses: actions/upload-artifact@v4
         with:
-          name: lilforkgen-${{ matrix.profile }}-${{ github.sha }}
+          name: lilforkgen-${{ github.sha }}
           path: out/lilforkgen.elf
           if-no-files-found: error

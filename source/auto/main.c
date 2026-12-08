@@ -109,14 +109,6 @@ static int unlocker_running(void) {
 #define NO_LSFG
 #include "../mihawk/state.h"
 #include "../mihawk/menu_logic.h"   /* the same menu as in the game, for the page */
-#define WEB_IN_GAME 0
-#include "../mihawk/web_menu.h"   /* (v1.2.1) http://<PS5 IP>:7979 with the game closed: writes to the config */
-static void web_before(void) {
-  settings_load(); g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0;
-}
-static void web_after(void) {
-  g_modo_saved = g_set.modo; settings_save();
-}
 /* (v1.2.1) first run of a new version: old test/diagnostic files in /data/lfg change the behaviour
  * (no vsync, Guard stopped in HDR, recordings...) and a config from old versions can hold values that break things (65/67%,
  * "MihawkGen without Guard", test vector stage). Deletes the test files and writes the config again, already fixed. */
@@ -138,7 +130,6 @@ static void upgrade_clean(void) {
   f = fopen("/data/lfg/version.txt", "w"); if (f) { fprintf(f, "%s\n", LPZ_VERSION); fclose(f); }
   char line[120]; snprintf(line, sizeof line, "updated from %s to %s: %d test files removed, config checked", v[0] ? v : "old version", LPZ_VERSION, n); logf2(line);
 }
-static int g_web_want = 1;   /* the port belongs to the injector while it runs */
 /* (fix 0002, idea by thegl0w) one launcher at a time: the running launcher stamps /data/lfg/auto.pid with its pid,
  * the console boot time and the current time, every 5 s. A second launcher that finds a recent stamp (under 15 s) from
  * the same boot exits without touching anything. (Checking the process name does not work on the console.) */
@@ -174,13 +165,7 @@ static int lpz_framegen_running(void) {
   return op > 0 && op != getpid() && ob && ob == boot_time() && now - ot >= 0 && now - ot < 15;
 }
 #define LPZ_BOTH_MSG "LILFORKgen: LPZ Framegen is running too. Remove lpz_framegen.elf from autoload and restart the PS5. LILFORKgen stopped"
-static void idle(int secs) {   /* waits while serving the page */
-  time_t end = time(NULL) + secs;
-  for (;;) { time_t now = time(NULL); heartbeat(); if (now >= end) return;
-    if (!lpz_power_ok()) { if (g_web >= 0) web_close(); sleep(1); continue; }   /* (0070) repouso: porta 7979 fechada */
-    if (g_web_want && g_web < 0) web_open();
-    if (g_web >= 0) web_poll(1000); else sleep(1); }
-}
+static void idle(int secs) { for (int i = 0; i < secs; i++) { heartbeat(); sleep(1); } }
 int main(void) {
   mkdir("/data/lfg", 0777);
   /* (0002) before opening the log: auto.txt belongs to the launcher that is already running */
@@ -204,11 +189,7 @@ int main(void) {
     setvbuf(g_log, NULL, _IONBF, 0);
     fprintf(g_log, "===== LILFORKgen " LPZ_VERSION " | fw %x.%02x | launcher, boot3 and frame gen in this file =====\n",
             (fw >> 24) & 0xff, (fw >> 16) & 0xff); }
-  #ifdef LPZ_RUN_ONCE
   logf2("one game session, then exit");
-#else
-  logf2("launcher: running");
-#endif
   if (reset) { logf2("settings reset: config.txt written with the defaults (/data/lfg/reset)"); notify("LILFORKgen: settings reset to the defaults"); }
   logf2("step 1: update cleanup");
   upgrade_clean();
@@ -216,13 +197,7 @@ int main(void) {
   /* what the frame gen needs from the FPS Unlocker game patch now comes with LILFORKgen itself (boot3). If the unlocker runs too,
    * it can unlock the FPS (its default is fps=60) and fight over the same fixes: warn. */
   if (unlocker_running()) { logf2("warning: FPS Unlocker is running too (not needed)"); notify("LILFORKgen: the FPS Unlocker is not needed - remove it from autoload"); }
-  logf2("step 3: opening the browser menu (port 7979)");
-  { int wo = web_open(); char l3[64]; snprintf(l3, sizeof l3, "step 3: browser menu rc=%d", wo); logf2(l3); }
-  logf2("step 4: getting the IP");
-  { char ip[32] = "", m[160]; for (int i = 0; g_network && i < 10 && !web_ip(ip, sizeof ip); i++) { heartbeat(); sleep(1); }   /* (the network can be slow at boot) */
-    logf2(ip[0] ? "step 5: browser menu with IP, sending the notification" : "step 5: no browser menu, sending the notification");   /* (LILFORKgen) the IP does not go into the log */
-    if (ip[0]) snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game (settings: http://%s:%d). Untested build, own risk", ip, WEB_PORT); else snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game. Untested build, own risk");   /* (0042); (fork) waarschuwing: vibe-coded */
-    notify(m); }
+  notify("LILFORKgen " LPZ_VERSION " ready - open the game. Untested build, own risk");
   { char why[64], l[112]; int ok = lfg_pack_check("/data/lfg/lossless.pack", why, sizeof why);   /* (LILFORKgen) before the game, not after */
     snprintf(l, sizeof l, "lossless.pack %s", why); logf2(l);
     if (!ok) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: lossless.pack %s. Build it with the LFG Builder and copy it to /data/lfg/ - until then the game stays at 30 FPS", why); notify(m); } }
@@ -301,7 +276,6 @@ int main(void) {
     } else if (ok) {
       idle(8);                                     /* deixa a abertura assentar */
       if (find_game() == pid) {
-        g_web_want = 0; web_close();               /* the page moves to the injector (changes right away) */
         r = launch_retry(elf_mihawk, elf_mihawk_end, 30, pid);   /* (0058) */
         snprintf(line, sizeof line, "cycle %d: frame gen started rc=%d", ciclo, r); logf2(line);
       }
@@ -309,19 +283,16 @@ int main(void) {
       if (find_game() == pid && !game_leaving(pid) && !boot3_warned()) notify("LILFORKgen: 60 FPS couldn't start. The game runs at 30 FPS - restart the game to try again");
     }
     /* 3. wait for the game to close */
-    while (find_game() == pid) { if (g_web_want) idle(1); else { heartbeat(); usleep(100000); }
+    while (find_game() == pid) { heartbeat(); usleep(100000);
       if (lpz_power_ok() && !access("/data/lfg/repouso_parou", F_OK)) { remove("/data/lfg/repouso_parou");   /* (0070) */
         logf2("PS5 woke up: frame gen had turned itself off before rest mode");
         notify("LILFORKgen: 60 FPS turned off for rest mode. Restart the game to turn it back on"); } }   /* (0059) with the frame gen running (page with it) notices the close within 0.1 s (was up to 2 s) */
     last_pid = pid;
     snprintf(line, sizeof line, "cycle %d: game closed", ciclo); logf2(line);
-#ifdef LPZ_RUN_ONCE
     /* (LILFORKgen) one session only: the game closed, the launcher exits. Nothing keeps running in the background until the next load. */
-    logf2("one session only (LPZ_RUN_ONCE): game closed, exiting. Load LILFORKgen again before the next game start");
+    logf2("one session only: game closed, exiting. Load LILFORKgen again before the next game start");
     notify("LILFORKgen: game closed, LILFORKgen stopped. Load it again before the next game start");
     break;
-#endif
-    g_web_want = 1;   /* (0059) no 2 s wait here: boot3 has to be waiting before the game reopens */
   }
   return 0;
 }
