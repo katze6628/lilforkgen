@@ -48,10 +48,10 @@ struct mh_state {
   /* controller: hook on the game's scePadReadState (GOT 0xa3ea780) */
   uint64_t fn_padread; uint32_t pad_buttons, pad_seq, pad_or, menu_open, pad_masked, pad_rc;
   uint8_t pad_sticks[4];
-  /* menu: frame gen on/off, combinations the game does not see, sharpness, menu text */
+  /* menu: frame gen on/off, combinations the game does not see, menu text */
   int32_t fg_on, rate_mode;              /* rate_mode: 0 = untouched, 1 = 60 Hz, 2 = 30 Hz */
   uint32_t mask_c1, mask_c2;             /* combinations (3 buttons): with all pressed the game gets an idle controller */
-  uint32_t slot_rc[8], rc_scale;         /* RCAS: push position in each slot and value (float) */
+  uint32_t slot_rc[8], rc_scale;         /* RCAS (MihawkGen only): always 0 now; kept so the blob layout stays the same */
   /* lists: live = slot k * nvar + (hist % nvar); "game only" = solo0 + k; snapshot = slot 2 */
   uint64_t off_stream, off_ui;
   uint32_t nvar, hist, solo0, pipe_kind;  /* pipe_kind: 8 = Lossless + Guard (the only one) */

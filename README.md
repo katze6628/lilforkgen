@@ -34,7 +34,7 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **LFG Builder:** the builder in this repository (`builder/index.html`) is now the LFG Builder. It is black and white (the LPZ builder is blue), so you can see which one you have open. It says LILFORKgen supports only 1440p and 1080p, and it refuses to hand out a pack without the 1440p and 1080p parts. Don't use the LPZ Framegen builder: its packs can have only a 4K part, which LILFORKgen can't use.
 - **Clear message for an old pack:** a `lossless.pack` from an old builder (4K part only) now gives *"your lossless.pack has no 1440p part (old builder)…"* instead of saying the pack is missing.
 - **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lfg/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
-- **Menu only for frame generation:** *More settings* keeps only Sharpness, Render resolution, Output resolution, Input lag, FPS counter and Menu shortcut. *Report a problem*, *Image fixes*, *Motion blur*, the HDR row, *Lighter graphics*, *Vignette* and *Built-in weather fix* are gone. Lighter shadows and fog are now always applied; the weather fix and the vignette removal are gone completely, so weather and vignette stay as the game (or VI-Patch) has them. Problems go to the [issues of this fork](https://github.com/katze6628/lilforkgen/issues) with `LFG_LOG.txt`.
+- **Menu only for frame generation:** *More settings* keeps only Render resolution, Output resolution, Input lag, FPS counter and Menu shortcut. *Sharpness* (it only worked with MihawkGen, so it did nothing any more), *Report a problem*, *Image fixes*, *Motion blur*, the HDR row, *Lighter graphics*, *Vignette* and *Built-in weather fix* are gone. Lighter shadows and fog are now always applied; the weather fix and the vignette removal are gone completely, so weather and vignette stay as the game (or VI-Patch) has them. Problems go to the [issues of this fork](https://github.com/katze6628/lilforkgen/issues) with `LFG_LOG.txt`.
 - **Only the Performance preset:** *Balanced* and *Custom* are gone, and so is *Image fixes* in *More settings*. Performance (generator plus character and subtitle fixes) is the lightest and steadiest. An old config with Balanced or Custom becomes Performance.
 - **After a crash** the next start shows a notification and points to `LFG_LOG_prev.txt`.
 
@@ -143,10 +143,9 @@ Frame generation keeps running while the menu is open.
 
 | Option | Notes |
 | --- | --- |
-| Sharpness | Sharpening of the final image (4 is the default). |
 | Render resolution | **60%** (recommended) or **50%**. 50% is unstable and shows visual glitches. Applies the next time the game starts. |
 | Output resolution | **1440p** (default) or **1080p**. LILFORKgen has no 4K output: a smaller output means less work per frame for the generator. Old settings with 4K or Auto become 1440p. At 1440p the game renders at 2304x1296; at 1080p, at 1920x1080. Applies the next time the game starts. |
-| Input lag | *Lower lag* (default, frame queue of 2) or *Smoother* (3: steadier pacing, a little more delay). |
+| Input lag | *Smoother* (default, frame queue of 3: steadier pacing, a little more delay) or *Lower lag* (2: faster controls). |
 | FPS counter | Shows the frame rate on screen in large type and, below it, the late frames in the last second (0.0 = smooth). |
 | Menu shortcut | Change the button combination. |
 

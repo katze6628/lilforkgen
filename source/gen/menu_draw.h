@@ -16,7 +16,7 @@
 enum { MD_HEADER, MD_TOGGLE, MD_VALUE, MD_ACTION, MD_LINK, MD_SECTION, MD_PRESET, MD_DESC, MD_HELP, MD_FOOTER, MD_GAP };
 struct md_row {
   uint8_t kind, sel, on;          /* sel: the cursor is here; on: switch on */
-  int8_t bar_n, bar_k;            /* segment bar (resolution, sharpness): n segments, k lit; n = 0: no bar */
+  int8_t bar_n, bar_k;            /* segment bar (resolution): n segments, k lit; n = 0: no bar */
   uint8_t dim_value, warn;        /* value in grey (shortcuts); value in orange ("restart") */
   const char *label, *value;      /* HEADER: label = subtitulo, value = versao. PRESET: label = nome, bar_n/bar_k = pontos.
                                    * FOOTER: label = "Close"/"Back", value = texto a direita. GAP: bar_n = altura */

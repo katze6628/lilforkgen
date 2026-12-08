@@ -38,21 +38,19 @@ static const struct combo COMBOS[] = {
 };
 #define NCOMBOS ((int)(sizeof COMBOS / sizeof COMBOS[0]))
 
-static const char *SHARP_NAME[] = {"Off", "1 (soft)", "2", "3", "4 (default)", "5", "6 (strong)"};
-static const float SHARP_VAL[] = {-1.0f, 2.0f, 1.5f, 1.1f, 0.7f, 0.45f, 0.2f};   /* RCAS: scale = 2^-value */
-#define NSHARP 7
 static const int RES_VAL[] = {50, 55, 60, 65, 67};
 #define NRES 5
 
-/* fg, res, sharp, fila, fps, c_menu, c_fg: the player's choices (res, sharp, c_menu, c_fg: indices).
+/* fg, res, fila, fps, c_menu, c_fg: the player's choices (res, c_menu, c_fg: indices). No sharpness: it only worked with
+ * MihawkGen (removed), so the row and the nitidez key are gone.
  * Fixed in LILFORKgen: modo 6 (Lossless + Guard), preset Performance, fx = Guard switches of Performance, no motion blur,
  * gfx 0 (lighter graphics, applied by boot3). fluxo is not used. */
 struct settings {
-  int fg, modo, res, sharp, fila, fps, c_menu, c_fg, fluxo, preset, gfx, fx, blur;
+  int fg, modo, res, fila, fps, c_menu, c_fg, fluxo, preset, gfx, fx, blur;
 };
 #define FX_PERF 49u   /* Guard switches: subtitle + car zone + no check at all */
 /* defaults: queue 3 ("Smoother": steadier pacing, a little more delay), no FPS on screen */
-static struct settings g_set = {1, 6, 2, 4, 3, 0, 0, 1, 0, 1, 0, FX_PERF, 0};
+static struct settings g_set = {1, 6, 2, 3, 0, 0, 1, 0, 1, 0, FX_PERF, 0};
 /* the only preset (shown in the menu) */
 struct preset { const char *name, *d1, *d2; };
 static const struct preset PERF = {"Performance", "Lightest: character + subtitle fix.", "Recommended for most players."};
@@ -94,7 +92,6 @@ static void settings_load(void) {
     while (fgets(l, sizeof l, c)) {
       if (cfg_int(l, "frame_gen", &v)) g_set.fg = v != 0;
       if (cfg_int(l, "res_pct", &v)) { if (v > 60) v = 60;   /* (v1.2.1) 65/67% crashed the game */ int best = 0; for (int i = 0; i < NRES; i++) if (abs(RES_VAL[i] - v) < abs(RES_VAL[best] - v)) best = i; g_set.res = best; }
-      if (cfg_int(l, "nitidez", &v) && v >= 0 && v < NSHARP) g_set.sharp = v;
       if (cfg_int(l, "fila_max", &v)) g_set.fila = v >= 3 ? 3 : v > 0 ? 2 : 0;
       if (cfg_int(l, "fps_na_tela", &v)) g_set.fps = v != 0;
       if (cfg_int(l, "atalho_menu", &v) && v >= 0 && v < NCOMBOS) g_set.c_menu = v;
@@ -117,8 +114,8 @@ static void settings_save(void) {
    * write to a .tmp, force it to disk and only then swap (rename is atomic) */
   FILE *c = fopen(CFG_PATH ".tmp", "w");
   if (c) {
-    fprintf(c, "frame_gen=%d\nres_pct=%d\nnitidez=%d\nfila_max=%d\nfps_na_tela=%d\natalho_menu=%d\natalho_fg=%d\nsaida=%d\n",
-            g_set.fg, RES_VAL[g_set.res], g_set.sharp, g_set.fila, g_set.fps, g_set.c_menu, g_set.c_fg, g_saida);
+    fprintf(c, "frame_gen=%d\nres_pct=%d\nfila_max=%d\nfps_na_tela=%d\natalho_menu=%d\natalho_fg=%d\nsaida=%d\n",
+            g_set.fg, RES_VAL[g_set.res], g_set.fila, g_set.fps, g_set.c_menu, g_set.c_fg, g_saida);
     if (g_nativo >= 0) fprintf(c, "nativo=%d\n", g_nativo);   /* boot3's keys come back as they were */
     if (g_res1440 >= 0) fprintf(c, "res_1440=%d\n", g_res1440);
     if (g_res1080 >= 0) fprintf(c, "res_1080=%d\n", g_res1080);
@@ -159,7 +156,7 @@ static void ui_action(int row, int sel, const char *label) {
 /* two pages: 0 = main, 1 = more settings. Each item has 2 lines of help in the footer (lines 12 and 13). */
 enum { IT_FG, IT_GEN, IT_PRESET, IT_ADV, IT_CLOSE, NMAIN };   /* (0025) Report and (0026) Motion blur moved to More settings (both removed in LILFORKgen) */
 /* (0026) More settings */
-enum { AV_SHARP, AV_RES, AV_NAT, AV_FILA, AV_FPS, AV_CMENU, AV_BACK, NADV };   /* (LILFORKgen) frame gen settings only (lighter graphics always on; no weather/vignette patch) */   /* (1440p) AV_NAT: Native 1440p */
+enum { AV_RES, AV_NAT, AV_FILA, AV_FPS, AV_CMENU, AV_BACK, NADV };   /* (LILFORKgen) frame gen settings only (lighter graphics always on; no weather/vignette patch) */   /* (1440p) AV_NAT: Native 1440p */
 static const char *gen_name(void) { return lossless_ready() ? "Lossless" : "Lossless (missing)"; }   /* (LILFORKgen) o unico gerador */
 /* in the menu: only 50% (with a glitch warning) and 60% */
 #define FXWORD() ((uint32_t)g_set.fx)   /* Guard switches (word 12 of the UI block; bits 8-9, motion blur, always 0) */
@@ -198,16 +195,14 @@ static void ui_build(void) {
     }
   } else {
     snprintf(v, sizeof v, "%d%%%s", RES_VAL[g_set.res], g_set.res != g_res_boot ? " (restart)" : "");
-    ui_item(3, g_sel == AV_SHARP, "Sharpness", SHARP_NAME[g_set.sharp]);
-    ui_item(4, g_sel == AV_RES, "Render resolution", v);
-    ui_item(5, g_sel == AV_FILA, "Input lag", g_set.fila == 3 ? "Smoother" : g_set.fila ? "Lower lag" : "Unlimited");
-    ui_item(6, g_sel == AV_FPS, "FPS counter", g_set.fps ? "On" : "Off");
-    ui_item(7, g_sel == AV_CMENU, "Menu shortcut", COMBOS[g_set.c_menu].name);
+    ui_item(3, g_sel == AV_RES, "Render resolution", v);
+    ui_item(4, g_sel == AV_FILA, "Input lag", g_set.fila == 3 ? "Smoother" : g_set.fila ? "Lower lag" : "Unlimited");
+    ui_item(5, g_sel == AV_FPS, "FPS counter", g_set.fps ? "On" : "Off");
+    ui_item(6, g_sel == AV_CMENU, "Menu shortcut", COMBOS[g_set.c_menu].name);
     switch (g_sel) {
     case AV_RES: h1 = "Lower = lighter. Needs a game restart.";
       h2 = RES_VAL[g_set.res] <= 50 ? "WARNING: 50% is unstable, visual glitches." : "60% is the recommended value."; break;
-    case AV_SHARP: h1 = "Sharpens the image.  4 is the default."; break;
-    case AV_FILA: h1 = "Lower lag: faster controls (default)."; h2 = "Smoother: steadier pacing, a bit more lag."; break;
+    case AV_FILA: h1 = "Smoother: steadier pacing (default)."; h2 = "Lower lag: faster controls."; break;
     case AV_FPS: h1 = "Shows the frame rate in the corner."; break;
     case AV_CMENU: h1 = "Hold these buttons to open this menu."; h2 = "L3+R3 options avoid L1+R1 (cheat codes)."; break;
     case AV_NAT: h1 = "1440p (default) or 1080p. No 4K in LILFORKgen."; h2 = "Needs a game restart."; break;
@@ -254,8 +249,6 @@ static void menu_view(struct md_view *v) {
   } else {
     ROW(MD_HEADER, 0, 1, 0, 0, 0, 0, "More settings", MENU_VER);   /* (0026) low header (on = 1) */
     /* (LILFORKgen) no "Image fixes" row: Performance only, its fixes are fixed */
-    snprintf(val[1], sizeof val[1], "%s", g_set.sharp ? (char[2]){(char)('0' + g_set.sharp), 0} : "Off");
-    ROW(MD_VALUE, g_sel == AV_SHARP, 0, NSHARP - 1, (int8_t)(g_set.sharp - 1), 0, 0, "Sharpness", val[1]);
     snprintf(val[0], sizeof val[0], "%d%%", RES_VAL[g_set.res]);
     if (g_native && g_out_res == 1080) { int nr = RES_VAL[g_set.res] * 2; if (nr > 100) nr = 100; if (g_res1080 >= 50 && g_res1080 <= 100) nr = g_res1080;   /* (1080p) */
       snprintf(val[0], sizeof val[0], "%dx%d", 1920 * nr / 100, 1080 * nr / 100); }
@@ -286,8 +279,6 @@ static void apply_live(pid_t pid) {
   kernel_proc_copyin(pid, &c2, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, mask_c2), 4);
   int32_t fila = g_set.fila;
   kernel_proc_copyin(pid, &fila, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, fila_max), 4);
-  float sc = SHARP_VAL[g_set.sharp] < 0 ? 0.0f : exp2f(-SHARP_VAL[g_set.sharp]);
-  kernel_proc_copyin(pid, &sc, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, rc_scale), 4);
   uint32_t fxw = FXWORD();   /* Guard switches: apply from the start, even without opening the menu */
   kernel_proc_copyin(pid, &fxw, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, ui) + 48, 4);
   uint32_t mo = (uint32_t)g_menu_open;
@@ -311,13 +302,12 @@ static void menu_change(int page, int sel, uint32_t pressed) {
     else snprintf(g_msg, sizeof g_msg, "  Lossless is the only generator");   /* (LILFORKgen) */
     break;
   case IT_PRESET: snprintf(g_msg, sizeof g_msg, "  Performance is the only preset"); break;   /* (LILFORKgen) */
-  case IT_ADV: if (pressed & (BT_CROSS | BT_RIGHT)) { g_page = 1; g_sel = AV_SHARP; } break;   /* (LILFORKgen) Image fixes and Motion blur are hidden */   /* (0026) HDR: os 2 primeiros ficam escondidos */
+  case IT_ADV: if (pressed & (BT_CROSS | BT_RIGHT)) { g_page = 1; g_sel = AV_RES; } break;   /* (LILFORKgen) Image fixes and Motion blur are hidden */   /* (0026) HDR: os 2 primeiros ficam escondidos */
   case IT_CLOSE: if (pressed & BT_CROSS) { g_menu_open = 0; settings_save(); } break;
   } else switch (sel) {
   case AV_RES: g_set.res = RES_VAL[g_set.res] == 50 ? 2 : 0;   /* 60% <-> 50% */
     if (g_set.res != g_res_boot) snprintf(g_msg, sizeof g_msg, "  Resolution applies after game restart");
     break;
-  case AV_SHARP: g_set.sharp = (g_set.sharp + NSHARP + d) % NSHARP; break;
   case AV_FILA: g_set.fila = g_set.fila == 2 ? 3 : 2; break;
   case AV_FPS: g_set.fps = !g_set.fps; break;
   case AV_NAT: { (void)d; g_saida = g_saida == 1080 ? 1440 : 1080; if (g_saida == 1440) g_nativo = 1; }   /* (LILFORKgen) only 1440p <-> 1080p */   /* (1440p) turns on with the mode table (native); 1080p is always native */

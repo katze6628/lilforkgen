@@ -57,6 +57,7 @@ int main(void) {
     CHECK(n > 0, "config.txt empty after save");
     CHECK(!strstr(buf, "id="), "config.txt contains an ID");
     CHECK(!strstr(buf, "network"), "config.txt still has a network key");
+    CHECK(!strstr(buf, "nitidez"), "config.txt still has the removed sharpness key");
     CHECK(!strstr(buf, "weather_fix") && !strstr(buf, "no_vignette") && !strstr(buf, "gfx_leve"), "config.txt still has weather/vignette/graphics keys"); }
 
   /* 4. menu: Output resolution only toggles 1440p <-> 1080p, Generator never leaves Lossless */
