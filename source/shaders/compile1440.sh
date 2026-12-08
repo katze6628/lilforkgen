@@ -1,9 +1,10 @@
 #!/bin/bash
 # LILFORKgen: the shaders that depend on the output size, compiled for a 2560x1440 (or 1920x1080) swapchain
 # (gfx1030 wave32, RADV with RADV_FORCE_FAMILY=navi21). Writes only the *_$SX files:
-#   source/vg/out/vg_{maska,maskb,maskc,guard,blur}_$SX.{bin,cache,txt}
+#   source/vg/out/vg_{maska,maska4,maskb,maskc,guard,blur}_$SX.{bin,cache,txt}
 #   source/gen/{ovmenu,overlay}_$SX.{bin,cache,txt}
 # Then: cd source/gen && python mk_kernel_k.py ../vg/out vg_guard_$SX GDK1440 guard_k_$SX.h
+#   and python mk_kernel_k.py ../vg/out vg_maska4_$SX MSK1440 mask_k_$SX.h (MSK1080 for 1080)
 # Linux: bash source/shaders/compile1440.sh
 set -e
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
@@ -19,8 +20,9 @@ c() { # pasta nome spv bindings push spec
   printf "%-16s %6s bytes  scratch=%s\n" $2 $(stat -c %s $1/$2.bin) $(grep -c 'scratch_' $1/$2.txt || true)
 }
 cd "$T/vg"
-for X in vg_maska vg_maskb vg_maskc vg_guard vg_blur; do glslangValidator -V --target-env vulkan1.1 $D $X.comp -o $T/$X.spv > /dev/null; done
+for X in vg_maska vg_maska4 vg_maskb vg_maskc vg_guard vg_blur; do glslangValidator -V --target-env vulkan1.1 $D $X.comp -o $T/$X.spv > /dev/null; done
 c "$SRC/vg/out" vg_maska_$SX $T/vg_maska.spv 0,2,2,2,7,7 8 ""
+c "$SRC/vg/out" vg_maska4_$SX $T/vg_maska4.spv 0,2,2,2,7,7 8 ""   # (LILFORKgen) swapped in by the injector
 c "$SRC/vg/out" vg_maskb_$SX $T/vg_maskb.spv 7 8 ""
 c "$SRC/vg/out" vg_maskc_$SX $T/vg_maskc.spv 7 8 ""
 c "$SRC/vg/out" vg_guard_$SX $T/vg_guard.spv 0,2,2,2,2,2,2,7,7,3,7 8 ""
