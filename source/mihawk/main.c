@@ -110,9 +110,11 @@ static void web_before(void) {}
 static void web_after(void) { settings_save(); apply_live(g_web_pid); ui_push(g_web_pid); }
 /* ---- v1.2: "Report a problem": manda o log unico (/data/lpz/LPZ_LOG.txt) para o desenvolvedor pelo ntfy.sh (HTTP simples,
  * anexo; so quando a pessoa aperta no menu). Devolve o codigo do report (0 = falhou). */
+#ifndef LPZ_OFFLINE
 #include <netdb.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
+#endif
 /* Topico do report: so na build oficial (report_topic.h e privado, fora do repositorio; modelo em report_topic.h.example).
  * No binario ele fica embaralhado (XOR), para nao aparecer num "strings". Sem o arquivo, o Report fica desligado. */
 #if __has_include("report_topic.h")
@@ -134,6 +136,9 @@ static const char *report_topic(void) { return ""; }
 #endif
 /* ID do jogador: 6 letras/numeros sorteados uma vez e guardados em /data/lpz/id.txt (sem relacao com conta ou console).
  * A pessoa ve no menu e passa para o desenvolvedor; o report leva o mesmo ID no titulo. */
+#if 1   /* (LILFORKgen) sem ID de jogador: nao ha report para onde mandar. O id.txt de versoes antigas e apagado. */
+static void player_id_load(void) { remove("/data/lpz/id.txt"); }
+#else
 static void player_id_load(void) {
   FILE *i = fopen("/data/lpz/id.txt", "r"); char b[16] = {0};
   if (i) { if (fgets(b, sizeof b, i)) { int n = 0; while (n < 6 && ((b[n] >= 'A' && b[n] <= 'Z') || (b[n] >= '2' && b[n] <= '9'))) n++; if (n == 6) { memcpy(g_player_id, b, 6); g_player_id[6] = 0; fclose(i); return; } } fclose(i); }
@@ -143,9 +148,13 @@ static void player_id_load(void) {
   g_player_id[6] = 0;
   i = fopen("/data/lpz/id.txt", "w"); if (i) { fprintf(i, "%s\n", g_player_id); fclose(i); }
 }
+#endif
 /* (0011) o que o report resume no topo (preenchido ao longo da sessao) */
 static int g_hdr;
 static struct { int hz, pauses, pad_rc, rate_rc, enforced, prev_end; } g_diag = {0, 0, -1, -1, 0, -1};
+#ifdef LPZ_OFFLINE
+static unsigned send_report(FILE *f, const struct mh_state *st) { (void)st; fprintf(f, "report: build offline, sem rede\n"); return 0; }
+#else
 static unsigned send_report(FILE *f, const struct mh_state *st) {
   if (!g_network) { fprintf(f, "report: desligado (network=0 no config)\n"); return 0; }   /* (0012) */
   if (!LPZ_HAS_REPORT) { fprintf(f, "report: esta build nao envia (sem report_topic.h)\n"); return 0; }
@@ -182,6 +191,7 @@ static unsigned send_report(FILE *f, const struct mh_state *st) {
   if (sk >= 0) close(sk); freeaddrinfo(ai);
   return ok ? code : 0;
 }
+#endif   /* LPZ_OFFLINE */
 /* (0042) o jogo esta fechando ou ja fechou: sem aviso de parada (fechar o jogo nao e falha) */
 static int game_gone(pid_t pid) {
   static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
@@ -1149,7 +1159,7 @@ int main(void) {
    * acrescenta. Rodando sem o launcher, o arquivo pode crescer: passou de 4 MB, vira o _prev */
   { FILE *o = fopen("/data/lpz/LPZ_LOG.txt", "rb"); long cur = 0;
     if (o) { fseek(o, 0, SEEK_END); cur = ftell(o); fclose(o); }
-    if (cur > 4 * 1024 * 1024) { remove("/data/lpz/LPZ_LOG_prev.txt"); rename("/data/lpz/LPZ_LOG.txt", "/data/lpz/LPZ_LOG_prev.txt"); } }
+    if (cur > 1024 * 1024) {   /* (LILFORKgen) 1 MB (era 4 MB) */ remove("/data/lpz/LPZ_LOG_prev.txt"); rename("/data/lpz/LPZ_LOG.txt", "/data/lpz/LPZ_LOG_prev.txt"); } }
   { FILE *o = fopen("/data/lpz/LPZ_LOG_prev.txt", "rb");
     if (o) { char tail[1024]; fseek(o, 0, SEEK_END); long sz = ftell(o); fseek(o, sz > 1000 ? sz - 1000 : 0, SEEK_SET);
       size_t n = fread(tail, 1, 1000, o); tail[n] = 0; fclose(o);

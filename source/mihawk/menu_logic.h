@@ -308,7 +308,12 @@ static void ui_build(void) {
     case AV_CMENU: h1 = "Hold these buttons to open this menu."; h2 = "L3+R3 options avoid L1+R1 (cheat codes)."; break;
     case AV_GFX: h1 = "Lighter shadows and fog: smoother 60 FPS."; h2 = "Turn off if another patch sets graphics."; break;
     case AV_NAT: h1 = "4K is best. 1440p/1080p: beta (map, phone)."; h2 = "Auto: what your PS5 sends. Needs a game restart."; break;
-    case AV_REPORT: h1 = "Only if something went wrong: sends the LPZ log."; { static char idl[48]; snprintf(idl, sizeof idl, "Your ID: %s  (tell it to the dev)", g_player_id); h2 = idl; } break;
+    case AV_REPORT:
+#ifdef LPZ_OFFLINE
+      h1 = "Not available: offline build, nothing leaves the PS5."; h2 = "Open an issue on GitHub with /data/lpz/LPZ_LOG.txt"; break;
+#else
+      h1 = "Only if something went wrong: sends the LPZ log."; h2 = "No ID is sent."; break;
+#endif
     case AV_BACK: h1 = "Back to the main page."; break;
     }
   }

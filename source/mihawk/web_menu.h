@@ -4,14 +4,26 @@
  * Quem inclui define web_before() (antes de cada pedido) e web_after() (depois de uma mudanca). Sem threads: web_poll()
  * e chamada no laco de quem inclui e so atende se houver conexao esperando. */
 #pragma once
+#include <unistd.h>
+#ifndef LPZ_OFFLINE
 #include <sys/socket.h>
 #include <sys/select.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
-#include <unistd.h>
+#endif
 #include <time.h>
 #include <strings.h>
 #define WEB_PORT 7979
+#ifdef LPZ_OFFLINE
+/* (LILFORKgen) build offline: nenhum socket no binario. Mesmas funcoes, sem rede: a pagina nunca abre. */
+static int g_web = -1;
+static void web_before(void);
+static void web_after(void);
+static int web_open(void) { return 0; }
+static void web_close(void) {}
+static int web_ip(char *out, size_t n) { (void)out; (void)n; return 0; }
+static void web_poll(int ms) { usleep((useconds_t)ms * 1000); }
+#else
 static int g_web = -1;
 static void web_before(void);
 static void web_after(void);
@@ -181,3 +193,4 @@ static void web_poll(int ms) {
   /* (0043) depois do repouso a porta fica sempre "pronta" e o accept falha: fecha (quem chama reabre) e espera */
   if (n != 0) { web_close(); usleep(ms * 1000); }
 }
+#endif   /* LPZ_OFFLINE */

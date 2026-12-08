@@ -117,7 +117,6 @@ static int unlocker_running(void) {
 #endif   /* (v1.2.1) aviso de versao nova (so avisa) */
 static void web_before(void) {
   settings_load(); g_has_lsfg = access("/data/lpz/lossless.pack", R_OK) == 0;
-  FILE *f = fopen("/data/lpz/id.txt", "r"); if (f) { if (fgets(g_player_id, sizeof g_player_id, f)) g_player_id[strcspn(g_player_id, "\r\n")] = 0; fclose(f); }
 }
 static void web_after(void) {
   if (g_report_req) { g_report_req = 0; snprintf(g_msg, sizeof g_msg, "  Reports are sent while the game runs"); }
@@ -189,12 +188,16 @@ int main(void) {
                                       "/data/lpz/mihawk.txt", "/data/lpz/mihawk_prev.txt"};
     for (size_t i = 0; i < sizeof old / sizeof *old; i++) remove(old[i]); }
   g_log = fopen("/data/lpz/LPZ_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
-  if (g_log) { uint32_t fw = kernel_get_fw_version(); char id[16] = "-";
-    FILE *fi = fopen("/data/lpz/id.txt", "r"); if (fi) { if (fgets(id, sizeof id, fi)) id[strcspn(id, "\r\n")] = 0; fclose(fi); }
+  remove("/data/lpz/id.txt");   /* (LILFORKgen) sem ID de jogador */
+  if (g_log) { uint32_t fw = kernel_get_fw_version();   /* firmware: so para achar problemas de compatibilidade, fica no PS5 */
     setvbuf(g_log, NULL, _IONBF, 0);
-    fprintf(g_log, "===== LILFORKgen " LPZ_VERSION " | fw %x.%02x | ID %s | launcher, boot3 e frame gen neste arquivo =====\n",
-            (fw >> 24) & 0xff, (fw >> 16) & 0xff, id); }
+    fprintf(g_log, "===== LILFORKgen " LPZ_VERSION " | fw %x.%02x | launcher, boot3 e frame gen neste arquivo =====\n",
+            (fw >> 24) & 0xff, (fw >> 16) & 0xff); }
+  #ifdef LPZ_RUN_ONCE
+  logf2("lilforkgen: uma sessao do jogo, depois sai");
+#else
   logf2("lpz framegen auto: residente");
+#endif
   logf2("passo 1: limpeza de atualizacao");
   upgrade_clean();
   logf2("passo 2: procurando outro unlocker");
@@ -205,7 +208,7 @@ int main(void) {
   { int wo = web_open(); char l3[64]; snprintf(l3, sizeof l3, "passo 3: pagina rc=%d", wo); logf2(l3); }
   logf2("passo 4: buscando o IP");
   { char ip[32] = "", m[160]; for (int i = 0; g_network && i < 10 && !web_ip(ip, sizeof ip); i++) { heartbeat(); sleep(1); }   /* (a rede pode demorar no boot) */
-    { char l5[80]; snprintf(l5, sizeof l5, "passo 5: IP=%s, mandando a notificacao", ip[0] ? ip : "(nenhum)"); logf2(l5); }
+    logf2(ip[0] ? "passo 5: pagina com IP, mandando a notificacao" : "passo 5: sem pagina, mandando a notificacao");   /* (LILFORKgen) o IP nao vai para o log */
     if (ip[0]) snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game (settings: http://%s:%d). Untested build, own risk", ip, WEB_PORT); else snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game. Untested build, own risk");   /* (0042); (fork) waarschuwing: vibe-coded */
     notify(m); }
 #if defined(LPZ_UPDATE_CHECK) && !defined(LPZ_OFFLINE)
@@ -219,7 +222,7 @@ int main(void) {
   for (int ciclo = 1; ; ciclo++) {
     char line[200];
     /* (0036) o log nao cresce para sempre: passou de 2 MB, vira LPZ_LOG_prev.txt (nada mais esta escrevendo agora) */
-    if (g_log && ftell(g_log) > 2 * 1024 * 1024) { fclose(g_log); remove("/data/lpz/LPZ_LOG_prev.txt");
+    if (g_log && ftell(g_log) > 512 * 1024) {   /* (LILFORKgen) 512 KB (era 2 MB) */ fclose(g_log); remove("/data/lpz/LPZ_LOG_prev.txt");
       rename("/data/lpz/LPZ_LOG.txt", "/data/lpz/LPZ_LOG_prev.txt"); g_log = fopen("/data/lpz/LPZ_LOG.txt", "a");   /* (0040) "a": o boot3 e a frame gen escrevem no mesmo arquivo; com "w" o launcher gravava por cima deles */
       if (g_log) setvbuf(g_log, NULL, _IONBF, 0); logf2("log anterior passou de 2 MB: agora em LPZ_LOG_prev.txt"); }
     /* 1. sem jogo: dispara o boot3 (ele espera o jogo para sempre) */
@@ -300,6 +303,12 @@ int main(void) {
         notify("LILFORKgen: 60 FPS turned off for rest mode. Restart the game to turn it back on"); } }   /* (0059) com a frame gen rodando (pagina com ela) nota o fechamento em 0,1 s (eram ate 2 s) */
     last_pid = pid;
     snprintf(line, sizeof line, "ciclo %d: jogo fechou", ciclo); logf2(line);
+#ifdef LPZ_RUN_ONCE
+    /* (LILFORKgen) uma sessao so: o jogo fechou, o launcher sai. Nada fica rodando no fundo ate a proxima carga. */
+    logf2("uma sessao so (LPZ_RUN_ONCE): jogo fechou, saindo. Carregue de novo antes de abrir o jogo outra vez");
+    notify("LILFORKgen: game closed, LILFORKgen stopped. Load it again before the next game start");
+    break;
+#endif
     g_web_want = 1;   /* (0059) sem a espera de 2 s aqui: o boot3 tem que estar esperando antes de o jogo reabrir */
   }
   return 0;

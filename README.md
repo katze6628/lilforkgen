@@ -19,11 +19,14 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **No HDR.** In HDR the PS5 always outputs 4K, so frame generation does not start in HDR; the game keeps running at 30 FPS and a notification asks you to turn HDR off.
 
 **Stability**
+- **Runs once** (`-DLPZ_RUN_ONCE`, on by default in `build.sh`): LILFORKgen handles one game session and then exits when you close the game. Nothing keeps running in the background. Load it again before you start the game the next time (or restart the PS5 with autoload on).
 - **Stable profile** (`-DLPZ_STABLE`, on by default in `build.sh`): *Input lag* starts on *Smoother* (frame queue of 3) for more even frame pacing, at the cost of a little more input delay.
 - **Fixes:** a memory leak and a possible endless loop in the game detection; uploads to the GPU stop at once when the game closes instead of waiting 2 seconds; the launcher no longer waits 10 seconds for a network address when the network is off.
 
 **Privacy and security**
-- **Offline profile** (`-DLPZ_OFFLINE`, on by default in `build.sh`): no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. `network=1` in `config.txt` cannot turn it back on. Everything is set from the in-game menu.
+- **Offline profile** (`-DLPZ_OFFLINE`, on by default in `build.sh`): the network code is **not in the file at all**: no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. The only connection left is the local one to elfldr on the console itself (127.0.0.1:9021), used to start the frame generation part. Everything is set from the in-game menu.
+- **No player ID:** the random ID (`/data/lpz/id.txt`) is gone and an old one is deleted. Logs no longer contain an ID or an IP address; they keep only the firmware version (needed to find compatibility problems) and never leave the PS5.
+- **Smaller logs:** `LPZ_LOG.txt` rolls over at 512 KB (was 2 MB), with one previous log kept.
 - **Safer browser menu** (only in `PROFILE=upstream` builds): answers only requests addressed to the console's IP, takes setting changes only from its own page, and a slow client can no longer stall the frame generation loop.
 
 **Project**
@@ -60,8 +63,9 @@ LILFORKgen is a single file: `lilforkgen.elf`. Download it from the latest run i
 0. **Coming from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager (and its autoload), so the two never run together.
 1. **Add it to PS5 Payload Manager** as a local payload and enable it for autoload. Put it **after** kstuff and elfldr in the autoload order.
 2. **Restart the console** (or load it once by hand), **then start the game.** Always start the game *after* LILFORKgen is loaded.
+3. **One game session per load.** When you close the game, LILFORKgen stops itself (notification: *"game closed, LILFORKgen stopped"*). Load it again, or restart the PS5 with autoload, before the next game start.
 
-When frame generation starts you will see *"LILFORKgen: 60 FPS on. Menu: hold L1+R1+Right (or L3+R3+Right), or open http://<PS5 IP>:7979"*.
+When frame generation starts you will see *"LILFORKgen: 60 FPS ON. Menu: hold L1+R1+Right"* (or the shortcut you picked).
 
 **Updating?** Just replace the elf. Your settings are kept; values that break the game (65/67% resolution, leftover test files) are fixed automatically.
 
@@ -88,7 +92,7 @@ Each change is written only if the game code matches the expected bytes, so a di
 
 Frame generation keeps running while the menu is open.
 
-**Menu in the browser:** open `http://<PS5 IP>:7979` on a phone or PC on the same network. Same options as the in-game menu; changes apply right away while you play.
+**Menu in the browser:** only in `PROFILE=upstream` builds. The default offline build has no browser menu: use the in-game menu.
 
 ### Generator and preset
 
@@ -119,7 +123,7 @@ Changing the generator applies when the menu closes (a notification shows while 
 | Vignette | The game's dark screen edges (off by default). Applies the next time the game starts. |
 | Built-in weather fix | On by default. Turn it off to use VI-Patch's weather fix instead. Applies the next time the game starts. |
 | Menu shortcut | Change the button combination. |
-| Report a problem | Not available in LILFORKgen builds (no report server). Open an issue with `/data/lpz/LPZ_LOG.txt` instead. |
+| Report a problem | Not available in the offline build: nothing leaves the PS5. Open an issue with `/data/lpz/LPZ_LOG.txt` instead. |
 
 The *Report a problem* line shows **your ID** (6 letters and numbers). It is random, created once on your console, and not linked to your account.
 
@@ -144,7 +148,7 @@ The pack is made for your copy and for this version of LILFORKgen. **Do not shar
 
 ## Known issues
 
-- **The menu does not open** for some players (remapped controller buttons, some firmwares). Try **L3 + R3 + Right**, or use the browser menu at `http://<PS5 IP>:7979`.
+- **The menu does not open** for some players (remapped controller buttons, some firmwares). Try **L3 + R3 + Right**. The offline build has no browser menu to fall back on.
 - **Other game patches:** since v1.3.2 LILFORKgen works together with VI-Patch and the translation patches. Patches that change resolution, FPS or motion blur can still conflict: turn those options off in the other patch (VI-Patch keeps its settings in `/data/vi-patch/vipatch.txt`, even when it is not running). If a VI-Patch option needs the same memory, LILFORKgen stays off and tells you which option to turn off.
 - **50% resolution** shows visual glitches.
 - **MihawkGen and the big map:** the map can look rough while it scrolls (its motion estimation misses there). Lossless handles it.

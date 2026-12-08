@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="${OUT:-$ROOT/out}"
 VERSION="${LPZ_VERSION:-lilfork-$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || echo dev)}"
 case "${PROFILE:-stable}" in
-  stable)   PROF="-DLPZ_OFFLINE -DLPZ_STABLE" ;;
+  stable)   PROF="-DLPZ_OFFLINE -DLPZ_STABLE -DLPZ_RUN_ONCE" ;;
   upstream) PROF="" ;;
   *) echo "unknown PROFILE (stable|upstream)"; exit 1 ;;
 esac
