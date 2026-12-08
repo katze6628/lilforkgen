@@ -61,8 +61,9 @@ struct mh_state {
   uint32_t sp_hist[16], sp_min, margin;   /* sp_hist[i]: frames with space in [i*1024, (i+1)*1024) */
   uint64_t cb_dump[16]; uint32_t cb_dumped, use_grow;   /* use_grow: asks for more space through the game's own routine */
   uint32_t grow_calls, grow_ok;
-  /* (LILFORKgen) the menu passes of each list: position (low 20 bits) and size (high 12 bits) in words; NOP while the menu is closed */
-  uint32_t slot_mn[8][3];
+  /* capture (diagnostics): list section that only runs when cap_req; otherwise it becomes NOP */
+  uint32_t slot_cap[8][2];                /* [slot]: position and size (words) of the section */
+  uint32_t cap_req, cap_done;
   /* extra frame (Private): when the game is late, 2 generated frames (t = 1/3 in the 3rd buffer, 2/3 in the 4th) instead of 1.
    * Own lists at va + off_dbl + k * MH_DBL_SLOT (the 8 normal lists stay as they are). */
   uint64_t off_dbl, dbl_ticks;           /* dbl_ticks: one screen refresh (16.67 ms) in rdtsc */
@@ -85,6 +86,9 @@ struct mh_state {
   uint32_t rest_hold, rest_holds;
   uint8_t ui[MH_UI_BYTES];               /* copied to va + MH_OFF_UI every frame */
 };
+/* (LILFORKgen) the blob is LPZ Framegen's prebuilt one (blob_bin.h): the layout above must stay exactly as it is */
+_Static_assert(sizeof(struct mh_state) == 3456 && __builtin_offsetof(struct mh_state, slot_cap) == 0x960 &&
+               __builtin_offsetof(struct mh_state, ui) == 3456 - MH_UI_BYTES, "mh_state layout changed: the prebuilt blob would break");
 #define MH_STG_SIZE 0x100000ULL
 #define MH_DBL_SLOT 0x10000ULL
 #define MH_OFF_DBL 0x100000ULL           /* double lists (2 x 64 KB) */

@@ -6,7 +6,8 @@
  *   - LPZ Framegen v1.3.6: every pass is followed by a full barrier (wait for the whole GPU + cache flush); motion blur
  *     runs (and returns at once); the capture section is copied into the game's list and skipped by a jump;
  *   - LILFORKgen: the same order, with source/gen/gpu_plan.h deciding which passes are left out and where barriers go.
- * With the menu closed its passes become a NOP (source/gen/blob.c), so they are counted out on that line.
+ * With the menu closed the later menu passes are skipped by a NOP (the section at the end of the list), so they are
+ * counted out on that line.
  * Then it checks, with its own pairwise test (not the gpu_plan.h code), that no two passes between two barriers touch
  * the same resource where one of them writes it. Fails if that ever happens. */
 #include <stdio.h>
@@ -26,10 +27,11 @@ static int ov_skip(const struct lp_pass *p) {
 static int H;   /* history slot of the list being walked */
 static int in_list(uint32_t i) { const struct lp_pass *p = &PS[i];
   return !(p->mode == 4 || ov_skip(p) || p->mode == 8 || (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + H)) && !gp_left_out(p); }
-/* the frame list for history slot h: pass indexes in order. lf = 1: LILFORKgen's list (copies nobody reads left out) */
-static int order(int h, int *out, int lf) {
+/* the frame list for history slot h: pass indexes in order. lf = 1: LILFORKgen's list (copies nobody reads left out, the
+ * later menu passes together at the end; *skip_from = where the section skipped while the menu is closed starts) */
+static int order(int h, int *out, int lf, int *skip_from) {
   H = h;
-  int n = 0, got_ov = 0, got_mn = 0;
+  int n = 0, got_ov = 0, got_mn = 0, late[8], nl = 0;
   for (uint32_t i = 0; i < NP; i++) { const struct lp_pass *p = &PS[i];   /* counter and menu on the current frame first */
     if (p->mode == 4 || p->ref[0] != -2) continue;
     int ovp = is_ov(p), mn = !ovp && is_menu(p);
@@ -38,7 +40,10 @@ static int order(int h, int *out, int lf) {
   for (uint32_t i = 0; i < NP; i++) { const struct lp_pass *p = &PS[i];
     if (p->mode == 4 || ov_skip(p) || p->mode == 8 || (p->mode >= 5 && p->mode <= 7 && p->mode != 5 + h)) continue;
     if (lf && in_list(i) && gp_unread_copy(PS, NP, i, (int)K[p->k].npush, in_list)) continue;
+    if (lf && K[p->k].npush == 0 && is_menu(p) && nl < 4) { late[nl++] = (int)i; continue; }
     out[n++] = (int)i; }
+  *skip_from = n;
+  for (int j = 0; j < nl; j++) out[n++] = late[j];
   return n;
 }
 static double threads(const struct lp_pass *p) { const struct lp_kernel *k = &K[p->k]; return (double)p->gx * p->gy * k->lx * k->ly * k->lz; }
@@ -63,13 +68,13 @@ static void part(const char *path, const char *name) {
   double up_d = 0, up_b = 0, up_t = 0, up_w = 0, lf_d = 0, lf_b = 0, lf_t = 0, lf_w = 0, lf_mt = 0, maxbatch = 0;
   int ord[4096];
   for (int h = 0; h < 3; h++) {
-    int n = order(h, ord, 0);
+    int sf; int n = order(h, ord, 0, &sf);
     up_b += 1; up_w += BARRIER_WORDS;   /* barrier at the start of the list */
     for (int x = 0; x < n; x++) { const struct lp_pass *p = &PS[ord[x]];
       up_w += words(p) + BARRIER_WORDS;              /* copied every frame, the capture section too */
       if (p->cap) continue;                           /* skipped on the GPU by a jump */
       up_d++; up_b++; up_t += threads(p); }
-    n = order(h, ord, 1);
+    n = order(h, ord, 1, &sf);
     lf_b += 1; lf_w += BARRIER_WORDS;
     struct gp_hz hz = {{0}, {0}, 0, 0}; int start = -1;
     for (int x = 0; x < n; x++) { const struct lp_pass *p = &PS[ord[x]];
@@ -79,7 +84,7 @@ static void part(const char *path, const char *name) {
       for (int y = start; y < x; y++) if (!gp_left_out(&PS[ord[y]]) && clash(&PS[ord[y]], p)) {
         printf("FAIL %s h=%d: passes %d and %d run together but share a resource\n", name, h, ord[y], ord[x]); fails++; }
       if (x - start + 1 > maxbatch) maxbatch = x - start + 1;
-      lf_d++; lf_t += threads(p); lf_w += words(p); if (is_menu(p)) lf_mt += threads(p); }
+      lf_d++; lf_t += threads(p); lf_w += words(p); if (x >= sf) lf_mt += threads(p); }
     lf_b += 1; lf_w += BARRIER_WORDS;   /* barrier at the end of the list */
   }
   up_d /= 3; up_b /= 3; up_t /= 3; up_w /= 3; lf_d /= 3; lf_b /= 3; lf_t /= 3; lf_w /= 3; lf_mt /= 3;

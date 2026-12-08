@@ -315,12 +315,27 @@ static void disp_settle(pid_t pid, FILE *f) {
   disp_read(pid, &a);
   fprintf(f, "game display not stable after 2 min (format %u, reset %u, 3rd buffer %u): continuing anyway\n", a.fmt, a.reset, a.cave);
 }
+/* (LILFORKgen) the menu section of each list (lsfg_build.h). LPZ's blob turns the capture section (slot_cap) into a NOP every
+ * frame (nothing asks for a capture), so it holds the menu section while the menu is closed and 0 while it is open. A torn read
+ * in the blob only mixes 0 with the right values (needs position and size >= 2 together), so it never skips anything else. */
+static uint32_t g_mn_sect[8][2]; static int g_mn_pub = -1;
+static void mn_skip_fill(struct mh_state *s) {
+  int skip = !g_menu_open;
+  for (int i = 0; i < 8; i++) { s->slot_cap[i][0] = skip ? g_mn_sect[i][0] : 0; s->slot_cap[i][1] = skip ? g_mn_sect[i][1] : 0; }
+  g_mn_pub = skip;
+}
+static void mn_skip_sync(pid_t pid, struct mh_state *s) {   /* after the menu may have opened or closed */
+  if (g_mn_pub < 0 || g_mn_pub == !g_menu_open) return;
+  mn_skip_fill(s);
+  kernel_proc_copyin(pid, s->slot_cap, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, slot_cap), sizeof s->slot_cap);
+}
 /* publishes the lists (slots) in the game state and turns on (stage 5) */
 static struct disp_id g_disp0; static int g_disp0_ok;   /* (0040) the game screen read together with g_game */
 static void pipe_publish(pid_t pid, struct mh_state *s) {
   if (fg_stopped(pid)) return;   /* (0040) does not turn on again (stage 5) a routine that has already stopped: it would return the memory again */
 #define PUB(field) kernel_proc_copyin(pid, &s->field, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, field), sizeof s->field)
-  PUB(slot_words); PUB(slot_ov); PUB(slot_rc); PUB(slot_mn); PUB(off_stream); PUB(off_ui); PUB(nvar); PUB(solo0); PUB(pipe_kind);
+  mn_skip_fill(s);
+  PUB(slot_words); PUB(slot_ov); PUB(slot_rc); PUB(slot_cap); PUB(off_stream); PUB(off_ui); PUB(nvar); PUB(solo0); PUB(pipe_kind);
   s->dbl_pend_max = g_set.fila > 0 ? (uint32_t)g_set.fila : 4;   /* extra frame: only with the queue up to the normal level */
   PUB(off_dbl); PUB(dbl_words); PUB(dbl_ov); PUB(gen_idx2); PUB(dbl_ticks); PUB(dbl_pend_max); PUB(dbl_on);
   uint32_t z = 0; kernel_proc_copyin(pid, &z, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, hist), 4);
@@ -423,14 +438,14 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
   for (int k = 0; k < 2; k++) for (int h = 0; h < LP_NVAR; h++) for (uint32_t p = 0; p < g_lp->npasses; p++)
     lp_build_table((uint32_t *)(tables + ((uint64_t)(k * LP_NVAR + h) * g_lp->npasses + p) * (uint64_t)g_lp->table_sz), &g_lp->passes[p], k);
   memset(s->slot_words, 0, sizeof s->slot_words); memset(s->slot_ov, 0, sizeof s->slot_ov); memset(s->slot_rc, 0, sizeof s->slot_rc);
-  memset(s->slot_mn, 0, sizeof s->slot_mn);
+  memset(s->slot_cap, 0, sizeof s->slot_cap); memset(g_mn_sect, 0, sizeof g_mn_sect);
   for (int k = 0; k < 2; k++) {
     uint32_t ovn;
     for (int h = 0; h < LP_NVAR; h++) {
       int slot = k * LP_NVAR + h;
-      s->slot_words[slot] = lp_build_stream((uint32_t *)(streams + slot * MH_STREAM_SLOT), k, h, 0, s->slot_ov[slot], &ovn, s->slot_mn[slot]);
+      s->slot_words[slot] = lp_build_stream((uint32_t *)(streams + slot * MH_STREAM_SLOT), k, h, 0, s->slot_ov[slot], &ovn, g_mn_sect[slot]);
     }
-    s->slot_words[6 + k] = lp_build_stream((uint32_t *)(streams + (6 + k) * MH_STREAM_SLOT), k, 0, 1, s->slot_ov[6 + k], &ovn, s->slot_mn[6 + k]);
+    s->slot_words[6 + k] = lp_build_stream((uint32_t *)(streams + (6 + k) * MH_STREAM_SLOT), k, 0, 1, s->slot_ov[6 + k], &ovn, g_mn_sect[6 + k]);
   }
   s->off_stream = g_lp->off_stream; s->off_ui = g_lp->off_ui; s->nvar = LP_NVAR; s->solo0 = 6;
   fprintf(f, "LSFG lists: %u %u %u / %u %u %u  game only %u %u words (flow %dx%d)\n", s->slot_words[0], s->slot_words[1], s->slot_words[2],
@@ -662,8 +677,8 @@ static int lsfg_rebuild(pid_t pid, FILE *f, struct mh_state *s) {
     for (int k = 0; k < 2; k++) {
       uint32_t ovn;
       for (int h = 0; h < LP_NVAR; h++) { int slot = k * LP_NVAR + h;
-        s->slot_words[slot] = lp_build_stream((uint32_t *)(streams + slot * MH_STREAM_SLOT), k, h, 0, s->slot_ov[slot], &ovn, s->slot_mn[slot]); }
-      s->slot_words[6 + k] = lp_build_stream((uint32_t *)(streams + (6 + k) * MH_STREAM_SLOT), k, 0, 1, s->slot_ov[6 + k], &ovn, s->slot_mn[6 + k]);
+        s->slot_words[slot] = lp_build_stream((uint32_t *)(streams + slot * MH_STREAM_SLOT), k, h, 0, s->slot_ov[slot], &ovn, g_mn_sect[slot]); }
+      s->slot_words[6 + k] = lp_build_stream((uint32_t *)(streams + (6 + k) * MH_STREAM_SLOT), k, 0, 1, s->slot_ov[6 + k], &ovn, g_mn_sect[6 + k]);
     }
     ok = upload(pid, g_va + g_lp->off_stream, streams, 8 * MH_STREAM_SLOT, f, "lists") == 0;
     if (ok) pipe_publish(pid, s);
@@ -1016,6 +1031,7 @@ int main(void) {
         if (pb[2]) { uint32_t z = 0; kernel_proc_copyin(pid, &z, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, pad_or), 4); }
         struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
         menu_tick(pid, b, (uint64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000, f);
+        mn_skip_sync(pid, &s);
         menu_present(pid, f, &s, (uint64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
         if (s.stage == 5 && (q & 1) == 0) gpu_time_sample(pid, &s);
       }

@@ -94,10 +94,11 @@ static __attribute__((noinline)) int mh_live(struct mh_state *s, struct agc_cb *
     if (o && o + 2 < n) { dst[o] = s->ov_real10; dst[o + 1] = s->ov_tela10; dst[o + 2] = s->ov_on; }
   }
   if (!dbl && s->slot_rc[slot] && s->slot_rc[slot] < n) dst[s->slot_rc[slot]] = s->rc_scale;
-  if (!dbl && !s->use_ib && !s->menu_open) for (int j = 0; j < 3; j++) {   /* (LILFORKgen) menu closed: its passes become a NOP */
-    uint32_t mo = s->slot_mn[slot][j] & 0xfffffu, ml = s->slot_mn[slot][j] >> 20;
-    if (mo && ml >= 2 && mo + ml <= n) dst[mo] = 0xc0001000u | ((ml - 2) << 16);   /* NOP that skips the pass */
-  }
+  if (!dbl) { uint32_t co = s->slot_cap[slot][0], cl = s->slot_cap[slot][1];      /* capture: only on the requested frame */
+    if (co && cl >= 2 && co + cl <= n && !s->use_ib) {
+      if (s->cap_req && !solo) { s->cap_req = 0; s->cap_done++; }
+      else dst[co] = 0xc0001000u | ((cl - 2) << 16);                   /* NOP that skips the section */
+    } }
   if (!solo) s->hist++;
   if (s->use_ib) {                                 /* INDIRECT_BUFFER: 4 words in the game's list */
     __asm__ volatile("sfence" ::: "memory");
