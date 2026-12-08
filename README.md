@@ -27,7 +27,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **Safer browser menu** (only in `PROFILE=upstream` builds): answers only requests addressed to the console's IP, takes setting changes only from its own page, and a slow client can no longer stall the frame generation loop.
 
 **Project**
-- **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; settings and logs stay in `/data/lpz/` and the file is still `lpz_framegen.elf`, so an existing setup keeps working.
+- **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings and logs stay in `/data/lpz/`, so your existing settings keep working. **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
 - **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
 - **Problem reports** go to the issues of this fork, not to Lilpez.
@@ -54,8 +54,9 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 
 ## Installation
 
-LILFORKgen is a single file: `lpz_framegen.elf`. Build it from source (see [Building from source](#building-from-source)), with `-DLPZ_OFFLINE -DLPZ_STABLE` for the stable offline build.
+LILFORKgen is a single file: `lilforkgen.elf`. Download it from the latest run in the [Actions tab](https://github.com/katze6628/LPZ-Framegen/actions) (artifact *lilforkgen-stable-...*), or build it yourself (see [Building from source](#building-from-source)).
 
+0. **Coming from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager (and its autoload), so the two never run together.
 1. **Add it to PS5 Payload Manager** as a local payload and enable it for autoload. Put it **after** kstuff and elfldr in the autoload order.
 2. **Restart the console** (or load it once by hand), **then start the game.** Always start the game *after* LILFORKgen is loaded.
 
@@ -162,7 +163,7 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lpz/` folder.
 
 ## Building from source
 
-**Quick build:** install the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and clang/lld 18, then run `PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh`. The payload lands in `out/lpz_framegen.elf` (stable + offline profile; `PROFILE=upstream` builds without those flags). Every push is also compiled by GitHub Actions (*Actions* tab), with the `.elf` attached to each run. A green build only means the code compiles: **it is not tested on a PS5.**
+**Quick build:** install the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk) and clang/lld 18, then run `PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh`. The payload lands in `out/lilforkgen.elf` (stable + offline profile; `PROFILE=upstream` builds without those flags). Every push is also compiled by GitHub Actions (*Actions* tab), with the `.elf` attached to each run. A green build only means the code compiles: **it is not tested on a PS5.**
 
 
 `source/` has everything needed to rebuild the payloads and the builder (no Lossless Scaling code or data):

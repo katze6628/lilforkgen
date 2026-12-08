@@ -10,5 +10,5 @@ injected into PPSA38500 on a jailbroken base PS5. Goal: as light, stable, privat
 - Nothing is tested on a PS5. Run `./build.sh` (both `PROFILE=stable` and `PROFILE=upstream`) before pushing
   when the ps5-payload-sdk is available, and check the GitHub Actions run after pushing.
 - Scope: only 1440p and 1080p output, SDR only (no 4K, no HDR). Default build profile: `-DLPZ_OFFLINE -DLPZ_STABLE`.
-- Keep `/data/lpz/` paths and the `lpz_framegen.elf` file name so existing setups keep working.
+- Keep the `/data/lpz/` paths so existing settings keep working. The payload file is `lilforkgen.elf`.
 - GPL-3.0: keep all copyright notices and credits; LILFORKgen stays GPL-3.0-or-later.

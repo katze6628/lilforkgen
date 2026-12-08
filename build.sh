@@ -1,6 +1,6 @@
 #!/bin/sh
 # LILFORKgen: builds the payload with the ps5-payload-sdk.
-#   PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh            -> out/lpz_framegen.elf (stable + offline)
+#   PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk ./build.sh            -> out/lilforkgen.elf (stable + offline)
 #   PROFILE=upstream ./build.sh                               -> without -DLPZ_OFFLINE -DLPZ_STABLE
 # Steps: boot3 (prepares the game) and the injector (frame gen) first, then the launcher that embeds both.
 set -eu
@@ -20,5 +20,5 @@ mkdir -p "$OUT"
 echo "== LILFORKgen $VERSION (${PROFILE:-stable})"
 echo "-- boot3";    (cd "$ROOT/source/boot3"  && $CC $CFLAGS -o "$OUT/boot3.elf" main.c $LIBS)
 echo "-- injector"; (cd "$ROOT/source/mihawk" && $CC $CFLAGS -DMODE=2 -DAUTO -DNO_LSFG -o "$OUT/mihawk.elf" main.c weights.c $LIBS)
-echo "-- launcher"; (cd "$ROOT/source/auto"   && $CC $CFLAGS -DBOOT3_ELF="$OUT/boot3.elf" -DMIHAWK_ELF="$OUT/mihawk.elf" -o "$OUT/lpz_framegen.elf" main.c $LIBS)
+echo "-- launcher"; (cd "$ROOT/source/auto"   && $CC $CFLAGS -DBOOT3_ELF="$OUT/boot3.elf" -DMIHAWK_ELF="$OUT/mihawk.elf" -o "$OUT/lilforkgen.elf" main.c $LIBS)
 ls -l "$OUT"
