@@ -39,7 +39,7 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **After a crash** the next start shows a notification and points to `LFG_LOG_prev.txt`.
 
 **Display**
-- **Fully free menu font:** the menu now uses GNU FreeSans (GPL, like LILFORKgen) instead of Inter, and the old text menu font is GNU FreeMono instead of a copy of Windows' Consolas. `source/menu/mkfont.py` rebuilds both from the font files in the repository, so the menu can be built from source on any PC.
+- **Public-domain menu font, no font license:** the menu text uses the Hershey fonts (drawn in 1967 by Dr. A. V. Hershey for the U.S. National Bureau of Standards; public domain) instead of Inter, and the old text menu font is Hershey too instead of a copy of Windows' Consolas. The glyph data is in `source/menu/hershey.txt` and `source/menu/mkfont.py` builds the menu fonts from it, so no font file or font license is needed.
 - **Short version badge:** the menu badge shows only the build (for example `7c6f864`); the full `lilfork-…` name ran into the *More settings* title.
 - **Black and white menu:** the in-game menu is black with white text and white switches (only warnings stay amber), so it can't be mistaken for the blue LPZ Framegen menu.
 - **Only 1440p and 1080p output** (default 1440p). No 4K: a smaller output means less work per frame and steadier pacing. Old settings with 4K or Auto become 1440p. If the game still ends up at 4K (the 1440p/1080p patch could not be applied), frame generation does not start and the notification says so.
@@ -198,7 +198,7 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lfg/` folder (a
 
 `source/` has everything needed to rebuild the payloads and the builder (no Lossless Scaling code or data):
 
-- `source/menu`: the menu fonts (GNU FreeFont) and `mkfont.py`, which writes `source/mihawk/menu_font.h` and `font.bin` from them (`python3 mkfont.py`, needs Pillow).
+- `source/menu`: the menu font data (`hershey.txt`, public domain) and `mkfont.py`, which writes `source/mihawk/menu_font.h` and `font.bin` from them (`python3 mkfont.py`, needs Pillow).
 - `source/mihawk`: the injector (`main.c`, menu, GPU command lists) and the in-game blob. The MihawkGen pipeline code is still in the source but never runs, and its weights are removed (`weights.c` is a 16-byte placeholder).
 - `source/vg`: Guard, the block mask, the motion blur and the game-vector shaders (`*.comp`; compiled binaries in `vg/out`).
 - `source/lsfg`: builds the GPU sequence. The Lossless pack: `LSFG_PSBC=1 LSFG_GUARD=1 LSFG_PACK=1` (what the builder runs).
@@ -216,7 +216,6 @@ Shaders are compiled for gfx1030 with Mesa RADV. The payloads build with the [ps
 - **Sword** ([Swordpdf](https://github.com/Swordpdf)), author of [ps5-mvfg](https://github.com/Swordpdf/ps5-mvfg), for ideas shared between both projects.
 - Game patch locations (resolution scale, motion blur, shadows, volumetrics and the close fix) as found by **[leomars32012-cyber](https://github.com/leomars32012-cyber)**. No code from that project is included.
 - **[opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc)** (MIT), built on **Mesa** (MIT), with the PS5 patch from **ps5-opengl** (GPL-3.0); **[Pyodide](https://pyodide.org)** (MPL-2.0) runs the builder's Python in the browser.
-- The menu uses **GNU FreeSans** and **GNU FreeMono Bold** from [GNU FreeFont](https://www.gnu.org/software/freefont/) (Copyright 2002-2020 GNU FreeFont contributors; GPL-3.0-or-later with the font exception, the same license as LILFORKgen). The font files are in `source/menu/fonts/`; `source/menu/mkfont.py` builds the menu font data from them.
 - **Kuri - LPZ** ([github.com/kuribox/LPZ-kuri](https://github.com/kuribox/LPZ-kuri), GPL-3.0): placing LPZ's code at the end of the game's `.eh_frame` and the VI-Patch option checks, so both run together (v1.3.2).
 - **gk-lzp-lsfg** ([github.com/gangouskhan/gk-lzp-lsfg](https://github.com/gangouskhan/gk-lzp-lsfg), GPL-3.0): HDR ideas (third buffer memory type, waiting for the display to settle) (v1.3.2).
 - **thegl0w** ([github.com/thegl0w](https://github.com/thegl0w)): the 1440p output port (true-1440p branch) and the texture scan fix (v1.3.4).

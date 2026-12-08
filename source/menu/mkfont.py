@@ -1,47 +1,78 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
-# LILFORKgen: builds the menu fonts from GNU FreeFont (fonts/, GPL-3.0-or-later with the font exception).
+# LILFORKgen: builds the menu fonts from the Hershey fonts in hershey.txt (public domain: glyph designs by Dr. A. V. Hershey,
+# U.S. National Bureau of Standards, 1967). No font file and no font license needed.
 #   python3 -I mkfont.py      (needs Pillow)
 # Writes:
-#   ../mihawk/menu_font.h  - panel menu glyphs (ASCII 32..126, 8-bit coverage) in 9 sizes, FreeSans / FreeSans Bold
-#   font.bin               - old text menu font: 192 cells of 16x32 (ASCII 32..127, Latin-1 160..255), FreeMono Bold;
-#                            mihawk/build.sh turns it into font_bin.h (same size and layout as before)
+#   ../mihawk/menu_font.h  - panel menu glyphs (ASCII 32..126, 8-bit coverage) in 9 sizes
+#   font.bin               - old text menu font: 192 cells of 16x32 (ASCII 32..127, Latin-1 160..255; only ASCII and the
+#                            middle dot are drawn); mihawk/build.sh turns it into font_bin.h (same size and layout as before)
+# The strokes are drawn 4x larger with round ends and scaled down, which gives smooth (anti-aliased) edges.
 import os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONTS = os.path.join(HERE, 'fonts')
-REG, BOLD = os.path.join(FONTS, 'FreeSans.ttf'), os.path.join(FONTS, 'FreeSansBold.ttf')
+SS = 4                      # supersampling
+CAP = 21.0                  # Hershey cap height in font units (cap line -12, baseline 9)
 
-# name, file, pixel size (the same sizes as the menu layout in menu_draw.h)
+# name, bold, pixel size (the same sizes as the menu layout in menu_draw.h)
 SIZES = [
-    ('F_TITLE_B', BOLD, 66), ('F_TITLE_S', REG, 66), ('F_LABEL', BOLD, 42), ('F_VALUE', REG, 38),
-    ('F_BIG', BOLD, 46), ('F_DESC', REG, 33), ('F_SMALL', BOLD, 28), ('F_KEYS', REG, 31), ('F_VER', BOLD, 30),
+    ('F_TITLE_B', 1, 66), ('F_TITLE_S', 0, 66), ('F_LABEL', 1, 42), ('F_VALUE', 0, 38),
+    ('F_BIG', 1, 46), ('F_DESC', 0, 33), ('F_SMALL', 1, 28), ('F_KEYS', 0, 31), ('F_VER', 1, 30),
 ]
 FIRST, LAST = 32, 126
 
 
-def panel_fonts():
+def load():
+    fonts = {}
+    for line in open(os.path.join(HERE, 'hershey.txt')):
+        if line.startswith('#') or not line.strip():
+            continue
+        head, _, body = line.partition('|')
+        name, code, width, left = head.split()
+        strokes = [[tuple(map(int, p.split(','))) for p in s.split()] for s in body.split(';') if s.strip()]
+        fonts.setdefault(name, {})[int(code)] = (int(width), int(left), strokes)
+    return fonts
+
+
+def draw(strokes, k, width, ox, oy, size_w, size_h):
+    """strokes in font units -> 8-bit image of size_w x size_h; (ox, oy) = pixel position of font point (0, 0)."""
+    im = Image.new('L', (size_w * SS, size_h * SS), 0)
+    d = ImageDraw.Draw(im)
+    r = width * SS / 2
+    for s in strokes:
+        pts = [((ox + x * k) * SS, (oy + y * k) * SS) for x, y in s]
+        if len(pts) > 1:
+            d.line(pts, fill=255, width=max(1, round(width * SS)), joint='curve')
+        for px, py in pts:
+            d.ellipse([px - r, py - r, px + r, py + r], fill=255)
+    return im.resize((size_w, size_h), Image.LANCZOS)
+
+
+def panel_fonts(fonts):
     data, out = [], []
-    for name, path, size in SIZES:
-        f = ImageFont.truetype(path, size)
-        asc, desc = f.getmetrics()
+    for name, bold, size in SIZES:
+        font = fonts['futuram' if bold else 'futural']
+        k = 0.75 * 0.92 * size / CAP                       # px per font unit: cap height = 69% of the size
+        sw = (0.12 if bold else 0.075) * size              # stroke width in px
         glyphs = []
         for c in range(FIRST, LAST + 1):
-            ch = chr(c)
-            adv = round(f.getlength(ch))
-            x0, y0, x1, y1 = f.getbbox(ch, anchor='ls')
-            w, h = max(0, x1 - x0), max(0, y1 - y0)
-            if c == 32 or not w or not h:
+            width, left, strokes = font[c]
+            adv = round(width * k * (0.6 if c == 32 else 1))   # Hershey's space is very wide: 60% reads better
+            if not strokes:
                 glyphs.append((0, 0, 0, 0, 0, adv)); continue
-            im = Image.new('L', (w, h), 0)
-            ImageDraw.Draw(im).text((-x0, -y0), ch, font=f, fill=255, anchor='ls')
+            xs = [(x - left) * k for s in strokes for x, _ in s]
+            ys = [(y - 9) * k for s in strokes for _, y in s]  # relative to the baseline
+            x0, y0 = int(min(xs) - sw) - 1, int(min(ys) - sw) - 1
+            w, h = int(max(xs) + sw) + 2 - x0, int(max(ys) + sw) + 2 - y0
+            im = draw(strokes, k, sw, -left * k - x0, -9 * k - y0, w, h)
+            bb = im.point(lambda v: 255 if v > 2 else 0).getbbox()   # crop the empty margin (keeps the binary small)
+            im = im.crop(bb); x0 += bb[0]; y0 += bb[1]; w, h = im.size
             off = len(data)
             data.extend(im.tobytes())
             assert w < 256 and h < 256 and -128 <= x0 < 128 and -128 <= y0 < 128 and adv < 256
             glyphs.append((off, w, h, x0, y0, adv))
-        out.append((name, glyphs, asc, desc, size))
-    L = ['/* generated by source/menu/mkfont.py - do not edit. GNU FreeSans / FreeSans Bold (GNU FreeFont,',
-         ' * Copyright 2002-2020 GNU FreeFont contributors), GPL-3.0-or-later with the font exception: same license as LILFORKgen */',
+        out.append((name, glyphs, round(0.75 * size), round(0.25 * size), size))
+    L = ['/* generated by source/menu/mkfont.py from source/menu/hershey.txt - do not edit.',
+         ' * Hershey fonts (Dr. A. V. Hershey, U.S. National Bureau of Standards, 1967): public domain. */',
          '#pragma once', '#include <stdint.h>',
          'struct mf_glyph { uint32_t off; uint8_t w, h; int8_t bx, by; uint8_t adv; };   /* bx/by: top-left of the bitmap from the origin (by from the baseline, negative = up) */',
          'struct mf_font { const struct mf_glyph *g; int16_t ascent, descent, size; };']
@@ -58,17 +89,21 @@ def panel_fonts():
     print('menu_font.h: %d bytes of glyphs' % len(data))
 
 
-def text_font():
+def text_font(fonts):
     W, H = 16, 32
-    codes = list(range(32, 128)) + list(range(160, 256))
-    f = ImageFont.truetype(os.path.join(FONTS, 'FreeMonoBold.ttf'), 21)
+    font = fonts['futuram']
+    k = 15.0 / CAP                                          # cap height 15 px, baseline at y = 24
     out = bytearray()
-    for c in codes:
-        im = Image.new('L', (W, H), 0)
-        ch = chr(c)
-        if c != 127:
-            x = (W - f.getlength(ch)) // 2
-            ImageDraw.Draw(im).text((x, 4), ch, font=f, fill=255)
+    for c in list(range(32, 128)) + list(range(160, 256)):
+        if c in font and font[c][2]:
+            width, left, strokes = font[c]
+            xs = [x for s in strokes for x, _ in s]
+            mid = (min(xs) + max(xs)) / 2
+            im = draw(strokes, k, 1.8, W / 2 - mid * k, 24 - 9 * k, W, H)
+        elif c == 183:                                      # middle dot (used in the help line)
+            im = Image.new('L', (W, H), 0); ImageDraw.Draw(im).ellipse([6, 16, 9, 19], fill=255)
+        else:
+            im = Image.new('L', (W, H), 0)
         out += im.tobytes()
     assert len(out) == 192 * W * H
     with open(os.path.join(HERE, 'font.bin'), 'wb') as fh:
@@ -77,5 +112,6 @@ def text_font():
 
 
 if __name__ == '__main__':
-    panel_fonts()
-    text_font()
+    f = load()
+    panel_fonts(f)
+    text_font(f)
