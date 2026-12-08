@@ -1,6 +1,6 @@
 /* Frame gen injector for the game: builds Lossless + Guard from the player's lossless.pack, puts the routine (blob)
  * into the game and runs the menu until the game closes.
- * Log: /data/lfg/LFG_LOG.txt (0036: the same as the launcher and boot3) */
+ * Log: /data/lfg/LFG_LOG.txt (0036: the same as the launcher and game patch) */
 #include <signal.h>
 #include <sys/types.h>
 #include <sys/sysctl.h>
@@ -89,7 +89,7 @@ static int write_code(pid_t pid, intptr_t addr, const void *buf, size_t len) {
 /* ---------------------------------------------------------------- descritores GFX10 */
 static uint64_t g_va, g_game[2], g_gen;
                                    /* g_hdr: the game runs in HDR (screen format 24) */
-static uint32_t g_disp_fmt = 56;   /* display buffers: 56 = 8_8_8_8 (SDR, the game's format 28); 50 = 2_10_10_10 (HDR, format 24) */   /* g_gen: 3rd display buffer (boot3) */
+static uint32_t g_disp_fmt = 56;   /* display buffers: 56 = 8_8_8_8 (SDR, the game's format 28); 50 = 2_10_10_10 (HDR, format 24) */   /* g_gen: 3rd display buffer (game patch) */
 static void tdesc(uint32_t *d, uint64_t addr, uint32_t w, uint32_t h, uint32_t layers, uint32_t fmt, uint32_t sw) {
   d[0] = (uint32_t)(addr >> 8);
   d[1] = ((uint32_t)(addr >> 40) & 0xff) | (fmt << 20) | (((w - 1) & 3u) << 30);
@@ -365,7 +365,7 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
   if (g_lp->need_ext && !g_ext_addr[0] && !ext_scan(pid, f)) { fprintf(f, "game vectors: textures not found\n"); g_why = " - the game's images weren't found"; return 0; }
   if (g_lp->need_ext && !ext_ready()) {                 /* loading screen: the textures are still temporary */
     g_vg_hold = 1; fprintf(f, "game vectors: waiting for the game to load (vectors %u, depth %u references)\n", g_ext_cnt[0], g_ext_cnt[1]);
-    /* (0042) no notification here: boot3 already said "60 FPS turns on by itself after loading" */
+    /* (0042) no notification here: game patch already said "60 FPS turns on by itself after loading" */
   } else if (g_lp->need_ext && !g_vg_started) {
     /* (0034) textures already ready at the first build: the game skipped the intro (VI-Patch "Skip intro logos") and is still
      * loading. Turning generation on at the 1st frame froze the GPU at the 2nd generated frame; holds a few seconds as on the
@@ -718,7 +718,7 @@ static void gpu_time_report(FILE *f) {
 }
 /* v1.2: during play, checks what the frame gen needs (motion blur off, internal resolution, up to 60%).
  * If another payload changed it (e.g. an unlocker that reapplies its own), restores it with the game frozen for a moment and notifies
- * once. Unknown bytes stay as they are (boot3 already notified at launch). */
+ * once. Unknown bytes stay as they are (game patch already notified at launch). */
 static int g_enf_warned;
 static void enforce_needs(pid_t pid, FILE *f, uint64_t calls) {
   /* safety: only with the game alive and delivering frames (closing, frozen or loading: not touched) */
@@ -731,9 +731,9 @@ static void enforce_needs(pid_t pid, FILE *f, uint64_t calls) {
   static const uint8_t RES_TAIL[13] = {0x89, 0x87, 0x90, 0x00, 0x00, 0x00, 0x89, 0x87, 0x94, 0x00, 0x00, 0x00, 0xc3};
   float fv = RES_VAL[g_res_boot] / 100.0f;
   uint8_t want[18]; want[0] = 0xb8; memcpy(want + 1, &fv, 4); memcpy(want + 5, RES_TAIL, 13);
-  /* (1440p/1080p) the scale boot3 used: native = res1440n_pct (always written); 1440p output without native = res_1440 below
+  /* (1440p/1080p) the scale game patch used: native = res1440n_pct (always written); 1440p output without native = res_1440 below
    * 2/3, else the game's (67 = original, never above: 0.67 crashed) */
-  if (lp_out_1080() && g_native) { fv = res1080n_pct() / 100.0f; memcpy(want + 1, &fv, 4); }   /* (1080p) the same calculation as boot3 */
+  if (lp_out_1080() && g_native) { fv = res1080n_pct() / 100.0f; memcpy(want + 1, &fv, 4); }   /* (1080p) the same calculation as game patch */
   else if (lp_out_1440() && g_native) { fv = res1440n_pct() / 100.0f; memcpy(want + 1, &fv, 4); }
   else if (lp_out_1440()) { if (res1440_pct() >= 67) memcpy(want, RES_ORIG, 18); else { fv = res1440_pct() / 100.0f; memcpy(want + 1, &fv, 4); } }
   uint8_t cur[18]; int fix_mb[2] = {0, 0}, fix_res = 0;
@@ -795,7 +795,7 @@ int main(void) {
   uint8_t cur[5]; kernel_proc_copyout(pid, HOOK, cur, 5);
   if (memcmp(cur, ORIG, 5)) { fprintf(f, "hook in use\n"); fclose(f); notify("LILFORKgen: hook already in use"); return 1; }
   /* (1440p, from thegl0w) output size = the game's swapchain: CSettingsManager::ApplySettings copies to these globals
-   * before starting the video (the launcher calls us after the display buffers are registered). With boot3's 1440p (saida=1440)
+   * before starting the video (the launcher calls us after the display buffers are registered). With game patch's 1440p (saida=1440)
    * it is 2560x1440: the 1440p pipes replace the 4K ones. Any other value (or not read) = 4K as before (only goes
    * to the log: the 4K path does not change). */
   { uint32_t ow = 0, oh = 0;
@@ -809,7 +809,7 @@ int main(void) {
     uint8_t fmt0 = 0; kernel_proc_copyout(pid, MH_FMT_ADDR, &fmt0, 1);
     /* (06/12) HDR (format 24): even with the native table the game draws the display buffers in 4K (read on a console: the 32 MB
      * change every frame). With the 1440p pipes the bottom part of the generated frames was black and the menu came out chopped.
-     * In HDR: 4K pipes; the scene stays at the native size (boot3) */
+     * In HDR: 4K pipes; the scene stays at the native size (game patch) */
     if (nat0 && fmt0 == 24 && ((ow == 2560 && oh == 1440) || (ow == 1920 && oh == 1080))) {   /* any TV: in HDR the game draws 4K */
       fprintf(f, "output %ux%u native in HDR: 4K display buffers, 4K pipes\n", ow, oh); nat0 = 0; mt0[0] = mt0[1] = 0; }
     else if (((ow == 2560 && oh == 1440) || (ow == 1920 && oh == 1080)) && !nat0)
@@ -820,7 +820,7 @@ int main(void) {
       if (g_has_lsfg) {   /* (06/12) Lossless + Guard: the pack part for this output */
         char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, (uint32_t)r); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why);
         fprintf(f, "Lossless pack for %dp: %s\n", r, g_pack_msg); }
-      uint32_t mt[2] = {0, 0};   /* native boot3: the video mode table constant {3840,2160} became the output size */
+      uint32_t mt[2] = {0, 0};   /* native game patch: the video mode table constant {3840,2160} became the output size */
       g_native = !kernel_proc_copyout(pid, BASE + 0x9aaacc0, mt, 8) && mt[0] == ow && mt[1] == oh;
       fprintf(f, "video mode table: %ux%u (%s)\n", mt[0], mt[1], g_native ? "native: HUD and post at output size" : "4K display: HUD and post at 4K");
       int np = r == 1080 ? res1080n_pct() : res1440n_pct();
@@ -871,7 +871,7 @@ int main(void) {
     fprintf(f, "game 2nd video output: %s; its table entry: %s\n", ax[1] ? "ON" : "off",
             ax[0] == 2 ? "returned" : ax[0] == 1 ? "kept, NOT returned" : "old routine (no 0037)"); }
   /* (fix 0005) clear notifications instead of "start the game with lpz_boot3 loaded" (the file does not even exist any more; issue #29):
-   * state 0 = boot3 did not catch the game launch; state >3 = another tool wrote to this memory (e.g. mod menu
+   * state 0 = game patch did not catch the game launch; state >3 = another tool wrote to this memory (e.g. mod menu
    * ARISE, issue #9: "uesphere/LSOPlug" in place of the state) */
   if (gst[0] != 2 || !g_gen) {
     fprintf(f, "3rd buffer missing: state=%#x\n", gst[0]); fclose(f);
@@ -903,7 +903,7 @@ int main(void) {
   /* builds everything before touching the game */
   if (kernel_proc_copyin(pid, &s, MH_STATE_ADDR, sizeof s)) { fprintf(f, "state write failed\n"); fclose(f); return 1; }
   _Static_assert(sizeof BLOB <= MH_BLOB_MAX && MH_BLOB_MAX <= EH_BLOB_MAX, "rotina grande demais");
-  { uint64_t ehb = eh_cave_base(pid, f);   /* (0038) same calculation as boot3: the 3rd buffer routine sits at +0, the blob at +0x280 (0069) */
+  { uint64_t ehb = eh_cave_base(pid, f);   /* (0038) same calculation as game patch: the 3rd buffer routine sits at +0, the blob at +0x280 (0069) */
     if (!ehb || eh_make_exec(pid, ehb, f)) { fprintf(f, "code area in .eh_frame not available; nothing injected\n"); fclose(f);
       notify("LILFORKgen: 60 FPS couldn't start. Restart the game to try again"); return 1; }
     g_blob_addr = ehb + EH_BLOB_OFF; fprintf(f, "blob at %#lx\n", g_blob_addr); }
@@ -941,7 +941,7 @@ int main(void) {
   g_disp_fmt = s.fmt == 24 ? 50u : 56u;
   g_hdr = s.fmt == 24;
   { int reg = -1; FILE *tr = fopen("/data/lfg/tela_reg", "r"); if (tr) { if (fscanf(tr, "%d", &reg) != 1) reg = -1; fclose(tr); }
-    FILE *th = fopen("/data/lfg/tela_hdr", "w"); if (th) { fprintf(th, "%d %d\n", g_hdr, reg); fclose(th); } }   /* (06/12) HDR seen + PS5 option: boot3 reads it at the next launch */
+    FILE *th = fopen("/data/lfg/tela_hdr", "w"); if (th) { fprintf(th, "%d %d\n", g_hdr, reg); fclose(th); } }   /* (06/12) HDR seen + PS5 option: game patch reads it at the next launch */
   g_stg = s.stg;
   if (s.stage == 3 && g_stg) {   /* staging area test: 64 bytes there and back */
     uint8_t t1[64], t2[64]; for (int j = 0; j < 64; j++) t1[j] = (uint8_t)(j * 7 + 1);
@@ -954,7 +954,7 @@ int main(void) {
   /* (LILFORKgen) no HDR: in HDR the PS5 always sends 4K to the screen, and LILFORKgen only supports 1440p/1080p (stability).
    * The frame gen is not set up: the same path as any other refusal, the game keeps running at 30 FPS and the notification gives the reason. */
   if (g_hdr) { fprintf(f, "HDR: not supported in LILFORKgen (SDR 1440p/1080p only), frame gen not set up\n"); g_why = " - HDR is not supported: turn HDR off in the PS5 settings and restart the game"; }
-  /* (LILFORKgen) only 1440p/1080p: if the output stayed at 4K (boot3 could not apply 1440p/1080p), the frame gen is not set up */
+  /* (LILFORKgen) only 1440p/1080p: if the output stayed at 4K (game patch could not apply 1440p/1080p), the frame gen is not set up */
   if (!g_has_lsfg) { fprintf(f, "lossless.pack missing or without this output: %s\n", g_pack_msg);
     g_why = " - Lossless is needed: build lossless.pack from your own Lossless Scaling (see README) and copy it to /data/lfg/"; }
   int out4k = !g_hdr && !lp_out_small();
@@ -1029,14 +1029,21 @@ int main(void) {
           last_held = s.game_rate_held; } }
       { static uint32_t last_fast; if (s.fast_n != last_fast && t % 10 == 0) {   /* (0019) */
           fprintf(f, "t=%d 32.5 ms minimum: held the game %u ms in total (it was going above 30 FPS)\n", t, s.fast_n / 2);
-          /* (0052) the game wants to go past 30 FPS all the time: a 60 FPS patch is on. Notify once */
-          { static uint32_t base_fast; static int t_base = -1, told;
-            if (t_base < 0 || t - t_base >= 60) { base_fast = last_fast; t_base = t; }
-            if (!told && s.fast_n / 2 - base_fast / 2 >= 5000) { told = 1;
-              fprintf(f, "  the game wants more than 30 FPS (60 FPS patch on?)%s\n", vi_on("60 FPS") ? ": VI-Patch 60 FPS is on" : "");
-              notify(vi_on("60 FPS") ? "LILFORKgen: turn off VI-Patch's 60 FPS option - LILFORKgen already makes it 60 FPS"
-                                     : "LILFORKgen: a 60 FPS game patch is on. Turn it off - LILFORKgen already makes it 60 FPS"); } }
           last_fast = s.fast_n; } }
+      /* (LILFORKgen) another 60 FPS patch: found within ~10 s instead of minutes. Holding the game a little is normal
+       * (the 32.5 ms minimum is the game's cap while frame gen runs; light scenes want ~33 FPS). A 60 FPS patch makes it
+       * want ~16.7 ms frames, so the hold per game frame jumps to ~15 ms. Two 5 s windows above 9 ms per frame = patch. */
+      if (s.stage == 5 && !g_game_paused && t % 5 == 0) {
+        static uint32_t w_fast, w_calls; static int w_hits, told, w_init;
+        uint32_t dc = (uint32_t)s.calls - w_calls, dh = (s.fast_n - w_fast) / 2;   /* game frames, ms held in this window */
+        if (w_init && dc >= 60 && s.gen_frames > 0) {
+          uint32_t per = dh / dc;   /* ms held per game frame */
+          w_hits = per >= 9 ? w_hits + 1 : 0;
+          if (w_hits >= 2 && !told) { told = 1;
+            fprintf(f, "t=%d the game wants about 60 FPS (held %u ms per frame): another 60 FPS patch is on%s\n", t, per, vi_on("60 FPS") ? " (VI-Patch 60 FPS)" : "");
+            notify(vi_on("60 FPS") ? "LILFORKgen: turn off VI-Patch's 60 FPS option - LILFORKgen already makes it 60 FPS. Expect image errors until then"
+                                   : "LILFORKgen: another 60 FPS patch is on. Turn it off - LILFORKgen already makes it 60 FPS. Expect image errors until then"); } }
+        w_fast = s.fast_n; w_calls = (uint32_t)s.calls; w_init = 1; }
       { static int32_t last_fix; if (s.rate_fix != last_fix) { fprintf(f, "t=%d the game went back to 30 Hz: 60 Hz again (%d times)\n", t, s.rate_fix); last_fix = s.rate_fix; } }
       if (t % 5 == 2) enforce_needs(pid, f, s.calls);   /* another patch changed resolution / motion blur? restore */
       if (g_rb_hold && t % 5 == 4 && s.stage == 5) {   /* (1440p) rebuild failed or no valid textures: try again */
