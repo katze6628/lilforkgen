@@ -178,7 +178,7 @@ os.chdir('/lpz/lsfg'); sys.argv = ['mklsfg.py']; _o = io.StringIO(); _err = ''
 # (06/12) uma parte para cada saida: 1440p e 1080p primeiro, e elas vao dentro do pacote de 4K (o LPZ antigo le so o de 4K)
 for _out, _name, _extra in (('1440', 'LG1440', ''), ('1080', 'LG1080', ''), ('', 'LG50', 'lsfg_pipe_lg1440.pack,lsfg_pipe_lg1080.pack')):
     os.environ.update(LSFG_PSBC='1', LSFG_PSBC_DIR='/lpz/sb', LSFG_GUARD='1', LSFG_PACK='1', LSFG_NAME=_name, LPZ_OUT=_out, LSFG_EXTRA=_extra)
-    for m in ('binds', 'spvinfo', 'cache2bin'): sys.modules.pop(m, None)
+    for m in ('binds', 'spvinfo'): sys.modules.pop(m, None)
     try:
         with contextlib.redirect_stdout(_o): runpy.run_path('/lpz/lsfg/mklsfg.py', run_name='__main__')
     except BaseException as e:

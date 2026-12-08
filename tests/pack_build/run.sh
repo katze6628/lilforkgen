@@ -2,7 +2,8 @@
 # LILFORKgen: checks that source/lsfg/mklsfg.py still builds exactly the same lossless.pack as the LFG Builder.
 # Runs it the way builder/index.html does (1440p, 1080p, then the 4K head that carries both) with made-up LSFG shaders
 # and compares SHA-256. The expected hashes come from the mklsfg.py inside builder/lpz_bundle.js; if a change to the pack
-# is on purpose, rebuild the bundle (source/packer/make_bundle.py) and update them here.
+# is on purpose, rebuild the bundle (cd source && python3 -I packer/make_bundle.py, then move packer/web/lpz_bundle.js to
+# builder/) and update them here.
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"; SRC="$HERE/../../source"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
