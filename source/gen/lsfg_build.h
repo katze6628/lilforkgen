@@ -78,17 +78,12 @@ static void lp_set_output(uint32_t w, uint32_t h) { g_out_w = w; g_out_h = h; }
 #define GDK_IS1080() lp_out_1080()
 #define GDK_SEL(x) (GDK_IS1440() ? GDK1440_##x : GDK1080_##x)
 #define OVK_SEL(x) (GDK_IS1440() ? OVK1440_##x : OVK1080_##x)
-#define MSK_SEL(x) (GDK_IS1440() ? MSK1440_##x : MSK1080_##x)
 #define OUT_SZ(a) (GDK_IS1440() ? sizeof a##1440_CODE : sizeof a##1080_CODE)
 #define OUT_NHI(a) (GDK_IS1440() ? sizeof a##1440_HI / 2 : sizeof a##1080_HI / 2)
 /* (0019) FPS counter: the pass (1 target image, 3 pushes) and the swap of its code for the new one (overlay_k_*.h) */
 static int g_ovk = -1; static uint64_t g_ovk_off;
 /* (0021) Guard: the pass (sampler, 6 textures, 2 buffers, the generated frame, the menu buffer) and the swap for the new one */
 static int g_gdk = -1; static uint64_t g_gdk_off;
-/* (LILFORKgen) the block mask's 1st pass (vg_maska): sampler, vectors, depth, HUD layer, 2 buffers; swapped for vg_maska4 */
-static int g_msk = -1; static uint64_t g_msk_off;
-static int lp_is_maska(const struct lp_pass *p) { return p->nbind == 6 && p->type[0] == 'P' && p->type[1] == 'T' && p->type[2] == 'T' && p->type[3] == 'T' &&
-  p->type[4] == 'B' && p->type[5] == 'B' && p->ref[1] == -20 && p->ref[2] == -21 && p->ref[3] == -22; }
 static int lp_is_guard(const struct lp_pass *p) { return p->nbind == 11 && p->type[9] == 'I' && p->ref[9] == -3 && p->ref[10] == -11 && p->ref[6] == -22; }
 static int lp_is_ov(const struct lp_pass *p) { return g_lp->kernels[p->k].npush == 3 && p->nbind == 1 && p->type[0] == 'I'; }
 /* does not touch the PREVIOUS frame because of the counter: it is on screen while the list runs (that was the flicker) */
@@ -188,7 +183,6 @@ static uint32_t *lp_emit(uint32_t *at, const struct lp_pass *p, uint64_t table, 
   struct lp_kernel ko; const struct lp_kernel *kk = &g_lp->kernels[p->k];
   if (g_ovk >= 0 && p->k == (uint32_t)g_ovk) { ko = *kk; ko.off = (uint32_t)g_ovk_off; ko.rsrc1 = OVK_SEL(R1); ko.rsrc2 = OVK_SEL(R2); kk = &ko; }   /* (0019) new counter */
   else if (g_gdk >= 0 && p->k == (uint32_t)g_gdk) { ko = *kk; ko.off = (uint32_t)g_gdk_off; ko.rsrc1 = GDK_SEL(R1); ko.rsrc2 = GDK_SEL(R2); kk = &ko; }   /* (0021) Guard novo */
-  else if (g_msk >= 0 && p->k == (uint32_t)g_msk) { ko = *kk; ko.off = (uint32_t)g_msk_off; ko.rsrc1 = MSK_SEL(R1); ko.rsrc2 = MSK_SEL(R2); ko.lz = 4; kk = &ko; }   /* (LILFORKgen) mask: 8 x 8 x 4 threads, same groups */
   uint64_t cva = g_va + kk->off;                         /* code at the start of the allocation */
   uint32_t v[16];
   v[0] = kk->lx; v[1] = kk->ly; v[2] = kk->lz;           at = sh(at, 0xb81c, 3, v);

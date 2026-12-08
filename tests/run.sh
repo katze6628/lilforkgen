@@ -12,4 +12,3 @@ echo "== pack check"; ./test_pack
 echo "== pack build (mklsfg.py)"; mkdir -p pack.out; PACK_OUT="$PWD/pack.out" sh pack_build/run.sh
 $CC -std=gnu11 -Wall -O2 -o gpu_work gpu_work.c
 echo "== GPU work per frame"; ./gpu_work pack.out
-echo "== block mask, 4 threads per block"; sh maska/run.sh

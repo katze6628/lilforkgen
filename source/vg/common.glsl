@@ -2,9 +2,7 @@
 // Game texture (vectors/depth): EW x EH (push). Area drawn in this frame (dynamic resolution):
 // EXT[0] x EXT[1] (measured by the vg_ext pass). Game vectors: in EW x EH pixels, from the current frame to the previous one.
 #extension GL_EXT_samplerless_texture_functions : require
-#ifndef VG_OWN_LOCAL_SIZE   /* (LILFORKgen) vg_maska4 has its own */
 layout(local_size_x = 8, local_size_y = 8) in;
-#endif
 layout(push_constant) uniform Params { int EW, EH; } pc;
 const float T = 0.5;   // moment of the generated frame (0 = previous, 1 = current)
 // Output (the game's display buffers): 3840x2160 unless compiled for another swapchain (-DOUT_W=2560 -DOUT_H=1440).

@@ -29,8 +29,6 @@ static uint64_t g_blob_addr;
 #include "overlay_k_1080.h"   /* the same counter at 1080p (1/2) */
 #include "guard_k_1440.h" /* (0021) Guard (HUD that changes at 60 FPS) compiled for the 2560x1440 output */
 #include "guard_k_1080.h" /* the same Guard compiled for the 1920x1080 output */
-#include "mask_k_1440.h"  /* (LILFORKgen) block mask with 4 threads per block (vg_maska4), 2560x1440 output */
-#include "mask_k_1080.h"  /* the same for the 1920x1080 output */
 
 #include "../shared/game.h"   /* find_game, game_state, game_leaving, game_suspended */
 #ifndef LPZ_VERSION
@@ -431,24 +429,6 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
     } else g_gdk = -1;
   } else g_gdk = -1;
   fprintf(f, "Guard: %s%s\n", g_gdk >= 0 ? "new (HUD that changes at 60 FPS)" : "the one in the pack", g_gdk >= 0 && GDK_IS1440() ? ", 1440p" : g_gdk >= 0 && GDK_IS1080() ? ", 1080p" : "");
-  /* (LILFORKgen) block mask with 4 threads per block: right after Guard, in the same free space; only if the pass and the
-   * kernel are the pack's vg_maska (8 x 8 threads, 2 pushes, no scratch, the same user registers). Same result, bit for bit. */
-  static uint32_t msk[(sizeof MSK1440_CODE > sizeof MSK1080_CODE ? sizeof MSK1440_CODE : sizeof MSK1080_CODE) / 4];
-  const size_t msk_len = OUT_SZ(MSK), msk_nhi = OUT_NHI(MSK);
-  g_msk = -1;
-  for (uint32_t i = 0; i < g_lp->npasses; i++) if (lp_is_maska(&g_lp->passes[i])) { g_msk = g_lp->passes[i].k; break; }
-  if (g_msk >= 0) { const struct lp_kernel *mk = &g_lp->kernels[g_msk];
-    if (mk->npush != 2 || mk->scratch || mk->lx != 8 || mk->ly != 8 || mk->lz != 1 || ((mk->rsrc2 >> 1) & 31) != ((MSK_SEL(R2) >> 1) & 31)) g_msk = -1; }
-  if (g_msk >= 0 && g_gdk >= 0) {
-    uint64_t a = (g_gdk_off + gdk_len + 255) & ~255ULL, lim = g_lp->off_images;
-    if (g_ovk_off < g_lp->off_tables) lim = g_lp->off_tables;                       /* the counter went into the rest of the code area */
-    if (a + msk_len <= lim) {
-      memcpy(msk, MSK_SEL(CODE), msk_len);
-      for (unsigned j = 0; j < msk_nhi; j++) msk[MSK_SEL(HI)[j]] = (msk[MSK_SEL(HI)[j]] & 0xffff0000u) | ((uint32_t)(g_va >> 32) & 0xffffu);
-      g_msk_off = a;
-    } else g_msk = -1;
-  } else g_msk = -1;
-  fprintf(f, "block mask: %s\n", g_msk >= 0 ? "new (4 threads per block)" : "the one in the pack");
   uint64_t tbl_bytes = 2ULL * LP_NVAR * g_lp->npasses * (uint64_t)g_lp->table_sz;
   uint8_t *code = malloc(g_lp->code_len), *tables = calloc(1, tbl_bytes), *streams = calloc(1, 8 * MH_STREAM_SLOT);
   if (!code || !tables || !streams) { free(code); free(tables); free(streams); return 0; }
@@ -476,7 +456,6 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
            upload(pid, g_va, code, g_lp->code_len, f, "code") == 0 &&
            (g_ovk < 0 || upload(pid, g_va + g_ovk_off, ovk, ovk_len, f, "counter") == 0) &&
            (g_gdk < 0 || upload(pid, g_va + g_gdk_off, gdk, gdk_len, f, "guard") == 0) &&
-           (g_msk < 0 || upload(pid, g_va + g_msk_off, msk, msk_len, f, "mask") == 0) &&
            upload(pid, g_va + g_lp->off_tables, tables, tbl_bytes, f, "tables") == 0 &&
            upload(pid, g_va + g_lp->off_mark, zero, 0x1000, f, "marks") == 0 &&
            upload(pid, g_va + g_lp->off_const, g_lp->consts, g_lp->consts_len, f, "consts") == 0 &&

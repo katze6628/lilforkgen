@@ -47,9 +47,6 @@ static int order(int h, int *out, int lf, int *skip_from) {
   return n;
 }
 static double threads(const struct lp_pass *p) { const struct lp_kernel *k = &K[p->k]; return (double)p->gx * p->gy * k->lx * k->ly * k->lz; }
-/* LILFORKgen runs the block mask's 1st pass with 4 threads per block (vg_maska4, swapped in lsfg_build.h): 4 x the threads */
-static int is_maska(const struct lp_pass *p) { return p->nbind == 6 && !memcmp(p->type, "PTTTBB", 6) && p->ref[1] == -20 && p->ref[2] == -21 && p->ref[3] == -22; }
-static double lf_threads(const struct lp_pass *p) { return threads(p) * (is_maska(p) ? 4 : 1); }
 static int words(const struct lp_pass *p) { return 25 + (int)K[p->k].npush; }   /* lp_emit: 4 register writes, dispatch, flush */
 #define BARRIER_WORDS 15
 /* own pairwise check: do a and b touch the same resource with at least one write? */
@@ -87,7 +84,7 @@ static void part(const char *path, const char *name) {
       for (int y = start; y < x; y++) if (!gp_left_out(&PS[ord[y]]) && clash(&PS[ord[y]], p)) {
         printf("FAIL %s h=%d: passes %d and %d run together but share a resource\n", name, h, ord[y], ord[x]); fails++; }
       if (x - start + 1 > maxbatch) maxbatch = x - start + 1;
-      lf_d++; lf_t += lf_threads(p); lf_w += words(p); if (x >= sf) lf_mt += lf_threads(p); }
+      lf_d++; lf_t += threads(p); lf_w += words(p); if (x >= sf) lf_mt += threads(p); }
     lf_b += 1; lf_w += BARRIER_WORDS;   /* barrier at the end of the list */
   }
   up_d /= 3; up_b /= 3; up_t /= 3; up_w /= 3; lf_d /= 3; lf_b /= 3; lf_t /= 3; lf_w /= 3; lf_mt /= 3;

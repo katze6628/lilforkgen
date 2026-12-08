@@ -7,4 +7,3 @@ source/gen/blob.elf
 __pycache__/
 tests/gpu_work
 tests/pack.out/
-tests/maska/maska_eq
