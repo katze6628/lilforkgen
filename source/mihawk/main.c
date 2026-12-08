@@ -1199,8 +1199,7 @@ int main(void) {
      * the previous log must not end normally. Seen on a console: "previous load: ended normally" + "stopped early" */
     if (prev_end == 1) { fprintf(f, "setup marker from the previous load (kind %d) ignored: that load ended normally\n", bad); g_guard_msg = -2; }
     else if (bad != 9) {   /* (LILFORKgen) sem MihawkGen para onde voltar: o Lossless fica, com o preset mais leve */
-      if (g_set.preset != PRESET_PADRAO) { preset_apply(PRESET_PADRAO); settings_save(); }
-      notify("LILFORKgen: stopped early last time - using the Performance preset (lightest)");
+      notify("LILFORKgen: 60 FPS stopped early last time. If it keeps happening, send LFG_LOG_prev.txt");   /* (LILFORKgen) Performance is already the only preset */
     }
   }
   fprintf(f, "Lossless pack (/data/lfg/lossless.pack): %s\n", g_pack_msg);

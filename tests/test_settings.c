@@ -55,6 +55,13 @@ int main(void) {
 #endif
   write_cfg("res_pct=67\n"); reset(); settings_load(); CHECK(RES_VAL[g_set.res] <= 60, "res_pct=67 kept %d%% (crashes the game)", RES_VAL[g_set.res]);
 
+  /* 2b. Performance is the only preset: Balanced (0) and Custom (2) from an old config become Performance */
+  for (int pv = 0; pv < 3; pv++) { char cfg[32]; snprintf(cfg, sizeof cfg, "preset_v3=%d\nguard_fx=23\n", pv); write_cfg(cfg); reset(); settings_load();
+    CHECK(g_set.preset == PRESET_PADRAO && g_set.fx == (int)FX_PERF && g_set.blur == 0, "preset_v3=%d -> preset %d fx %d blur %d, want Performance", pv, g_set.preset, g_set.fx, g_set.blur); }
+  menu_change(0, IT_PRESET, BT_RIGHT); CHECK(g_set.preset == PRESET_PADRAO, "preset changed in the menu to %d", g_set.preset);
+  menu_change(1, AV_FIX, BT_RIGHT); CHECK(g_set.fx == (int)FX_PERF, "image fixes changed to %d", g_set.fx);
+  CHECK(item_hidden(1, AV_FIX) && item_hidden(1, AV_BLUR), "Image fixes / Motion blur rows are not hidden");
+
   /* 3. save -> load keeps the choices */
   remove(CFG_PATH); reset(); settings_load();
   g_saida = 1080; g_set.fila = 3; g_set.fps = 1; settings_save();

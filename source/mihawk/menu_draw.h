@@ -95,21 +95,22 @@ static int md_text(const struct mf_font *f, int x, int y, const char *s, int ali
 static int md_base(const struct mf_font *f, int yc) { return yc + (f->ascent - f->descent) / 2 - f->descent / 6; }
 
 /* ---------- cores ---------- */
-#define C_WHITE 0.957f, 0.965f, 0.980f
-#define C_TXT   0.870f, 0.886f, 0.918f
-#define C_DIM   0.541f, 0.580f, 0.651f
-#define C_FAINT 0.376f, 0.408f, 0.471f
-#define C_ACC   0.282f, 0.627f, 1.000f
-#define C_ACC_D 0.157f, 0.361f, 0.667f
-#define C_GREEN 0.251f, 0.839f, 0.471f
-#define C_OFF   0.259f, 0.282f, 0.337f
+/* (LILFORKgen) black and white menu: clearly not the blue LPZ Framegen menu. Only warnings keep a colour (amber). */
+#define C_WHITE 1.000f, 1.000f, 1.000f
+#define C_TXT   0.920f, 0.920f, 0.920f
+#define C_DIM   0.620f, 0.620f, 0.620f
+#define C_FAINT 0.440f, 0.440f, 0.440f
+#define C_ACC   1.000f, 1.000f, 1.000f
+#define C_ACC_D 0.150f, 0.150f, 0.150f
+#define C_GREEN 1.000f, 1.000f, 1.000f
+#define C_OFF   0.270f, 0.270f, 0.270f
 #define C_WARN  1.000f, 0.700f, 0.300f
 
 static void md_toggle(int xr, int yc, int on) {
   int w = 112, h = 58;
   if (on) md_rrect(xr - w, yc - h / 2, xr, yc + h / 2, h / 2, C_GREEN, 1); else md_rrect(xr - w, yc - h / 2, xr, yc + h / 2, h / 2, C_OFF, 1);
   float kx = on ? xr - h / 2 : xr - w + h / 2;
-  md_rrect(kx - 23, yc - 23, kx + 23, yc + 23, 23, 1, 1, 1, 1);
+  if (on) md_rrect(kx - 23, yc - 23, kx + 23, yc + 23, 23, 0, 0, 0, 1); else md_rrect(kx - 23, yc - 23, kx + 23, yc + 23, 23, 1, 1, 1, 1);   /* (LILFORKgen) black knob on the white track */
 }
 static void md_focus(float x0, float y0, float x1, float y1, float rad) { md_rrect_stroke(x0, y0, x1, y1, rad, 5, 1, 1, 1, 0.92f); }
 static void md_chevron(float x, float yc, int dir, float r, float g, float b, float a) {   /* dir: +1 ">" , -1 "<" */
@@ -150,9 +151,9 @@ static int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
   else {
   memset(buf, 0, (size_t)w * h * 4);
   md_shadow(X0 + 8, Y0 + 24, X1 + 8, Y1 + 24, 52, 50, 0.55f);
-  md_rrect(X0, Y0, X1, Y1, 52, 0.047f, 0.059f, 0.094f, 0.95f);   /* painel */
+  md_rrect(X0, Y0, X1, Y1, 52, 0.0f, 0.0f, 0.0f, 0.95f);   /* painel (LILFORKgen: black) */
   for (int y = (int)Y0; y < (int)Y0 + 300; y++)               /* brilho suave no topo */
-    for (int x = (int)X0; x < (int)X1; x++) if (md_sd_rrect(x + 0.5f, y + 0.5f, X0, Y0, X1, Y1, 52) < 0) md_px(x, y, 0.24f, 0.39f, 0.71f, 0.10f * (1.0f - (y - Y0) / 300.0f));
+    for (int x = (int)X0; x < (int)X1; x++) if (md_sd_rrect(x + 0.5f, y + 0.5f, X0, Y0, X1, Y1, 52) < 0) md_px(x, y, 1.0f, 1.0f, 1.0f, 0.05f * (1.0f - (y - Y0) / 300.0f));
   md_rrect_stroke(X0, Y0, X1, Y1, 52, 3, 1, 1, 1, 0.13f);
   if (cache) { memcpy(base, buf, sizeof base); base_ph = ph; }
   }
@@ -161,18 +162,18 @@ static int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
     const struct md_row *r = &v->r[i]; int rh = md_row_h(r), yc = y + rh / 2;
     switch (r->kind) {
     case MD_HEADER: {
-      int tx = x + md_text(&F_TITLE_B, x, y + 92, "LILFORK", 0, C_ACC, 1) + 18;
-      md_text(&F_TITLE_S, tx, y + 92, r->on && r->label ? r->label : "gen", 0, C_WHITE, 1);   /* (0026) pagina interna: "LILFORKgen More settings" */
+      int tx = x + md_text(&F_TITLE_B, x, y + 92, "LILFORK", 0, C_WHITE, 1) + 18;
+      md_text(&F_TITLE_S, tx, y + 92, r->on && r->label ? r->label : "gen", 0, C_DIM, 1);   /* (0026) pagina interna: "LILFORKgen More settings" */
       if (r->value) {
         int vw = md_text_w(&F_VER, r->value) + 48;
-        md_rrect(xr - vw, y + 36, xr, y + 92, 28, C_ACC, 0.28f); md_rrect_stroke(xr - vw, y + 36, xr, y + 92, 28, 2, C_ACC, 0.75f);
+        md_rrect(xr - vw, y + 36, xr, y + 92, 28, C_ACC, 0.12f); md_rrect_stroke(xr - vw, y + 36, xr, y + 92, 28, 2, C_ACC, 0.75f);
         md_text(&F_VER, xr - vw / 2, y + 75, r->value, 2, C_WHITE, 1);
       }
       if (r->label && !r->on) md_text(&F_DESC, x, y + 150, r->label, 0, C_DIM, 1);
     } break;
     case MD_SECTION: md_text(&F_SMALL, x, yc + 10, r->label, 0, C_FAINT, 1); break;
     case MD_TOGGLE: case MD_VALUE: case MD_ACTION: case MD_LINK: {
-      if (r->sel) { int hh = g_md_compact > 1 ? 34 : g_md_compact ? 38 : 46; md_rrect(x - 30, yc - hh, xr + 30, yc + hh, 30, C_ACC, 0.22f); md_focus(x - 30, yc - hh, xr + 30, yc + hh, 30); }
+      if (r->sel) { int hh = g_md_compact > 1 ? 34 : g_md_compact ? 38 : 46; md_rrect(x - 30, yc - hh, xr + 30, yc + hh, 30, C_ACC, 0.14f); md_focus(x - 30, yc - hh, xr + 30, yc + hh, 30); }
       md_text(&F_LABEL, x, md_base(&F_LABEL, yc), r->label, 0, C_WHITE, 1);
       int vr = xr;
       if (r->kind == MD_TOGGLE) md_toggle(xr, yc, r->on);
@@ -189,7 +190,7 @@ static int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
     } break;
     case MD_PRESET: {
       int ch = 130, py = y + 10;
-      md_rrect(x, py, xr, py + ch, 34, C_ACC_D, 1);
+      md_rrect(x, py, xr, py + ch, 34, C_ACC_D, 1); md_rrect_stroke(x, py, xr, py + ch, 34, 2, 1, 1, 1, 0.35f);
       if (r->sel) md_focus(x - 8, py - 8, xr + 8, py + ch + 8, 40);
       md_text(&F_BIG, (x + xr) / 2, md_base(&F_BIG, py + ch / 2), r->label, 2, C_WHITE, 1);
       md_chevron(x + 44, py + ch / 2, -1, C_WHITE, r->sel ? 1.0f : 0.55f);
@@ -197,7 +198,7 @@ static int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
       int n = r->bar_n, k = r->bar_k, cx0 = (x + xr) / 2 - (n - 1) * 18;
       for (int j = 0; j < n; j++) {
         float rr = j == k ? 9 : 7, cxj = cx0 + j * 36, cy = py + ch + 34;
-        if (j == k) md_rrect(cxj - rr, cy - rr, cxj + rr, cy + rr, rr, C_ACC, 1); else md_rrect(cxj - rr, cy - rr, cxj + rr, cy + rr, rr, 0.35f, 0.38f, 0.44f, 1);
+        if (j == k) md_rrect(cxj - rr, cy - rr, cxj + rr, cy + rr, rr, C_ACC, 1); else md_rrect(cxj - rr, cy - rr, cxj + rr, cy + rr, rr, 0.35f, 0.35f, 0.35f, 1);
       }
     } break;
     case MD_DESC: md_text(&F_DESC, x, md_base(&F_DESC, yc), r->label, 0, C_DIM, 1); break;

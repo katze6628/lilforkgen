@@ -187,6 +187,7 @@ static void settings_load(void) {
 #endif
   if (!have_preset) g_set.preset = preset_guess();
   if (g_set.preset != PRESET_CUSTOM) { int bl = g_set.blur, hb = have_blur; preset_apply(g_set.preset); if (hb) g_set.blur = bl; }
+  (void)have_blur; preset_apply(PRESET_PADRAO); g_set.blur = 0;   /* (LILFORKgen) Performance is the only preset: Balanced/Custom from an old config become Performance */
   g_weather_boot = g_weather; g_vig_boot = g_no_vig; g_hdr_boot = g_hdr_opt; g_res_boot = g_set.res; g_gfx_boot = g_set.gfx; g_modo_saved = g_set.modo; g_fluxo_saved = g_set.fluxo; g_saida_boot = g_saida;
   if (g_set.c_fg == g_set.c_menu) g_set.c_fg = (g_set.c_menu + 1) % NCOMBOS;
 }
@@ -251,7 +252,7 @@ static char g_player_id[12] = "------";   /* ID fixo deste console (aparece no m
 static int g_report_req;   /* "Report a problem" pedido no menu (o laco principal envia) */
 static int g_ovmenu, g_ov_ready, g_ov_dirty;   /* menu bonito (modos com Guard): ativo / imagem enviada / redesenhar */
 static char g_h1[64], g_h2[64]; static int g_hwarn;   /* explicacao do item selecionado (2 linhas) */
-static int item_hidden(int page, int i) { return (page && i == AV_BLUR) || (g_ovmenu && (page ? i == AV_BACK : i == IT_CLOSE)) || (page && (i == AV_BLUR || i == AV_FIX) && HDR_LIM) || (page && i == AV_HDR) || (page && i == AV_NAT && !g_ovmenu); }   /* (1440p) o item so existe no painel (o menu de texto nao tem linha livre) */   /* HDR: funciona sozinho (so avisa); sem opcao no menu */   /* no painel, o rodape ja diz Close/Back */
+static int item_hidden(int page, int i) { return (page && (i == AV_BLUR || i == AV_FIX)) || (g_ovmenu && (page ? i == AV_BACK : i == IT_CLOSE)) || (page && (i == AV_BLUR || i == AV_FIX) && HDR_LIM) || (page && i == AV_HDR) || (page && i == AV_NAT && !g_ovmenu); }   /* (1440p) o item so existe no painel (o menu de texto nao tem linha livre) */   /* HDR: funciona sozinho (so avisa); sem opcao no menu */   /* no painel, o rodape ja diz Close/Back */
 static char g_msg[64];
 
 static void ui_build(void) {
@@ -278,13 +279,13 @@ static void ui_build(void) {
     case IT_FG: h1 = "Turns 30 FPS into 60 FPS."; snprintf(v, sizeof v, "Quick on/off: hold %s", COMBOS[g_set.c_fg].name); h2 = v; break;
     case IT_GEN: h1 = "Lossless: the only generator in LILFORKgen.";
       h2 = lossless_ready() ? "Built from your own Lossless Scaling." : "Missing: copy lossless.pack to /data/lfg/"; break;
-    case IT_PRESET: h1 = "Balanced: best image.  Performance: lighter."; h2 = "Custom: your own mix in More settings."; break;
-    case IT_ADV: h1 = "Custom mix, resolution, lag, FPS counter,"; h2 = "game tweaks and shortcuts."; break;
+    case IT_PRESET: h1 = "Performance: the only preset in LILFORKgen."; h2 = "Lightest: character + subtitle fix."; break;
+    case IT_ADV: h1 = "Resolution, lag, FPS counter,"; h2 = "game tweaks and shortcuts."; break;
     case IT_CLOSE: h1 = "Saves your settings and closes this menu."; break;
     }
   } else {
     snprintf(v, sizeof v, "%d%%%s", RES_VAL[g_set.res], g_set.res != g_res_boot ? " (restart)" : "");
-    ui_item(1, g_sel == AV_FIX, "Image fixes", HDR_LIM ? "Light (HDR)" : g_set.fx == (int)FX_FULL ? "Full" : g_set.fx == (int)FX_PERF ? "Light" : "Custom");
+    ui_item(1, g_sel == AV_FIX, "Image fixes", "Performance");   /* (LILFORKgen) Performance only */
     ui_item(3, g_sel == AV_SHARP, "Sharpness", SHARP_NAME[g_set.sharp]);
     ui_item(4, g_sel == AV_RES, "Render resolution", v);
     ui_item(5, g_sel == AV_FILA, "Input lag", g_set.fila == 3 ? "Smoother" : g_set.fila ? "Lower lag" : "Unlimited");
@@ -340,16 +341,15 @@ static void menu_view(struct md_view *v) {
   #define ROW(...) v->r[n++] = (struct md_row){__VA_ARGS__}
   const char *msg = g_msg; while (*msg == ' ') msg++;
   if (!g_page) {
-    const struct preset *pr = &PRESETS[g_set.preset];
-    int nvis = 0, kvis = -1;   /* pontos: os presets que aparecem (sem Custom; os do Lossless so com ele) */
-    for (int i = 0; i < NPRESET; i++) { if (i == g_set.preset) kvis = nvis; nvis++; }   /* (0026) Custom entra nos pontos */
+    const struct preset *pr = &PRESETS[PRESET_PADRAO];   /* (LILFORKgen) Performance only: one dot */
+    int nvis = 1, kvis = 0;
     ROW(MD_HEADER, 0, 0, 0, 0, 0, 0, "60 FPS keeps running behind this menu", LPZ_VERSION);
     ROW(MD_TOGGLE, g_sel == IT_FG, (uint8_t)g_set.fg, 0, 0, 0, 0, "Frame generation", 0);
     ROW(MD_VALUE, g_sel == IT_GEN, 0, 0, 0, (uint8_t)!lossless_ready(), 0, "Generator", gen_name());   /* cinza: Lossless indisponivel */
     if (HDR_LIM) {   /* HDR: so o Performance existe (as outras correcoes e o blur precisam dos vetores do jogo) */
       ROW(MD_PRESET, g_sel == IT_PRESET, 0, 1, 0, 0, 0, "Performance", 0);
       ROW(MD_DESC, 0, 0, 0, 0, 0, 0, "HDR mode: character + subtitle fix.", 0);
-      ROW(MD_DESC, 0, 0, 0, 0, 0, 0, "Balanced needs SDR.", 0);
+      ROW(MD_DESC, 0, 0, 0, 0, 0, 0, "The only preset in LILFORKgen.", 0);
       ROW(MD_GAP, 0, 0, 40, 0, 0, 0, 0, 0);
     } else {
       ROW(MD_PRESET, g_sel == IT_PRESET, 0, (int8_t)nvis, (int8_t)kvis, 0, 0, pr->name, 0);
@@ -363,9 +363,7 @@ static void menu_view(struct md_view *v) {
     ROW(MD_FOOTER, 0, 0, 0, 0, 0, 0, "Close", combo_pretty(g_set.c_menu));
   } else {
     ROW(MD_HEADER, 0, 1, 0, 0, 0, 0, "More settings", LPZ_VERSION);   /* (0026) cabecalho baixo (on = 1) */
-    if (!HDR_LIM) {
-      ROW(MD_VALUE, g_sel == AV_FIX, 0, 0, 0, 0, 0, "Image fixes", g_set.fx == (int)FX_FULL ? "Full" : g_set.fx == (int)FX_PERF ? "Light" : "Custom");
-    }
+    /* (LILFORKgen) no "Image fixes" row: Performance only, its fixes are fixed */
     snprintf(val[1], sizeof val[1], "%s", g_set.sharp ? (char[2]){(char)('0' + g_set.sharp), 0} : "Off");
     ROW(MD_VALUE, g_sel == AV_SHARP, 0, NSHARP - 1, (int8_t)(g_set.sharp - 1), 0, 0, "Sharpness", val[1]);
     snprintf(val[0], sizeof val[0], "%d%%", RES_VAL[g_set.res]);
@@ -427,12 +425,11 @@ static void menu_change(int page, int sel, uint32_t pressed) {
     else if (!lossless_ready()) snprintf(g_msg, sizeof g_msg, "  Lossless needs your Lossless Scaling files");
     else snprintf(g_msg, sizeof g_msg, "  Lossless is the only generator");   /* (LILFORKgen) */
     break;
-  case IT_PRESET: if (HDR_LIM) snprintf(g_msg, sizeof g_msg, "  HDR: Performance only");
-    else preset_apply((g_set.preset + NPRESET + d) % NPRESET); break;   /* (0026) Custom no ciclo: fica com o que esta em More settings */
-  case IT_ADV: if (pressed & (BT_CROSS | BT_RIGHT)) { g_page = 1; g_sel = HDR_LIM ? AV_SHARP : 0; } break;   /* (0026) HDR: os 2 primeiros ficam escondidos */
+  case IT_PRESET: snprintf(g_msg, sizeof g_msg, "  Performance is the only preset"); break;   /* (LILFORKgen) */
+  case IT_ADV: if (pressed & (BT_CROSS | BT_RIGHT)) { g_page = 1; g_sel = AV_SHARP; } break;   /* (LILFORKgen) Image fixes and Motion blur are hidden */   /* (0026) HDR: os 2 primeiros ficam escondidos */
   case IT_CLOSE: if (pressed & BT_CROSS) { g_menu_open = 0; settings_save(); } break;
   } else switch (sel) {
-  case AV_FIX: if (HDR_LIM) snprintf(g_msg, sizeof g_msg, "  HDR: Light only"); else g_set.fx = g_set.fx == (int)FX_FULL ? (int)FX_PERF : (int)FX_FULL; break;
+  case AV_FIX: snprintf(g_msg, sizeof g_msg, "  Performance is the only preset"); break;   /* (LILFORKgen) hidden; web menu safety */
   case AV_BLUR: if (g_out_res) snprintf(g_msg, sizeof g_msg, "  %dp: motion blur needs 4K output", g_out_res);
     else if (blur_off_why() && !HDR_LIM) snprintf(g_msg, sizeof g_msg, "  Motion blur: Lossless generator only"); else if (HDR_LIM) snprintf(g_msg, sizeof g_msg, "  HDR: motion blur needs SDR"); else g_set.blur = (g_set.blur + 4 + d) % 4; break;
   case AV_RES: g_set.res = RES_VAL[g_set.res] == 50 ? 2 : 0;   /* 60% <-> 50% */

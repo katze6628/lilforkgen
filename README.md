@@ -18,14 +18,16 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **LFG Builder:** the builder in this repository (`builder/index.html`) is now the LFG Builder. It is black and white (the LPZ builder is blue), so you can see which one you have open. It says LILFORKgen supports only 1440p and 1080p, and it refuses to hand out a pack without the 1440p and 1080p parts. Don't use the LPZ Framegen builder: its packs can have only a 4K part, which LILFORKgen can't use.
 - **Clear message for an old pack:** a `lossless.pack` from an old builder (4K part only) now gives *"your lossless.pack has no 1440p part (old builder)…"* instead of saying the pack is missing.
 - **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lfg/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
-- **After a crash** the next start uses the lightest preset (*Performance*) instead of switching generator.
+- **Only the Performance preset:** *Balanced* and *Custom* are gone, and so is *Image fixes* in *More settings*. Performance (generator plus character and subtitle fixes) is the lightest and steadiest. An old config with Balanced or Custom becomes Performance.
+- **After a crash** the next start shows a notification and points to `LFG_LOG_prev.txt`.
 
 **Display**
+- **Black and white menu:** the in-game menu is black with white text and white switches (only warnings stay amber), so it can't be mistaken for the blue LPZ Framegen menu.
 - **Only 1440p and 1080p output** (default 1440p). No 4K: a smaller output means less work per frame and steadier pacing. Old settings with 4K or Auto become 1440p. If the game still ends up at 4K (the 1440p/1080p patch could not be applied), frame generation does not start and the notification says so.
 - **No HDR.** In HDR the PS5 always outputs 4K, so frame generation does not start in HDR; the game keeps running at 30 FPS and a notification asks you to turn HDR off.
 
 **Stability**
-- **No false "stopped early":** closing the game (or a refused start) within 15 s no longer counts as a crash when the previous log ended normally, so the Performance preset is not forced for nothing.
+- **No false "stopped early":** closing the game (or a refused start) within 15 s no longer counts as a crash when the previous log ended normally.
 - **Never together with LPZ Framegen:** if the original `lpz_framegen.elf` is also running, LILFORKgen stops and changes nothing in the game, with a notification to remove it from autoload. Running both left the game half patched (1440p picture with a 4K video mode, 60 FPS refused). If something else already changed the game's resolution, the notification now says so (LPZ Framegen or another patch such as VI-Patch) and the log shows the bytes it found.
 - **Runs once** (`-DLPZ_RUN_ONCE`, on by default in `build.sh`): LILFORKgen handles one game session and then exits when you close the game. Nothing keeps running in the background. Load it again before you start the game the next time (or restart the PS5 with autoload on).
 - **Stable profile** (`-DLPZ_STABLE`, on by default in `build.sh`): *Input lag* starts on *Smoother* (frame queue of 3) for more even frame pacing, at the cost of a little more input delay.
@@ -117,17 +119,13 @@ Frame generation keeps running while the menu is open.
 
 | Preset | What it does |
 | --- | --- |
-| **Performance** *(default)* | The generator plus the character and subtitle fixes. Lightest. Recommended for most players. |
-| **Balanced** | Every image fix (edges, moving text, the rest of the screen). Best image, about 2-3 ms more GPU time. |
-| **Custom** | Your own mix of *Image fixes* in *More settings*. Changing it on Balanced or Performance switches to Custom. |
-
-Changing the generator applies when the menu closes (a notification shows while it switches). Presets apply immediately.
+| **Performance** *(only preset)* | The generator plus the character and subtitle fixes. Lightest and steadiest. |
+| ~~Balanced~~, ~~Custom~~ | Removed in LILFORKgen. |
 
 ### More settings
 
 | Option | Notes |
 | --- | --- |
-| Image fixes | *Full* (every image fix, as in Balanced) or *Light* (character and subtitle fixes, as in Performance). |
 | Sharpness | Sharpening of the final image (4 is the default). |
 | Render resolution | **60%** (recommended) or **50%**. 50% is unstable and shows visual glitches. Applies the next time the game starts. |
 | Output resolution | **1440p** (default) or **1080p**. LILFORKgen has no 4K output: a smaller output means less work per frame for the generator. Old settings with 4K or Auto become 1440p. At 1440p the game renders at 2304x1296; at 1080p, at 1920x1080. Applies the next time the game starts. |
