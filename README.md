@@ -24,6 +24,8 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 | Build | Status |
 | --- | --- |
 | Up to [`c8125a2`](https://github.com/katze6628/lilforkgen/commit/c8125a247113de8de24d98be33f17825cc720cda) ([Actions build](https://github.com/katze6628/lilforkgen/actions/runs/48090215031)) | **The in-game menu is tested on a base PS5 (firmware 13.60) and works.** |
+| [`0cc9b4d`](https://github.com/katze6628/lilforkgen/commit/0cc9b4d36a55c58441561be54ef49048d3506387) ([Actions build](https://github.com/katze6628/lilforkgen/actions/runs/48097931585)) | **Tested on a base PS5 (firmware 13.60, 1440p) and works:** frame generation with practically no artifacts. |
+| [`4bd2d2b`](https://github.com/katze6628/lilforkgen/commit/4bd2d2b3ebcad525c733236f656b8a1e33b66116) ([Actions build](https://github.com/katze6628/lilforkgen/actions/runs/48099214380)) | **Tested on a base PS5 (firmware 13.60, 1440p) and works.** One test showed dark specks at the edges of characters while another 60 FPS patch was on at the same time; without it they were gone. Turn other 60 FPS patches off. |
 | Later commits | Not tested yet. |
 
 ## What is different from LPZ Framegen
