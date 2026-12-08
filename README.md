@@ -31,6 +31,8 @@ FORK – Because this project is a fork of LPZ Framegen.
 
 gen – Short for frame generation.
 
+So it is not some larping rapper name xD
+
 A little fork with a deliberately simple purpose.
 
 Simple by design.
