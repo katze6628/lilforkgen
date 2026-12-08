@@ -111,11 +111,6 @@ static int unlocker_running(void) {
 #include "../mihawk/menu_logic.h"   /* o mesmo menu do jogo, para a pagina */
 #define WEB_IN_GAME 0
 #include "../mihawk/web_menu.h"   /* (v1.2.1) http://<IP do PS5>:7979 com o jogo fechado: grava no config */
-/* (correcao 0001) a consulta de versao usa libSceHttp2/libSceSsl, e com elas o launcher nao iniciava no FW 11.60
- * (nem a 1a notificacao). Desligada por padrao: so entra compilando com -DLPZ_UPDATE_CHECK (e -lSceHttp2 -lSceSsl). */
-#ifdef LPZ_UPDATE_CHECK
-#include "update_check.h"
-#endif   /* (v1.2.1) aviso de versao nova (so avisa) */
 static void web_before(void) {
   settings_load(); g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0;
 }
@@ -231,10 +226,6 @@ int main(void) {
   { char why[64], l[112]; int ok = lfg_pack_check("/data/lfg/lossless.pack", why, sizeof why);   /* (LILFORKgen) before the game, not after */
     snprintf(l, sizeof l, "lossless.pack %s", why); logf2(l);
     if (!ok) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: lossless.pack %s. Build it with the LFG Builder and copy it to /data/lfg/ - until then the game stays at 30 FPS", why); notify(m); } }
-#if defined(LPZ_UPDATE_CHECK) && !defined(LPZ_OFFLINE)
-  logf2("step 6: version check");
-  update_check_start();
-#endif
   lpz_power_open(NULL); logf2(g_pw_open == 3 ? "rest mode: system flags readable (0070)" : "rest mode: system flags not readable, continuing as before (0070)"); lpz_rest_trace_start();   /* (0070) */
   logf2("step 7: waiting for the game");
   remove("/data/lfg/boot3_quieto");   /* (0035) a 1a espera avisa ("ready"); as seguintes nao */

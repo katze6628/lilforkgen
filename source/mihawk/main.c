@@ -931,62 +931,7 @@ static int lsfg_rebuild(pid_t pid, FILE *f, struct mh_state *s) {
   }
   return ok;
 }
-/* captura (diagnostico): no proximo quadro a secao de captura roda; depois copia os 3 recortes para arquivos */
-static int g_cap_n;
-static int cap_once(pid_t pid, FILE *f, struct mh_state *s, const char *pre, int quiet) {
-  if (s->pipe_kind < 1 || s->pipe_kind > LP_NPIPES || !LP_PIPES[s->pipe_kind - 1]->cap_img[0]) {
-    fprintf(f, "capture: only in capture modes\n"); notify("LILFORKgen: capture needs a Guard mode"); return 0;
-  }
-  const struct lp_pipe *lp = LP_PIPES[s->pipe_kind - 1];
-  if (!g_ext_addr[0] && !g_ext_addr[1]) {
-    notify("LILFORKgen: looking for game motion vectors...");
-    if (ext_scan(pid, f)) lsfg_rebuild(pid, f, s);
-  }
-  uint32_t before = s->cap_done, one = 1, now = before;
-  kernel_proc_copyin(pid, &one, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, cap_req), 4);
-  for (int i = 0; i < 60 && now == before; i++) { usleep(50000); kernel_proc_copyout(pid, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, cap_done), &now, 4); }
-  if (now == before) { fprintf(f, "capture: the frame did not run\n"); return 0; }
-  usleep(quiet ? 60000 : 200000);
-  static const char *nome0[8] = {"anterior", "atual", "gerado", "vetores", "profundidade", "x", "x", "x"};
-  static const char *nome2[8] = {"anterior", "atual", "gerado", "cand0", "cand1", "cand2", "cand3", "x"};
-  static const char *nome3[8] = {"anterior", "atual", "gerado", "gerado_zoom", "profundidade", "vetores", "x", "x"};
-  static const char *nome1[8] = {"anterior", "atual", "vetores", "profundidade", "prof_anterior", "x", "x", "x"};
-  static const char *nome5[8] = {"gerado", "zoom_gerado", "zoom_atual", "legenda_gerado", "hud", "profundidade", "x", "x"};
-  const char *const *nome = IS_LPCAP(lp) ? nome1 : (IS_MG(lp) || lp == &LG50) ? nome5 : (lp == &VGP || lp == &LH50) ? nome2 : nome0;
-  size_t bmax = 2304 * 1296 * 4;   /* (1440p) ou a maior captura do pipe */
-  for (int j = 0; j < 8; j++) if (lp->cap_img[j]) { size_t n = (size_t)lp->images[lp->cap_img[j]].w * lp->images[lp->cap_img[j]].h * 4; if (n > bmax) bmax = n; }
-  uint8_t *b = malloc(bmax); if (!b) return 0;
-  for (int j = 0; j < 8; j++) {
-    if (!lp->cap_img[j]) continue;
-    uint64_t a = s->va + lp->off_images + lp->images[lp->cap_img[j]].off;
-    uint32_t cw = lp->images[lp->cap_img[j]].w, ch = lp->images[lp->cap_img[j]].h; size_t len = (size_t)cw * ch * 4;
-    char path[96]; snprintf(path, sizeof path, "%s%s.rgba", pre, nome[j]);
-    int rc = kernel_proc_copyout(pid, a, b, len);
-    FILE *o = rc ? NULL : fopen(path, "wb"); if (o) { fwrite(b, 1, len, o); fclose(o); }
-    if (!quiet || rc) fprintf(f, "capture: %s %ux%u rc=%d\n", path, cw, ch, rc);
-  }
-  free(b);
-  return 1;
-}
-static void capture(pid_t pid, FILE *f, struct mh_state *s) {
-  char pre[64]; snprintf(pre, sizeof pre, "/data/lfg/cap%d_", ++g_cap_n);
-  if (cap_once(pid, f, s, pre, 0)) notify("LILFORKgen: frames captured");
-}
-/* gravacao (diagnostico): 60 capturas, uma por segundo, em /data/lfg/rec/NN_*.rgba */
-static void record(pid_t pid, FILE *f, struct mh_state *s) {
-  mkdir("/data/lfg/rec", 0777);
-  notify("LILFORKgen: recording 60 s");
-  fprintf(f, "recording: start\n");
-  struct timespec t0, tn; clock_gettime(CLOCK_MONOTONIC, &t0);
-  int ok = 0;
-  for (int i = 0; i < 60; i++) {
-    char pre[64]; snprintf(pre, sizeof pre, "/data/lfg/rec/%02d_", i);
-    ok += cap_once(pid, f, s, pre, 1);
-    for (;;) { clock_gettime(CLOCK_MONOTONIC, &tn); if ((tn.tv_sec - t0.tv_sec) * 1000 + (tn.tv_nsec - t0.tv_nsec) / 1000000 >= (i + 1) * 1000) break; usleep(20000); }
-  }
-  fprintf(f, "recording: %d of 60 captures\n", ok);
-  notify("LILFORKgen: recording finished");
-}
+/* (LILFORKgen) the capture and 60 s recording debug tools (/data/lfg/capturar, /data/lfg/gravar) are removed */
 /* tempo na GPU da nossa lista (relogio da GPU gravado no comeco, antes da montagem e no fim) */
 static uint64_t g_ts_last0, g_ts_n, g_ts_sum, g_ts_max, g_ts_cmp_sum, g_ts_per_sum, g_ts_per_n;
 static uint64_t g_prof_sum[24], g_prof_cnt[24];
@@ -1484,8 +1429,6 @@ int main(void) {
                   prov ? "temporary loading texture" : arq ? "file hdr_com_vetores" : "HDR default", g_ext_w[0], g_ext_h[0]); } }
       if (g_hdr) { FILE *hg = fopen("/data/lfg/hdr_sem_guard", "rb"); int on = hg == NULL; if (hg) fclose(hg);   /* arquivo presente: gerador puro em HDR */
         if (on != g_hdr_guard) { g_hdr_guard = on; apply_live(pid); ui_push(pid); fprintf(f, "t=%d HDR: Guard %s (file hdr_sem_guard)\n", t, on ? "on" : "stopped"); } }
-      if (!access("/data/lfg/capturar", F_OK)) { remove("/data/lfg/capturar"); capture(pid, f, &s); RD(); }
-      if (!access("/data/lfg/gravar", F_OK)) { remove("/data/lfg/gravar"); record(pid, f, &s); RD(); }
       if (t == 20 || (t > 0 && t % 120 == 0)) space_report(f, &s);
       if (g_vg_hold && s.stage == 5 && (g_vg_early || t % 5 == 0) && s.pipe_kind >= 1 && s.pipe_kind <= LP_NPIPES && LP_PIPES[s.pipe_kind - 1]->need_ext) {
         uint64_t a0 = g_ext_addr[0], a1 = g_ext_addr[1], a2 = g_ext_addr[2];

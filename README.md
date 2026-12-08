@@ -56,7 +56,7 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 **Lighter**
 - **1.6 MB instead of 8.6 MB:** the MihawkGen weights were stored four times in the file; they are now removed completely.
 - **7 MB less memory for the menu:** the menu is drawn straight into its own buffer instead of through a second 7 MB copy.
-- **Unused code removed:** `ptwalk.c`, and all code for *Report a problem* and the player ID (also in `PROFILE=upstream` builds).
+- **Unused code removed:** `ptwalk.c`; all code for *Report a problem* and the player ID; the GitHub version check; the frame capture and 60 s recording debug tools (the `capturar` and `gravar` trigger files do nothing any more); the old debug tools `rescue.c` and `le3.c`; leftover build files; and the two comparison GIFs (11 MB) that nothing used. This applies to `PROFILE=upstream` builds too.
 
 **Project**
 - **Design rule:** a variant of KISS and the Unix philosophy (do one thing well, keep it simple); see [Why so little?](#why-so-little).

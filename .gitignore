@@ -2,3 +2,5 @@ out/
 tests/test_settings_*
 tests/test_pack
 tests/pack.tmp
+source/mihawk/blob.o
+source/mihawk/blob.elf
