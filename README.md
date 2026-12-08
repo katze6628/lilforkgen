@@ -10,6 +10,15 @@ LILFORKgen keeps the game at its own locked 30 FPS and inserts one generated fra
 
 It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez (GPL-3.0-or-later), modified since December 2026. Research code.
 
+### Why so little?
+
+LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and the **Unix philosophy** ("do one thing and do it well"). It is not the full principle, but the idea is the same:
+
+- **One job:** a steady 30 → 60 FPS. Anything that is not needed for that is left out or removed (other generators, 4K, HDR, network features, weather and vignette patches).
+- **Few choices:** one generator, one preset, two output resolutions. Fixed values that are known to work replace switches that could be set wrong; what LILFORKgen always does is listed here in the README instead of in the menu.
+- **Less code, less risk:** every line that is not there cannot crash, leak or conflict with another patch.
+- **Leave the rest alone:** what is not about frame generation stays as the game (or another patch such as VI-Patch) has it.
+
 ## What is different from LPZ Framegen
 
 *Kept up to date with every change. Last updated: 8 December 2026.*
@@ -50,6 +59,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **Unused code removed:** `ptwalk.c`, and all code for *Report a problem* and the player ID (also in `PROFILE=upstream` builds).
 
 **Project**
+- **Design rule:** a variant of KISS and the Unix philosophy (do one thing well, keep it simple); see [Why so little?](#why-so-little).
 - **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings, logs and `lossless.pack` live in LILFORKgen's own folder **`/data/lfg/`** (was `/data/lpz/`). Nothing is taken over from `/data/lpz/`: on the first start LILFORKgen creates a fresh `config.txt` with its own defaults, and you copy `lossless.pack` to `/data/lfg/` yourself. The log is now **`/data/lfg/LFG_LOG.txt`** (`LFG_LOG_prev.txt` for the previous load), and in-game messages say LILFORKgen instead of LPZ. **The log is in English** (it was Portuguese). **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
 - **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
