@@ -23,14 +23,10 @@
 #include "../shared/lpz_notify.h"
 #include "../shared/tv_res.h"   /* (06/12) Output resolution: Auto (TV resolution from the system log) */
 #include "../shared/power_state.h"   /* (0070) rest mode: do not scan the process list while the PS5 is suspending */
-#ifdef FOUR_BUF
-#include "cave4.h"   /* Private version: 3rd and 4th buffer (extra frame when the game is late) */
-#else
 #include "cave.h"
 #include "../shared/vi_guard.h"   /* (0038) living together with VI-Patch (from Kuri - LPZ): VI-Patch has priority */
 #include "../shared/ehcave.h"    /* (0038) the 3rd buffer routine lives at the end of the game's .eh_frame (from Kuri - LPZ) */
 static uint64_t g_cave_va;
-#endif
 typedef struct { uint32_t app_id; uint64_t u1; uint32_t app_type; char title_id[10]; char u2[0x3c]; } app_info_t;
 int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
 /* (0042) failure notification with a reason: marker so the launcher does not repeat a generic message */
@@ -42,11 +38,7 @@ static void notify(const char *msg) {
 #define HEAP_IMM        (BASE + 0x3e0fb70)   /* b8 50350000 (Pro) bb 802d0000 (base) */
 #define HEAP_CREATED    (BASE + 0xe3d1f20)   /* qword: heap pages, 0 until it is created */
 #define HEAP_PAGES_STOCK 0x2d80u             /* 728 MB in 64 KB pages */
-#ifdef FOUR_BUF
-#define POOL_CUT         0xA000000ULL        /* 160 MB: 2 display buffers (64) + frame gen (94) */
-#else
 #define POOL_CUT         0x8000000ULL        /* 128 MB taken from the main pool */
-#endif
 static const uint8_t STOCK[10] = {0xb8, 0x50, 0x35, 0x00, 0x00, 0xbb, 0x80, 0x2d, 0x00, 0x00};
 
 static FILE *g_log;
@@ -371,16 +363,6 @@ struct fix_site { uint32_t rva; uint8_t len; uint8_t orig[20], patch[20]; };
 static const struct fix_site CLOSE_FIX[] = {
   {0x65742c0u, 7, {0x48,0x8d,0x9d,0x54,0xfe,0xff,0xff}, {0x31,0xdb,0xe9,0x49,0x04,0x00,0x00}},   /* lea rbx,[rbp-0x1ac] -> xor ebx,ebx; jmp */
 };
-#ifdef LPZ_SKIP_INTRO
-/* (0028, test build only: -DLPZ_SKIP_INTRO) skips the Rockstar logo video at launch. "Skip intro logos" from
- * VI-Patch (ZiZc3, github.com/ZiZc3/VI-Patch), same bytes. Originals checked in eboot 01.002.001: 9 free bytes
- * (int3) and the jmp the routine then uses; if another patch already applied it, it stays as it is. */
-static const struct fix_site INTRO_FIX[] = {
-  {0x4477f43u, 9, {0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc}, {0xc7,0x47,0x08,0x01,0x00,0x00,0x00,0xeb,0x0f}},
-  {0x4477f50u, 16, {0xe9,0x4b,0xe8,0xff,0xff,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc,0xcc},
-                   {0x81,0x7f,0x04,0xa4,0x5f,0x0e,0x05,0x75,0x02,0xeb,0xe8,0xe9,0x40,0xe8,0xff,0xff}},
-};
-#endif
 /* graphics for the frame gen (game 01.002.001 addresses; only applied if the original matches):
  *   motion blur off (the blur ruins the generated frame), lighter shadows and volumetrics (GPU headroom
  *   so the frame gen keeps the game at 30 FPS). Found and published by the FPS Unlocker (leomars32012-cyber). */
@@ -439,15 +421,10 @@ int main(void) {
    * heap check ("too late") prevents touching a game that is already loaded */
   if (find_game() > 0 && access("/data/lfg/boot3_quieto", F_OK)) { fprintf(g_log, "the game is already running: close it and load again\n"); fclose(g_log); notify("LILFORKgen: close the game first, then load LILFORKgen"); return 1; }
   if (find_game() > 0) fprintf(g_log, "(0058) the game is already starting: trying to catch the start\n");
-#ifndef WAIT_FOREVER
   /* (0035) started again by the launcher after the game closed (or after the 10 min): waits quietly */
   if (access("/data/lfg/boot3_quieto", F_OK)) notify("LILFORKgen: ready. Start the game");
   else { remove("/data/lfg/boot3_quieto"); fprintf(g_log, "(again, no notification)\n"); }
-#endif
   long start = ms_now(); pid_t pid = -1;
-#ifdef WAIT_FOREVER
-  for (;;) { pid = find_game(); if (pid > 0) break; usleep(2000); }   /* automatic mode: waits for the game forever */
-#else
   /* (0070) issue #96 (kernel panic on wake-up with the game CLOSED, only the launcher resident): the wait scanned the process list 1000 times
    * per second, also during rest mode. Now: with the PS5 suspending/suspended it does not scan (250 ms pause), and after
    * 30 s without the game it scans every 2 ms (the game takes seconds to reach the heap; 2 ms still catches it easily) */
@@ -461,7 +438,6 @@ int main(void) {
     fprintf(g_log, "LPZ Framegen is running too (/data/lpz/auto.pid is fresh): nothing applied\n"); fclose(g_log);
     notify_fail("LILFORKgen: LPZ Framegen is running too. Remove lpz_framegen.elf from autoload and restart the PS5. Nothing was changed");
     return 1; }
-#endif
   if (pid <= 0) { fprintf(g_log, "the game did not start within 10 min (the launcher starts boot3 again)\n"); fclose(g_log); return 1; }   /* (0003) no notification: not an error */
   fprintf(g_log, "pid=%d found in %ld ms\n", pid, ms_now() - start);
   int r = 0, tries = 0;
@@ -476,9 +452,6 @@ int main(void) {
   fprintf(g_log, "result=%d attempts=%d\n", r, tries);
   if (r != 0 && !game_leaving(pid)) { int frozen = !kill(pid, SIGSTOP);         /* game fixes (from the unlocker) */
     apply_fix_group(pid, CLOSE_FIX, 1, "close_fix (closing the game)");
-#ifdef LPZ_SKIP_INTRO
-    apply_fix_group(pid, INTRO_FIX, 2, "skip intro (test build)");
-#endif
     apply_fix_group(pid, MB_FIX, 2, "motion blur");
     apply_fix_group(pid, GFX_FIX, 3, "lighter graphics (shadows, fog)");   /* (LILFORKgen) always on; weather and vignette are left to the game */
     int pct = read_res_pct();

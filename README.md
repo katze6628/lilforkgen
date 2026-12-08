@@ -62,9 +62,9 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **All-or-nothing game check:** before writing anything, boot3 checks that every place it and the frame generation will change still has the exact bytes of the supported game version. If one does not match (other game version, another patch), nothing at all is written and the game runs at 30 FPS. Before, a few changes could already be written before a later check failed.
 
 **Lighter**
-- **1.6 MB instead of 8.6 MB:** the MihawkGen weights were stored four times in the file; they are now removed completely.
+- **1.5 MB instead of 8.6 MB:** the MihawkGen weights were stored four times in the file; they are removed, and so is all the rest of MihawkGen (its pipeline, about 140 shader files and the code that built it).
 - **7 MB less memory for the menu:** the menu is drawn straight into its own buffer instead of through a second 7 MB copy.
-- **Unused code removed:** `ptwalk.c`; all code for *Report a problem* and the player ID; the GitHub version check; the frame capture and 60 s recording debug tools (the `capturar` and `gravar` trigger files do nothing any more); the old debug tools `rescue.c` and `le3.c`; leftover build files; and the two comparison GIFs (11 MB) that nothing used. This applies to `PROFILE=upstream` builds too.
+- **Unused code removed:** `ptwalk.c`; all code for *Report a problem* and the player ID; the GitHub version check; the frame capture and 60 s recording debug tools (the `capturar` and `gravar` trigger files do nothing any more); the old debug tools `rescue.c` and `le3.c`; leftover build files; the two comparison GIFs (11 MB) that nothing used; the "snapshot" test mode, switching between generators while playing, the "extra frame" for a 4th display buffer, the HDR test switches and the debug switch files `sem_vsync`, `sem_piso`, `diag_texturas`, `quadro_extra`, `hdr_sem_guard` and `hdr_com_vetores` (they do nothing any more and are deleted on the first start); the unused boot3 test builds (4th buffer, skip intro, wait forever). `config.txt` now only holds the settings LILFORKgen still uses; older keys are ignored and dropped.
 
 **Project**
 - **Shorter credits:** LILFORKgen is presented as *based on LPZ Framegen*, and the credits list only people whose code is actually included (plus the builder's bundled libraries). Thanks for ideas or tools without included code are gone.
@@ -199,7 +199,7 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lfg/` folder (a
 `source/` has everything needed to rebuild the payloads and the builder (no Lossless Scaling code or data):
 
 - `source/menu`: the menu font data (`hershey.txt`, public domain) and `mkfont.py`, which writes `source/mihawk/menu_font.h` and `font.bin` from them (`python3 mkfont.py`, needs Pillow).
-- `source/mihawk`: the injector (`main.c`, menu, GPU command lists) and the in-game blob. The MihawkGen pipeline code is still in the source but never runs, and its weights are removed (`weights.c` is a 16-byte placeholder).
+- `source/mihawk`: the injector (`main.c`, menu, GPU command lists) and the in-game blob.
 - `source/vg`: Guard, the block mask, the motion blur and the game-vector shaders (`*.comp`; compiled binaries in `vg/out`).
 - `source/lsfg`: builds the GPU sequence. The Lossless pack: `LSFG_PSBC=1 LSFG_GUARD=1 LSFG_PACK=1` (what the builder runs).
 - `source/boot3`: prepares the game at launch (third display buffer and memory, resolution, lighter graphics, motion blur off, close fix).
@@ -214,7 +214,6 @@ LILFORKgen is **based on LPZ Framegen** by **Lilpez** ([github.com/Lilpez/LPZ-Fr
 
 Code from these people is included and stays credited:
 - **LPZ Framegen contributors:** **Kuri** ([LPZ-kuri](https://github.com/kuribox/LPZ-kuri): code at the end of the game's `.eh_frame`, VI-Patch checks), **[thegl0w](https://github.com/thegl0w)** (1440p output, texture scan fix), **[Doru](https://github.com/dorupopacaliman)** (firmware 10.20 notifications, rest mode loop fix) and **[melon0918](https://github.com/melon0918)** (rest mode signal).
-- **MihawkGen** by **Mihawk** ([PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen), GPL-3.0-or-later; see `third_party/MihawkGen-LICENSE.md`): the generator itself is removed, but parts of its pipeline code are still in the source.
 - **The builder** (`builder/`) bundles **[opengnm-psbc](https://github.com/PS4-OpenGNM/opengnm-psbc)** (MIT), built on **Mesa** (MIT) with the PS5 patch from **ps5-opengl** (GPL-3.0), and **[Pyodide](https://pyodide.org)** (MPL-2.0).
 
 **Lossless Scaling** is a product of THS and is not part of this project; you build the pack from your own copy.

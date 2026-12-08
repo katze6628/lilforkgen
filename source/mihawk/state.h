@@ -8,11 +8,11 @@
 #define MH_BLOB_MAX   0x1680ULL   /* = EH_BLOB_MAX (0039: up to the end of the area, fg_base went past 0x1600) */
 #define MH_MAGIC      0x38304C4F4E454D4DULL /* "MMENOL08" */
 #define MH_FMT_ADDR   (0x400000ULL + 0xE7BBA94)
-#define MH_OFF_STREAM 0x70000ULL            /* same as MP_OFF_STREAM in pipe.h */
+#define MH_OFF_STREAM 0x70000ULL
 #define MH_STREAM_SLOT 0x8000ULL            /* streams: k=0, k=1, foto */
 #define MH_PAD_GOT    (0x400000ULL + 0xa3ea780)
 #define MH_RATE_GOT   (0x400000ULL + 0xa3eaab8)   /* (0009) sceVideoOutSetFlipRate in the game's GOT (NID CBiu4mCE1DA) */
-#define MH_OFF_UI     0xC0000ULL            /* igual a MP_OFF_UI */
+#define MH_OFF_UI     0xC0000ULL
 #define MH_UI_ROWS 16
 #define MH_UI_COLS 44
 #define MH_UI_BYTES (64 + MH_UI_ROWS * MH_UI_COLS + MH_UI_ROWS)
@@ -54,7 +54,7 @@ struct mh_state {
   uint32_t slot_rc[8], rc_scale;         /* RCAS: push position in each slot and value (float) */
   /* lists: live = slot k * nvar + (hist % nvar); "game only" = solo0 + k; snapshot = slot 2 */
   uint64_t off_stream, off_ui;
-  uint32_t nvar, hist, solo0, pipe_kind;  /* pipe_kind: 0 MihawkGen, 1..3 LSFG (fluxo 50/65/75%) */
+  uint32_t nvar, hist, solo0, pipe_kind;  /* pipe_kind: 8 = Lossless + Guard (the only one) */
   int32_t use_ib, pad9;                  /* 1: the list goes in through INDIRECT_BUFFER (4 words) */
   uint32_t solo_frames;
   /* space in the game's list (words) each frame, and the list structure (to find the space request) */

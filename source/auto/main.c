@@ -106,27 +106,20 @@ static int unlocker_running(void) {
 }
 #include <time.h>
 #include <sys/time.h>
-#define NO_LSFG
 #include "../mihawk/state.h"
 #include "../mihawk/menu_logic.h"   /* the same menu as in the game, for the page */
 /* (v1.2.1) first run of a new version: old test/diagnostic files in /data/lfg change the behaviour
- * (no vsync, Guard stopped in HDR, recordings...) and a config from old versions can hold values that break things (65/67%,
- * "MihawkGen without Guard", test vector stage). Deletes the test files and writes the config again, already fixed. */
+ * (no vsync, recordings...) and a config from old versions can hold values that break things (65/67%).
+ * Deletes the test files and writes the config again, already fixed. */
 static void upgrade_clean(void) {
   char v[32] = ""; FILE *f = fopen("/data/lfg/version.txt", "r");
   if (f) { if (fgets(v, sizeof v, f)) v[strcspn(v, "\r\n")] = 0; fclose(f); }
   if (!strcmp(v, LPZ_VERSION)) return;
   static const char *const junk[] = {"/data/lfg/sem_vsync", "/data/lfg/hdr_sem_guard", "/data/lfg/quadro_extra", "/data/lfg/gravar",
-    "/data/lfg/capturar", "/data/lfg/diag_texturas", "/data/lfg/ib_em_teste", "/data/lfg/modo_em_teste", "/data/lfg/update.txt"};
+    "/data/lfg/capturar", "/data/lfg/diag_texturas", "/data/lfg/ib_em_teste", "/data/lfg/modo_em_teste", "/data/lfg/update.txt",
+    "/data/lfg/sem_piso", "/data/lfg/hdr_com_vetores"};
   int n = 0; for (size_t i = 0; i < sizeof junk / sizeof junk[0]; i++) if (!remove(junk[i])) n++;
-  if (!access("/data/lfg/config.txt", F_OK)) {
-    g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0;   /* (0067) without this, Lossless + Guard turned into MihawkGen on every new version */
-    settings_load();                                   /* (already fixes: resolution up to 60%, mode without Guard -> default) */
-    if (!strncmp(v, "v1.3.4", 6) && g_saida == -1) g_saida = 0;   /* (0068) Auto was the v1.3.4 default: back to 4K (map and phone
-                                                                   * wrong at native 1080p/1440p, issue #98); whoever picks Auto later keeps it */
-    g_ib = 0; g_vg_stage = 2; g_hdr_guard = 1; g_set.fluxo = 0;
-    g_modo_saved = g_set.modo; g_fluxo_saved = 0; settings_save();
-  }
+  if (!access("/data/lfg/config.txt", F_OK)) { settings_load(); settings_save(); }   /* only the keys LILFORKgen still uses, already fixed */
   f = fopen("/data/lfg/version.txt", "w"); if (f) { fprintf(f, "%s\n", LPZ_VERSION); fclose(f); }
   char line[120]; snprintf(line, sizeof line, "updated from %s to %s: %d test files removed, config checked", v[0] ? v : "old version", LPZ_VERSION, n); logf2(line);
 }
@@ -175,7 +168,7 @@ int main(void) {
    * LILFORKgen defaults is written here; lossless.pack is always copied by the player. */
   int reset = !access("/data/lfg/reset", F_OK);   /* (LILFORKgen) an empty /data/lfg/reset file: all settings back to the defaults */
   if (reset) { remove("/data/lfg/config.txt"); remove("/data/lfg/reset"); }
-  if (access("/data/lfg/config.txt", F_OK)) { g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0; settings_load(); g_modo_saved = g_set.modo; settings_save(); }
+  if (access("/data/lfg/config.txt", F_OK)) { settings_load(); settings_save(); }
   /* (0036) one log: launcher, boot3 and frame gen write to /data/lfg/LFG_LOG.txt (each opens it with "a", unbuffered, one
    * line per write). The one from the previous load becomes LFG_LOG_prev.txt (after a kernel panic the crash is in it). The old
    * separate files are removed, so nobody sends an old log. */

@@ -1,6 +1,5 @@
-/* Frame gen injector for the game.
- * MODE=1 (snapshot): runs once and saves inputs and the generated frame to /data/lfg/mh/, to compare with a PC.
- * MODE=2 (live): frame gen on screen.
+/* Frame gen injector for the game: builds Lossless + Guard from the player's lossless.pack, puts the routine (blob)
+ * into the game and runs the menu until the game closes.
  * Log: /data/lfg/LFG_LOG.txt (0036: the same as the launcher and boot3) */
 #include <signal.h>
 #include <sys/types.h>
@@ -23,7 +22,6 @@
 #include "../shared/power_state.h"   /* (0070) repouso chegando */
 static uint64_t g_blob_addr;
 #define MH_BLOB_ADDR g_blob_addr
-#include "pipe.h"
 #include "blob_bin.h"
 #include "blob_off.h"
 #include "font_bin.h"
@@ -33,16 +31,6 @@ static uint64_t g_blob_addr;
 #include "guard_k.h"     /* (0021) Guard with the HUD that changes at 60 FPS */
 #include "guard_k_1440.h" /* (1440p) the same Guard compiled for the 2560x1440 output */
 #include "guard_k_1080.h" /* (1080p) the same Guard compiled for the 1920x1080 output */
-#ifndef MODE
-#define MODE 1
-#endif
-#define DUR 30
-#ifndef NPASS_FOTO
-#define NPASS_FOTO 99
-#endif
-_Static_assert(MP_OFF_STREAM == MH_OFF_STREAM, "stream");
-extern const unsigned char WEIGHTS[];
-extern const unsigned int WEIGHTS_LEN;
 
 typedef struct { uint32_t app_id; uint64_t u1; uint32_t app_type; char title_id[10]; char u2[0x3c]; } app_info_t;
 int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
@@ -151,48 +139,12 @@ static int write_code(pid_t pid, intptr_t addr, const void *buf, size_t len) {
 static uint64_t g_va, g_game[2], g_gen;
                                    /* g_hdr: the game runs in HDR (screen format 24) */
 static uint32_t g_disp_fmt = 56;   /* display buffers: 56 = 8_8_8_8 (SDR, the game's format 28); 50 = 2_10_10_10 (HDR, format 24) */   /* g_gen: 3rd display buffer (boot3) */
-static uint64_t img_addr(int i) { return g_va + MP_OFF_IMAGES + MP_IMAGES[i].off; }
 static void tdesc(uint32_t *d, uint64_t addr, uint32_t w, uint32_t h, uint32_t layers, uint32_t fmt, uint32_t sw) {
   d[0] = (uint32_t)(addr >> 8);
   d[1] = ((uint32_t)(addr >> 40) & 0xff) | (fmt << 20) | (((w - 1) & 3u) << 30);
   d[2] = ((w - 1) >> 2) | ((h - 1) << 14) | 0x80000000u;     /* HEIGHT at bit 14 (as in ps5vk) */
   d[3] = 0xfacu | (sw << 20) | ((layers > 1 ? 13u : 9u) << 28);
   d[4] = layers > 1 ? layers - 1 : 0; d[5] = 0x00400000u; d[6] = 0; d[7] = 0;   /* nivel unico */
-}
-static void image_desc(uint32_t *d, int img, int k) {
-  if (img == MP_GAME_PREV || img == MP_GAME_CUR) {             /* the game's display buffer: 4K, R_X */
-    uint64_t a = img == MP_GAME_PREV ? g_game[1 - k] : g_game[k];
-    tdesc(d, a, 3840, 2160, 1, g_disp_fmt, 27);
-  } else if (img == MP_IMG_OUT) {                                /* 3rd display buffer (ours) */
-    tdesc(d, g_gen, 3840, 2160, 1, g_disp_fmt, 27);
-  } else {
-    const struct mp_image *im = &MP_IMAGES[img];
-    /* HDR: our colour images hold what the display buffers hold, so they are 10 bits too (same size;
-     * the descriptor format counts). Snapshots stay 8 bits: they are read on a PC. */
-    uint32_t fmt = im->fmt;
-    if (g_hdr && fmt == 56 && img != MP_IMG_SNAP0 && img != MP_IMG_SNAP1) fmt = g_disp_fmt;
-    tdesc(d, img_addr(img), im->w, im->h, im->layers, fmt, 0);
-  }
-}
-/* table of a pass: S = 0x60 (T# at +0, S# at +0x50), I = 0x20, B = 0x10 */
-static uint32_t build_table(uint32_t *t, const struct mp_pass *p, int k) {
-  uint32_t at = 0;
-  for (int i = 0; i < p->nbind; i++) {
-    uint32_t *d = t + at / 4;
-    if (p->type[i] == 'S') {
-      image_desc(d, p->img[i], k);
-      d[20] = 0x92u; d[21] = 0x00fff000u; d[22] = 0x09500000u; d[23] = 0;      /* sampler linear, clamp */
-      at += 0x60;
-    } else if (p->type[i] == 'I') {
-      image_desc(d, p->img[i], k); at += 0x20;
-    } else {
-      int ui = p->img[i] == MP_UI_BIND;
-      uint64_t w = g_va + (ui ? MP_OFF_UI : MP_OFF_WEIGHTS);
-      d[0] = (uint32_t)w; d[1] = (uint32_t)(w >> 32) & 0xffff; d[2] = ui ? 4096 + FONT_LEN : MP_WEIGHTS_BYTES; d[3] = 0x31016facu;
-      at += 0x10;
-    }
-  }
-  return at;
 }
 /* ---------------------------------------------------------------- PM4 */
 static uint32_t *sh(uint32_t *at, uint32_t reg, int n, const uint32_t *v) {
@@ -210,77 +162,9 @@ static uint32_t *barrier(uint32_t *at, uint64_t mk, uint32_t val) {
   return at + 7;
 }
 static uint32_t *g_push_at;   /* where the last pass's push constants were written */
-static uint32_t *emit_pass(uint32_t *at, int pi, uint64_t table, uint64_t mk, uint32_t val) {
-  const struct mp_pass *p = &MP_PASSES[pi];
-  const struct mp_kernel *kk = &MP_KERNELS[p->k];
-  uint64_t cva = g_va + MP_OFF_CODE + kk->off;
-  uint32_t v[16];
-  v[0] = 8; v[1] = 8; v[2] = kk->nz;                    at = sh(at, 0xb81c, 3, v);
-  v[0] = (uint32_t)(cva >> 8); v[1] = (uint32_t)(cva >> 40); at = sh(at, 0xb830, 2, v);
-  v[0] = kk->rsrc1; v[1] = kk->rsrc2;                  at = sh(at, 0xb848, 2, v);
-  v[0] = 0; v[1] = 0; v[2] = (uint32_t)table;
-  uint32_t n = 3;
-  if (p->mode == 1) {                                             /* capture: push = address of the copy */
-    int first = 0; while (MP_PASSES[first].mode != 1) first++;
-    int which = pi == first ? 0 : 1;
-    uint64_t a = img_addr(which ? MP_IMG_SNAP1 : MP_IMG_SNAP0);
-    v[n++] = (uint32_t)a; v[n++] = (uint32_t)(a >> 32);
-  } else {
-    for (int i = 0; i < p->npush; i++) v[n++] = p->push[i];
-  }
-  g_push_at = at + 2 + 3;
-  at = sh(at, 0xb900, (int)n, v);
-  at[0] = 0xc0000000u | (3u << 16) | (0x15u << 8);
-  at[1] = p->gx; at[2] = p->gy; at[3] = 1; at[4] = 0x1u | 0x40u | 0x8000u; at += 5;
-  at[0] = 0xc0000000u | (0x46u << 8); at[1] = 0x407u; at += 2;
-  return barrier(at, mk, val);
-}
-/* one frame's list: k = current buffer index; snapshot = capture passes instead of the copy */
-static uint32_t g_ov_off[2][3], g_ov_solo[2], g_rc_off[2];
-static uint32_t build_stream(uint32_t *w, int k, int foto, int solo) {
-  int ovj = 0;
-  uint64_t mk = g_va + MP_OFF_MARK;
-  uint32_t *at = w, v[4];
-  uint32_t val = 0x1000;
-  at = barrier(at, mk, val++);                                     /* waits for the game's frame */
-  v[0] = 0; v[1] = 0; v[2] = 0;                         at = sh(at, 0xb810, 3, v);
-  v[0] = 0;                                             at = sh(at, 0xb854, 1, v);
-  v[0] = 0;                                             at = sh(at, 0xb8a0, 1, v);
-  v[0] = 0xffffffffu; v[1] = 0xffffffffu;               at = sh(at, 0xb858, 2, v);
-  v[0] = 0; v[1] = 0;                                   at = sh(at, 0xb864, 2, v);
-  v[0] = 0; v[1] = 0; v[2] = 0; v[3] = 0;               at = sh(at, 0xb890, 4, v);
-#ifdef ORDER
-  static const int order[] = {ORDER};
-  for (unsigned oi = 0; oi < (foto ? sizeof order / sizeof order[0] : (unsigned)MP_NPASSES); oi++) {
-    int i = foto ? order[oi] : (int)oi;
-#else
-  for (int i = 0; i < MP_NPASSES; i++) {
-#endif
-    const struct mp_pass *p = &MP_PASSES[i];
-    if (solo != (p->mode == 4)) continue;     /* modo 4: lista "game only" (frame gen desligada) */
-    if (p->mode == 1 && !foto) continue;
-    if (p->mode == 2 && foto) continue;
-#ifndef ORDER
-    if (p->mode == 3) continue;
-#endif
-    uint64_t table = g_va + MP_OFF_TABLES + (uint64_t)k * 0x10000 + (uint64_t)i * 0x300;
-    if (foto && i >= NPASS_FOTO && p->mode == 0) continue;
-    if (!foto && p->mode == 3) continue;     /* debugging: only the first passes */
-    at = emit_pass(at, i, table, mk, 0x1000 + 1 + (uint32_t)i);
-    if (p->k == MP_OVERLAY_K && solo) g_ov_solo[k] = (uint32_t)(g_push_at - w);
-    else if (p->k == MP_OVERLAY_K && !foto && ovj < 3) g_ov_off[k][ovj++] = (uint32_t)(g_push_at - w);
-    if (p->k == MP_RCAS_K && !foto && !solo) g_rc_off[k] = (uint32_t)(g_push_at - w);
-  }
-  if (foto) {                                                      /* end signal for the injector */
-    uint64_t m2 = mk + 64;
-    at[0] = 0xc0000000u | (6u << 16) | (0x49u << 8); at[1] = (0x30cu << 12) | (5u << 8) | 20u;
-    at[2] = 0x20000000u; at[3] = (uint32_t)m2; at[4] = (uint32_t)(m2 >> 32); at[5] = MH_DONE_VALUE; at[6] = 0; at[7] = 0; at += 8;
-  }
-  return (uint32_t)(at - w);
-}
 /* upload through the staging area: copyin into common memory, the routine in the game copies it to the GPU */
 static uint64_t g_stg; static uint32_t g_seq;
-static int lp_out_1440(void), lp_out_1080(void), lp_out_small(void);   /* (1440p/1080p) lsfg_build.h */
+static int lp_out_small(void);   /* lsfg_build.h */
 /* (0040) the routine has already stopped (stop request, game screen changed or memory returned): nothing goes to its va/stg any more,
  * which may already have been returned to the system and reused by the game */
 static int fg_stopped(pid_t pid) {
@@ -311,11 +195,6 @@ static int upload(pid_t pid, uint64_t va, const void *src, uint64_t len, FILE *f
   fprintf(f, "upload %-8s %8lu bytes -> %#lx rc=%d\n", what, len, va, rc);
   return rc;
 }
-static void dump(pid_t pid, uint64_t va, uint64_t len, const char *path) {
-  uint8_t *b = malloc(len); if (!b) return;
-  if (!kernel_proc_copyout(pid, va, b, len)) { FILE *o = fopen(path, "wb"); if (o) { fwrite(b, 1, len, o); fclose(o); } }
-  free(b);
-}
 
 #include "lsfg_build.h"
 /* ---- menu v1.2: draws the panel (menu_draw.h) and sends only the rows that changed to the GPU. The image goes into the
@@ -331,7 +210,7 @@ static int ov_find_img(void) {   /* the ovmenu pass: (target, UI = -11, menu ima
 }
 static void menu_present(pid_t pid, FILE *f, struct mh_state *s, uint64_t now_ms) {
   /* (30/11) applies to every pipe with the ovmenu pass (Lossless + Guard); the image has its own buffer */
-  int img = (s->stage == 5 && s->pipe_kind >= 1 && s->pipe_kind <= LP_NPIPES && g_lp == LP_PIPES[s->pipe_kind - 1]) ? ov_find_img() : -1;
+  int img = s->stage == 5 ? ov_find_img() : -1;
   int on = img >= 0;
   if (on != g_ovmenu || img != g_ovimg) { g_ovmenu = on; g_ovimg = img; g_ov_ready = 0; g_ov_was_open = 0; }
   if (!g_ovmenu) return;
@@ -529,15 +408,8 @@ static int dp_probe(pid_t pid, int k, uint64_t a, uint32_t w, uint32_t h, uint32
 }
 static int ext_ready(void) { return g_ext_addr[0] && g_ext_addr[1] && g_ext_cnt[0] >= 30 && g_ext_cnt[1] >= 60; }
 static const char *g_why = "";   /* (0042) short reason for the stop notification */
-/* (1440p, from thegl0w) maximum size of the vector/depth texture each pipe accepts (the vg_* index y * EW + x):
- * the 60% pipes (LH50, LG50, MG) up to 2304x1296, MG1440 up to the stock 2/3 scene of a 1440p output (2560x1440), the others 67% */
-static void ext_max(const struct lp_pipe *p, uint32_t *w, uint32_t *h) {
-  int p60 = p == &LH50 || p == &LG50 || p == &MG;
-  *w = p == &MG1440 ? 2560u : p == &MG1080 ? 1920u : p60 ? 2304u : 2580u; *h = p == &MG1440 ? 1440u : p == &MG1080 ? 1080u : p60 ? 1296u : 1452u;
-  if (p == &LG50 && lp_out_1440()) { *w = 2560u; *h = 1440u; } else if (p == &LG50 && lp_out_1080()) { *w = 1920u; *h = 1080u; }   /* (06/12) Lossless + Guard at the smaller output */   /* (1080p) the native scene up to 1920x1080 */
-}
 static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
-  g_va = s->va; g_lp = LP_PIPES[s->pipe_kind - 1];
+  g_va = s->va;
   g_vg_hold = 0;
   if (g_lp->need_ext && !g_ext_addr[0] && !ext_scan(pid, f)) { fprintf(f, "game vectors: textures not found\n"); g_why = " - the game's images weren't found"; return 0; }
   if (g_lp->need_ext && !ext_ready()) {                 /* loading screen: the textures are still temporary */
@@ -549,7 +421,9 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
      * normal path (the same that runs after the intro) and only releases with stable textures in a new search. */
     g_vg_hold = 1; g_vg_early = 1; fprintf(f, "game vectors: ready at setup (intro skipped?): frame gen waits for the game to settle\n");
   }
-  uint32_t emw, emh; ext_max(g_lp, &emw, &emh); if (emh != 1452u) emh += 16;   /* +16: the temporary loading screen texture at 60% (2304x1312, issue #11) */
+  /* (1440p, from thegl0w) largest vector/depth texture the pipe accepts (the vg_* index y * EW + x): the output size;
+   * +16: the temporary loading screen texture (issue #11) */
+  uint32_t emw = g_out_w, emh = g_out_h + 16;
   if (g_lp->need_ext && (!g_ext_addr[0] || !g_ext_addr[1] || g_ext_w[0] > emw || g_ext_h[0] > emh)) {
     fprintf(f, "game vectors: unexpected textures (%ux%u)\n", g_ext_w[0], g_ext_h[0]);
     g_why = " - this console or game version isn't supported (PS5 Pro and game 1.002.002 aren't)";   /* (0042) */
@@ -566,7 +440,6 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
   for (uint32_t i = 0; i < g_lp->npasses; i++) if (lp_is_ov(&g_lp->passes[i])) { g_ovk = g_lp->passes[i].k; break; }
   if (g_ovk >= 0) {
     uint64_t a = (g_lp->off_ui + 4096 + FONT_LEN + 255) & ~255ULL, lim = g_lp->off_images;
-    if (s->pipe_kind == 9 && lim > MH_OFF_DBL) lim = MH_OFF_DBL;                   /* MihawkGen: the double lists are there */
     if (a + ovk_len > lim) { a = ((uint64_t)g_lp->code_len + 255) & ~255ULL; lim = g_lp->off_tables; }
     if (a + ovk_len <= lim) {
       const uint32_t *oc = OVK_SEL(CODE); const uint16_t *oh = OVK_SEL(HI);
@@ -588,7 +461,6 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
   if (g_gdk >= 0 && (g_lp->kernels[g_gdk].npush != 2 || g_lp->kernels[g_gdk].scratch || ((g_lp->kernels[g_gdk].rsrc2 >> 1) & 31) != ((GDK_SEL(R2) >> 1) & 31))) g_gdk = -1;
   if (g_gdk >= 0 && g_ovk >= 0) {
     uint64_t a = (g_ovk_off + ovk_len + 255) & ~255ULL, lim = g_lp->off_images;
-    if (s->pipe_kind == 9 && lim > MH_OFF_DBL) lim = MH_OFF_DBL;
     if (g_ovk_off < g_lp->off_tables) lim = g_lp->off_tables;                       /* the counter went into the rest of the code area */
     if (a + gdk_len <= lim) {
       memcpy(gdk, gdk_code, gdk_len);
@@ -629,62 +501,16 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
            upload(pid, g_va + g_lp->off_const, g_lp->consts, g_lp->consts_len, f, "consts") == 0 &&
            upload(pid, g_va + g_lp->off_stream, streams, 8 * MH_STREAM_SLOT, f, "lists") == 0 &&
            upload(pid, g_va + g_lp->off_ui + 4096, FONT, FONT_LEN, f, "font") == 0 &&
-           upload(pid, lp_img_addr(g_lp->null_img), zero, 0x10000, f, "black") == 0 &&
-           (!g_lp->init || upload(pid, lp_img_addr(g_lp->init_img), g_lp->init, g_lp->init_len, f, "weights") == 0);
+           upload(pid, lp_img_addr(g_lp->null_img), zero, 0x10000, f, "black") == 0;
   if (ok) { uint32_t a[4]; kernel_proc_copyout(pid, g_va, a, 16); ok = !memcmp(a, code, 16); fprintf(f, "check ok=%d\n", ok); }
   free(code); free(tables); free(streams);
-  if (ok && s->pipe_kind == 9) lp_dbl_setup(pid, f, s);   /* extra frame (only with the 4th buffer) */
   if (ok) pipe_publish(pid, s);
   return ok;
 }
 static int pipe_upload(pid_t pid, FILE *f, struct mh_state *s) {
   g_vg_hold = 0;
-  if (s->pipe_kind != 8 || !g_has_lsfg) {   /* (LILFORKgen) only Lossless + Guard; the MihawkGen weights are not even in the binary */
-    fprintf(f, "mode %u refused: LILFORKgen only runs Lossless + Guard (pack %s)\n", s->pipe_kind, g_has_lsfg ? "ok" : "missing");
-    return 0;
-  }
-  if (!lp_out_ok(s->pipe_kind)) {   /* (1440p) 1440p swapchain: only the matching pipes */
-    fprintf(f, "mode %u has no pipe for output %ux%u: refused\n", s->pipe_kind, g_out_w, g_out_h);
-    notify("LILFORKgen: at 1440p only MihawkGen + Guard runs - pick it in the menu"); return 0;
-  }
-  if (s->pipe_kind >= 1 && s->pipe_kind <= LP_NPIPES) return lsfg_upload(pid, f, s);
-  int ok = 0;
-  uint8_t *code = malloc(sizeof MP_CODE), *tables = calloc(1, 0x20000), *streams = calloc(1, 5 * MH_STREAM_SLOT);
-  if (!code || !tables || !streams) { free(code); free(tables); free(streams); return 0; }
-    g_va = s->va;
-    memcpy(code, MP_CODE, sizeof MP_CODE);
-    uint32_t hi = (uint32_t)(g_va >> 32);
-    for (unsigned j = 0; j < sizeof MP_HIPATCH / 4; j++) { uint32_t *w = (uint32_t *)code + MP_HIPATCH[j]; *w = (*w & 0xffff0000u) | (hi & 0xffffu); }
-    for (int k = 0; k < 2; k++)
-      for (int p = 0; p < MP_NPASSES; p++) build_table((uint32_t *)(tables + k * 0x10000 + p * 0x300), &MP_PASSES[p], k);
-    memset(s->slot_words, 0, sizeof s->slot_words); memset(s->slot_ov, 0, sizeof s->slot_ov); memset(s->slot_rc, 0, sizeof s->slot_rc);
-    memset(s->slot_cap, 0, sizeof s->slot_cap);
-    s->slot_words[0] = build_stream((uint32_t *)streams, 0, 0, 0);
-    s->slot_words[1] = build_stream((uint32_t *)(streams + MH_STREAM_SLOT), 1, 0, 0);
-    s->slot_words[2] = build_stream((uint32_t *)(streams + 2 * MH_STREAM_SLOT), 0, 1, 0);
-    s->slot_words[3] = build_stream((uint32_t *)(streams + 3 * MH_STREAM_SLOT), 0, 0, 1);
-    s->slot_words[4] = build_stream((uint32_t *)(streams + 4 * MH_STREAM_SLOT), 1, 0, 1);
-    for (int k = 0; k < 2; k++) { s->slot_ov[k][0] = g_ov_off[k][0]; s->slot_ov[k][1] = g_ov_off[k][1]; s->slot_ov[k][2] = g_ov_off[k][2]; s->slot_ov[3 + k][0] = g_ov_solo[k]; s->slot_rc[k] = g_rc_off[k]; }
-    s->off_stream = MP_OFF_STREAM; s->off_ui = MP_OFF_UI; s->nvar = 1; s->solo0 = 3; s->pipe_kind = 0;
-    fprintf(f, "MihawkGen lists: k0=%u k1=%u photo=%u game only=%u/%u words\n", s->slot_words[0], s->slot_words[1], s->slot_words[2], s->slot_words[3], s->slot_words[4]);
-    static uint8_t zero[0x1000];
-    ok = upload(pid, g_va + MP_OFF_CODE, code, sizeof MP_CODE, f, "code") == 0 &&
-         upload(pid, g_va + MP_OFF_TABLES, tables, 0x20000, f, "tables") == 0 &&
-         upload(pid, g_va + MP_OFF_MARK, zero, sizeof zero, f, "marks") == 0 &&
-         upload(pid, g_va + MP_OFF_STREAM, streams, 5 * MH_STREAM_SLOT, f, "lists") == 0 &&
-         upload(pid, g_va + MP_OFF_UI + 4096, FONT, FONT_LEN, f, "font") == 0 &&
-         upload(pid, g_va + MP_OFF_WEIGHTS, WEIGHTS, WEIGHTS_LEN, f, "weights") == 0;
-    if (ok) {   /* checks a sample of each region */
-      uint32_t a[4];
-      kernel_proc_copyout(pid, g_va + MP_OFF_CODE, a, 16); ok &= !memcmp(a, code, 16);
-      kernel_proc_copyout(pid, g_va + MP_OFF_WEIGHTS + WEIGHTS_LEN - 16, a, 16); ok &= !memcmp(a, WEIGHTS + WEIGHTS_LEN - 16, 16);
-      fprintf(f, "check ok=%d\n", ok);
-    }
-    if (ok) {
-      pipe_publish(pid, s);
-    }
-  free(code); free(tables); free(streams);
-  return ok;
+  if (!g_has_lsfg || !lp_out_small()) { fprintf(f, "frame gen refused: needs lossless.pack (%s) and 1440p/1080p output\n", g_has_lsfg ? "ok" : "missing"); return 0; }
+  return lsfg_upload(pid, f, s);
 }
 /* protection against a crash while building a mode: marker with the type; deleted after 15 s of generating frames */
 #define MODE_GUARD "/data/lfg/modo_em_teste"
@@ -693,10 +519,6 @@ static void guard_set(uint32_t kind) {
   FILE *gm = fopen(MODE_GUARD, "w"); if (gm) { fprintf(gm, "%u\n", kind); fclose(gm); }
   g_guard_on = 0; g_guard_t = -1;                        /* the main loop arms the count */
 }
-static uint32_t want_kind(void) { return 8u;   /* (LILFORKgen) only Lossless + Guard: MihawkGen is gone */
-  if (!g_has_lsfg) return g_set.modo == 7 ? 9u : 0u;
-  return g_set.modo == 7 ? 9u : g_set.modo == 6 ? 8u : g_set.modo == 5 ? 7u : g_set.modo == 4 ? 5u : g_set.modo == 3 ? 6u : g_set.modo == 2 ? 4u : g_set.modo == 1 ? 1u + (uint32_t)g_set.fluxo : 0u; }
-static uint64_t kind_size(uint32_t kind) { return kind ? LP_PIPES[kind - 1]->total : MP_OFF_TOTAL; }
 /* space left in the game's list each frame (skipped frames happen when it runs out) */
 static int g_cb_logged;
 static void space_report(FILE *f, struct mh_state *s) {
@@ -753,7 +575,6 @@ static int ext_scan(pid_t pid, FILE *f) {
   sz = sz * 4 / 3; char *map = malloc(sz);
   if (!map || sysctl(mib, 4, map, &sz, NULL, 0)) { free(map); return 0; }
   static struct ext_c c[256]; int nc = 0;
-  static struct { uint64_t base; uint32_t fmt, sw, w, h, w6, w7, n; } x[768]; int nx = 0;   /* diagnostics: everything at render size */
   const uint32_t CH = 1 << 20; uint8_t *buf = malloc(CH);
   time_t t0 = time(NULL); uint64_t total = 0;
   for (char *p = map; buf && p < map + sz;) {
@@ -771,12 +592,6 @@ static int ext_scan(pid_t pid, FILE *f) {
         uint32_t w1 = wv[i + 1], w2 = wv[i + 2], w3 = wv[i + 3];
         if ((w3 >> 28) != 9) continue;
         uint32_t fmt = (w1 >> 20) & 0x1ff, sw = (w3 >> 20) & 0x1f;
-        { uint32_t xw = ((w2 & 0x3fff) << 2 | w1 >> 30) + 1, xh = ((w2 >> 14) & 0x3fff) + 1;
-          if (xw >= 1900 && xw <= 2400 && xh >= 1060 && xh <= 1320) {
-            uint64_t xb = ((uint64_t)wv[i] << 8) | ((uint64_t)(w1 & 0xff) << 40); uint32_t x6 = wv[i + 6] & 0x00ff0000u; int j;
-            for (j = 0; j < nx; j++) if (x[j].base == xb && x[j].fmt == fmt && x[j].w6 == x6) { x[j].n++; break; }
-            if (j == nx && nx < 768) { x[nx].base = xb; x[nx].fmt = fmt; x[nx].sw = sw; x[nx].w = xw; x[nx].h = xh; x[nx].w6 = x6; x[nx].w7 = wv[i + 7]; x[nx].n = 1; nx++; }
-          } }
         int col4k = (fmt == 56 || fmt == 50 || fmt == 36 || fmt == 71) && sw == 27;
         if (!((fmt == 29 && sw == 27) || (fmt == 22 && sw == 24) || col4k)) continue;
         uint32_t w = ((w2 & 0x3fff) << 2 | w1 >> 30) + 1, h = ((w2 >> 14) & 0x3fff) + 1;
@@ -799,10 +614,6 @@ static int ext_scan(pid_t pid, FILE *f) {
     if (time(NULL) - t0 > 60) break;
   }
   free(buf); free(map);
-  if (!access("/data/lfg/diag_texturas", F_OK)) {   /* diagnostics: full list (in HDR the vectors arrive with garbage) */
-    for (int j = 0; j < nx; j++) if (x[j].n >= 3) fprintf(f, "  tex base=%#lx fmt=%u sw=%u %ux%u w6=%#x meta=%#x times=%u\n", x[j].base, x[j].fmt, x[j].sw, x[j].w, x[j].h, x[j].w6, x[j].w7, x[j].n);
-    fprintf(f, "  (textures at render size: %d variants)\n", nx);
-  }
   int best[2] = {-1, -1};
   for (int j = 0; j < nc; j++) {   /* sticky choice: the texture in use stays if it still exists (>= 20 references) */
     int e = c[j].fmt == 29 ? 0 : 1;
@@ -911,7 +722,6 @@ static int lsfg_rebuild(pid_t pid, FILE *f, struct mh_state *s) {
       s->slot_words[6 + k] = lp_build_stream((uint32_t *)(streams + (6 + k) * MH_STREAM_SLOT), k, 0, 1, s->slot_ov[6 + k], &ovn, s->slot_cap[6 + k]);
     }
     ok = upload(pid, g_va + g_lp->off_stream, streams, 8 * MH_STREAM_SLOT, f, "lists") == 0;
-    if (ok && s->pipe_kind == 9) lp_dbl_setup(pid, f, s);
     if (ok) pipe_publish(pid, s);
   }
   free(tables); free(streams);
@@ -997,31 +807,8 @@ static void enforce_needs(pid_t pid, FILE *f, uint64_t calls) {
   fprintf(f, "another payload changed what frame gen needs (motion blur %d %d, resolution %d): restored\n", fix_mb[0], fix_mb[1], fix_res);
   if (!g_enf_warned) { g_enf_warned = 1; notify("LILFORKgen: another mod changed the resolution or motion blur. LILFORKgen set them back"); }
 }
-/* mode switch with the game running: the routine in the game tears down (frees the memory), then allocates the other mode's size */
-static int pipe_switch(pid_t pid, FILE *f, struct mh_state *s, uint32_t kind) {
-#define SETF(field, val) do { __typeof__(s->field) _v = (val); kernel_proc_copyin(pid, &_v, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, field), sizeof _v); } while (0)
-  if (kind != 8 || !g_has_lsfg) { fprintf(f, "mode switch -> %u refused: Lossless + Guard only\n", kind); return 0; }   /* (LILFORKgen) */
-  fprintf(f, "mode switch -> %s %d%%\n", kind ? "LSFG" : "MihawkGen", kind ? LP_PIPES[kind - 1]->flow_pct : 0);
-  { uint32_t tr = 0; kernel_proc_copyout(pid, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, disp_trip), &tr, 4);
-    if (tr) { fprintf(f, "  refused: the game display changed, frame gen only returns after a game restart (0039)\n"); return 0; } }
-  SETF(req_stop, 1);
-  int i;
-  for (i = 0; i < 60; i++) { usleep(100000); kernel_proc_copyout(pid, MH_STATE_ADDR, s, sizeof *s); if (s->stage == 9 || s->stage < 0) break; }
-  if (s->stage != 9) { fprintf(f, "  teardown: stage=%d\n", s->stage); return 0; }
-  SETF(pipe_kind, kind); SETF(size, kind_size(kind));
-  SETF(after_stop, 0); SETF(rate_mode, 0); SETF(hist, 0u);
-  SETF(stage, 0); SETF(req_stop, 0);
-  for (i = 0; i < 60; i++) { usleep(100000); kernel_proc_copyout(pid, MH_STATE_ADDR, s, sizeof *s); if (s->stage == 3 || s->stage < 0) break; }
-  fprintf(f, "  allocation: stage=%d rc_alloc=%#x va=%#lx stg=%#lx\n", s->stage, s->rc_alloc, s->va, s->stg);
-  if (s->stage != 3 || !s->stg) return 0;
-  g_stg = s->stg;
-  int ok = pipe_upload(pid, f, s);
-  fprintf(f, "  switch ok=%d\n", ok);
-  return ok;
-#undef SETF
-}
 int main(void) {
-  mkdir("/data/lfg", 0777); mkdir("/data/lfg/mh", 0777);
+  mkdir("/data/lfg", 0777);
   /* (fix 0002, idea by thegl0w) another copy already installed the hook in this game (a second launcher still alive): exit before
    * opening the log or touching the crash marker and the settings, which belong to the one running */
   { pid_t gp = find_game(); uint8_t hk[5];
@@ -1043,26 +830,19 @@ int main(void) {
   fprintf(f, "----- frame gen -----\n");
   g_diag.prev_end = prev_end;   /* (0011) */
   if (prev_end >= 0) fprintf(f, "previous load: %s (log in LFG_LOG_prev.txt)\n", prev_end ? "ended normally" : "ended early (crash, kernel panic, rest mode or console turned off)");
-#ifdef NO_LSFG
   { char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, 0); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why); }   /* the player's own Lossless */
-#endif
   settings_load(); player_id_load();
   if (!access(MODE_GUARD, F_OK)) {                     /* the last mode setup did not reach 15 s: it crashed */
     FILE *gm = fopen(MODE_GUARD, "r"); int bad = -1; if (gm) { if (fscanf(gm, "%d", &bad) != 1) bad = -1; fclose(gm); }
     remove(MODE_GUARD);
-    /* (v1.2.1) only switches back when Lossless crashed. If it was the default itself (type 9),
-     * almost always the game was just closed (or the console slept) before the 15 s: stays as it is. Before it went to "MihawkGen without Guard"
-     * and was saved forever (without the character fix; seen in several v1.2 reports). */
     g_guard_msg = bad;
     /* (LILFORKgen) the marker is also left when the game is closed (or setup refused) within 15 s. Only a real crash counts:
      * the previous log must not end normally. Seen on a console: "previous load: ended normally" + "stopped early" */
     if (prev_end == 1) { fprintf(f, "setup marker from the previous load (kind %d) ignored: that load ended normally\n", bad); g_guard_msg = -2; }
-    else if (bad != 9) {   /* (LILFORKgen) no MihawkGen to go back to: Lossless stays, with the lightest preset */
-      notify("LILFORKgen: 60 FPS stopped early last time. If it keeps happening, send LFG_LOG_prev.txt");   /* (LILFORKgen) Performance is already the only preset */
-    }
+    else notify("LILFORKgen: 60 FPS stopped early last time. If it keeps happening, send LFG_LOG_prev.txt");
   }
   fprintf(f, "Lossless pack (/data/lfg/lossless.pack): %s\n", g_pack_msg);
-  pid_t pid = find_game(); fprintf(f, "frame gen mode=%d pid=%d passes=%d kernels=%d total=%#llx\n", MODE, pid, MP_NPASSES, MP_NKERNELS, MP_OFF_TOTAL);
+  pid_t pid = find_game(); fprintf(f, "frame gen pid=%d\n", pid);
   if (pid < 0) { fclose(f); notify("LILFORKgen: open the game first"); return 1; }
   uint8_t cur[5]; kernel_proc_copyout(pid, HOOK, cur, 5);
   if (memcmp(cur, ORIG, 5)) { fprintf(f, "hook in use\n"); fclose(f); notify("LILFORKgen: hook already in use"); return 1; }
@@ -1092,8 +872,6 @@ int main(void) {
       if (g_has_lsfg) {   /* (06/12) Lossless + Guard: the pack part for this output */
         char why[96]; g_has_lsfg = lp_pack_load("/data/lfg/lossless.pack", why, sizeof why, (uint32_t)r); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why);
         fprintf(f, "Lossless pack for %dp: %s\n", r, g_pack_msg); }
-      if (!lp_out_ok(want_kind())) {   /* (6cfa5c0, only the mode part) saved mode without a pipe at this output */
-        fprintf(f, "mode %d has no %dp pipe: lossless.pack has no part for this output\n", g_set.modo, r); g_has_lsfg = 0; }   /* (LILFORKgen) no MihawkGen: refused */
       uint32_t mt[2] = {0, 0};   /* native boot3: the video mode table constant {3840,2160} became the output size */
       g_native = !kernel_proc_copyout(pid, BASE + 0x9aaacc0, mt, 8) && mt[0] == ow && mt[1] == oh;
       fprintf(f, "video mode table: %ux%u (%s)\n", mt[0], mt[1], g_native ? "native: HUD and post at output size" : "4K display: HUD and post at 4K");
@@ -1119,15 +897,11 @@ int main(void) {
   s.fn_release = sym(pid, "libkernel.sprx", "sceKernelReleaseDirectMemory");
   s.fn_submit  = sym(pid, "libSceAgcDriver.sprx", "sceAgcDriverSubmitDcb");
   s.fn_setflip = kernel_proc_getlong(pid, BASE + 0xa3eb6c0);
-  s.pipe_kind = want_kind(); s.size = kind_size(s.pipe_kind); s.mode = MODE;
-  /* list by pointer: if the last session with it crashed (marker still exists), turn it off */
-  if (g_ib && !access("/data/lfg/ib_em_teste", F_OK)) { g_ib = 0; settings_save(); fprintf(f, "pointer list: previous session crashed, turned off\n"); }
-  if (g_ib) { FILE *m = fopen("/data/lfg/ib_em_teste", "w"); if (m) fclose(m); } else remove("/data/lfg/ib_em_teste");
-  s.use_ib = g_ib; s.margin = 128; s.use_grow = 1;
-  fprintf(f, "pointer list (IB)=%d\n", g_ib);
+  s.pipe_kind = LP_KIND; s.size = LG50.total; s.mode = 2;   /* mode 2: live (the blob's snapshot mode 1 is not used) */
+  s.use_ib = 0; s.margin = 128; s.use_grow = 1;   /* the list is copied into the game's list (INDIRECT_BUFFER froze the launch) */
   s.fn_mmap = sym(pid, "libkernel.sprx", "mmap");
   s.fn_wait = sym(pid, "libSceAgcDriver.sprx", "sceAgcDriverWaitUntilSafeForRendering");
-  s.fn_fliprate = MODE == 2 ? sym(pid, "libSceVideoOut.sprx", "sceVideoOutSetFlipRate") : 0;
+  s.fn_fliprate = sym(pid, "libSceVideoOut.sprx", "sceVideoOutSetFlipRate");
   s.fn_flipstatus = sym(pid, "libSceVideoOut.sprx", "sceVideoOutGetFlipStatus");
   s.fn_vblank = sym(pid, "libSceVideoOut.sprx", "sceVideoOutGetVblankStatus");   /* (0006) real screen frequency */
   s.fn_usleep = sym(pid, "libkernel.sprx", "sceKernelUsleep");
@@ -1164,16 +938,9 @@ int main(void) {
    * got through, the generated frame did not fit in the 2 refreshes (queue 1 flip/delivery) and the image stuttered (ghosting, "stuck").
    * In v1.3.1 the minimum held at most 34 ms per session; in v1.3.3, 27 to 174 s. A game locked at 30 delivers at ~33.3 ms
    * (32.6 at least in good logs): 32.5 only catches the unlocked game */
-  g_min_ticks = s.fn_usleep && access("/data/lfg/sem_piso", F_OK) ? (uint64_t)(32.5 * 1000.0 * g_tsc_mhz) : 0;   /* turned on by ov_update */
-  fprintf(f, "minimum time per game frame: %s (clock %.1f MHz)\n", g_min_ticks ? "32.5 ms while frame gen is generating" : "off (/data/lfg/sem_piso)", g_tsc_mhz);
-  /* extra frame: only with the 4th buffer (Private boot3). Running screen balance in units of 1 refresh (16.67 ms) */
-  s.gen_idx2 = -1;
-  if (gst[9] == 2) {
-    /* off by default: with the GPU at its limit (city), the 2x network delayed the game (35 -> 36.6 ms) and made it worse. */
-    g_gen2 = g_gen + 0x2000000; s.gen_idx2 = (int32_t)gst[1] + 1; s.dbl_on = !access("/data/lfg/quadro_extra", F_OK);
-    s.dbl_ticks = (uint64_t)(16.6667 * 1000.0 * g_tsc_mhz);
-    fprintf(f, "extra frame: on (clock %.1f MHz, display flip count)\n", g_tsc_mhz);
-  }
+  g_min_ticks = s.fn_usleep ? (uint64_t)(32.5 * 1000.0 * g_tsc_mhz) : 0;   /* turned on by ov_update */
+  fprintf(f, "minimum time per game frame: %s (clock %.1f MHz)\n", g_min_ticks ? "32.5 ms while frame gen is generating" : "off", g_tsc_mhz);
+  s.gen_idx2 = -1;   /* no 4th buffer (no extra frame) */
   if (!s.fn_dmsize || !s.fn_alloc || !s.fn_map || !s.fn_munmap || !s.fn_release || !s.fn_submit || !s.fn_setflip || !s.fn_mmap || !s.fn_wait || !g_game[0] || !g_game[1]) {
     fclose(f); notify("LILFORKgen: 60 FPS couldn't start. Restart the game to try again"); return 1;
   }
@@ -1224,16 +991,9 @@ int main(void) {
   for (i = 0; i < 50; i++) { usleep(100000); RD(); if (s.stage == 3 || s.stage < 0) break; }
   fprintf(f, "allocation: stage=%d fmt=%d rc_alloc=%#x rc_map=%#x va=%#lx stg=%#lx\n", s.stage, s.fmt, s.rc_alloc, s.rc_map, s.va, s.stg);
   g_disp_fmt = s.fmt == 24 ? 50u : 56u;
-  g_hdr = s.fmt == 24; g_hdr_now = g_hdr; g_hdr_novec = g_hdr;
+  g_hdr = s.fmt == 24;
   { int reg = -1; FILE *tr = fopen("/data/lfg/tela_reg", "r"); if (tr) { if (fscanf(tr, "%d", &reg) != 1) reg = -1; fclose(tr); }
-    FILE *th = fopen("/data/lfg/tela_hdr", "w"); if (th) { fprintf(th, "%d %d\n", g_hdr, reg); fclose(th); } }   /* (06/12) HDR seen + PS5 option */   /* (06/12) boot3 reads it at the next launch */   /* (0044) HDR starts without vectors */
-  if (g_hdr && access("/data/lfg/hdr_avisado", F_OK)) {   /* (0013) once per console */
-    FILE *ha = fopen("/data/lfg/hdr_avisado", "w"); if (ha) fclose(ha);
-    }   /* (0041) no "experimental" notification: HDR is a normal mode (Performance only: the game gives no vectors in HDR, 0044) */
-     /* HDR: the display buffers (the game's and ours) are 2:10:10:10 words, in PQ */
-  if (g_hdr) { fprintf(f, "HDR: 10-bit display buffers (format 24), descriptors as 2_10_10_10; Guard %s\n", g_hdr_guard ? "on" : "stopped (hdr_guard=0)");
-  }
-  if (g_hdr) { apply_live(pid); ui_push(pid); }   /* the Guard switches (stopped in HDR) apply before building the pipe */
+    FILE *th = fopen("/data/lfg/tela_hdr", "w"); if (th) { fprintf(th, "%d %d\n", g_hdr, reg); fclose(th); } }   /* (06/12) HDR seen + PS5 option: boot3 reads it at the next launch */
   g_stg = s.stg;
   if (s.stage == 3 && g_stg) {   /* staging area test: 64 bytes there and back */
     uint8_t t1[64], t2[64]; for (int j = 0; j < 64; j++) t1[j] = (uint8_t)(j * 7 + 1);
@@ -1252,48 +1012,12 @@ int main(void) {
   int out4k = !g_hdr && !lp_out_small();
   if (out4k) { fprintf(f, "4K output (1440p/1080p not applied): LILFORKgen does not run at 4K, frame gen not set up\n"); g_why = " - the game stayed at 4K output (1440p/1080p could not be applied, see LFG_LOG.txt)"; }
   int ok = s.stage == 3 && g_stg && !g_hdr && !out4k && g_has_lsfg ? pipe_upload(pid, f, &s) : 0;
-  if (ok && MODE == 1) {
-    uint32_t mark = 0;
-    uint32_t prog = 0, lastprog = 0;
-    for (i = 0; i < 60; i++) {
-      usleep(100000); RD(); if (s.stage < 0) break;
-      kernel_proc_copyout(pid, g_va + MP_OFF_MARK, &prog, 4);
-      if (prog != lastprog) { fprintf(f, "  t=%d00ms stage done=%#x (pass %d)\n", i + 1, prog, (int)prog - 0x1001); lastprog = prog; }
-      kernel_proc_copyout(pid, g_va + MP_OFF_MARK + 64, &mark, 4); if (mark == MH_DONE_VALUE) break;
-    }
-    fprintf(f, "photo: stage=%d rc_submit=%#x marker=%#x after %d00 ms\n", s.stage, s.rc_submit, mark, i + 1);
-    if (mark == MH_DONE_VALUE) {
-      dump(pid, img_addr(MP_IMG_SNAP0), 960 * 540 * 4, "/data/lfg/mh/entrada0.rgba");
-      dump(pid, img_addr(MP_IMG_SNAP1), 960 * 540 * 4, "/data/lfg/mh/entrada1.rgba");
-      int fin = 0; for (int q = 0; q < MP_NPASSES; q++) if (MP_PASSES[q].mode == 0) fin = q;
-      int last_flow = MP_PASSES[fin].img[2], last_mask = MP_PASSES[fin].img[3];
-      dump(pid, img_addr(last_flow), MP_IMAGES[last_flow].w * MP_IMAGES[last_flow].h * 8, "/data/lfg/mh/fluxo.rgba16f");
-      dump(pid, img_addr(last_mask), MP_IMAGES[last_mask].w * MP_IMAGES[last_mask].h * 8, "/data/lfg/mh/mascara.rgba16f");
-      /* generated frame: 3840x2160 -> 1920x1080 (one pixel out of every 2) */
-      uint8_t *big = malloc(0x1fe0000); uint32_t *half = malloc(1920 * 1080 * 4);
-      if (big && half && !kernel_proc_copyout(pid, g_gen, big, 0x1fe0000)) {
-        for (int y = 0; y < 1080; y++) for (int x = 0; x < 1920; x++) {
-          uint32_t sx = x * 2, sy = y * 2;
-          size_t local = ((sy << 4) & 0x70u) ^ ((sy << 5) & 0xf00u) ^ ((sy << 9) & 0x1000u) ^ ((sy << 8) & 0x4000u) ^
-                         ((sx << 2) & 0x0cu) ^ ((sx << 5) & 0x380u) ^ ((sx << 4) & 0x400u) ^ ((sx << 6) & 0x800u) ^ ((sx << 9) & 0xa000u);
-          size_t off = ((size_t)(sy / 128) * 30 + sx / 128) * 0x10000 + local;
-          half[y * 1920 + x] = *(uint32_t *)(big + off);
-        }
-        FILE *o = fopen("/data/lfg/mh/gerado.rgba", "wb"); if (o) { fwrite(half, 4, 1920 * 1080, o); fclose(o); }
-      }
-      fprintf(f, "files saved (flow %dx%d)\n", MP_IMAGES[last_flow].w, MP_IMAGES[last_flow].h);
-    }
-  } else if (ok && MODE == 2) {
-#ifdef AUTO
+  if (ok) {
     if (!g_vg_hold) { char hm[160]; snprintf(hm, sizeof hm, "LILFORKgen: 60 FPS ON. Menu: hold %s", COMBOS[g_set.c_menu].name);   /* (0042) */
       notify(hm); }
-#else
-    notify("LILFORKgen: MihawkGen ON for 30 s");
-#endif
     uint64_t lc = 0, lg = 0;
-#ifdef AUTO
     /* automatic mode: on until the game closes (the game closing frees everything by itself) */
-    int t_switch = 0, t_vg_on = 0, trip_told = 0, rest_stop = 0, rest_held = 0, rest_q = 0, pw_told = 0; uint64_t gen_switch = 0;
+    int t_vg_on = 0, trip_told = 0, rest_stop = 0, rest_held = 0, rest_q = 0, pw_told = 0;
     /* (0070) issues #83/#90: with the game + frame gen, the PS5 froze when suspending/waking up. 0051 only went quiet AFTER the game
      * was suspended, with the 60 Hz lock, the injection into the GPU queue and the 58 MiB of memory still in the game. Now: the PS5 started
      * suspending (system flags, every 20 ms) -> turns off the frame gen with the game still running, returns everything and exits. On
@@ -1335,7 +1059,7 @@ int main(void) {
         struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
         menu_tick(pid, b, (uint64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000, f);
         menu_present(pid, f, &s, (uint64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
-        if (s.stage == 5 && s.pipe_kind >= 1 && s.pipe_kind <= LP_NPIPES && (q & 1) == 0) gpu_time_sample(pid, &s);
+        if (s.stage == 5 && (q & 1) == 0) gpu_time_sample(pid, &s);
       }
       if (t % 5 == 4 && !g_game_paused) { fflush(f); fsync(fileno(f)); }   /* (0051) no disk with the game suspended */   /* (0023: fflush first; the lines stayed in the process buffer) (0010) to disk every 5 s: the last lines survive a panic */
       if (g_gone_pid == pid) { fprintf(f, "t=%d game closing: stopped touching its memory, generated=%lu\n", t, s.gen_frames); fclose(f); return 0; }
@@ -1370,50 +1094,17 @@ int main(void) {
       if (g_rb_hold && t % 5 == 4 && s.stage == 5) {   /* (1440p) rebuild failed or no valid textures: try again */
         if (g_native && (!g_ext_addr[0] || !g_ext_addr[1])) ext_scan(pid, f);
         int r = lsfg_rebuild(pid, f, &s); fprintf(f, "t=%d rebuild again: ok=%d\n", t, r); }
-      {   /* tearing: the game may ask for a flip without vsync; the routine in the game flips on vsync (the /data/lfg/sem_vsync file turns this off) */
-        static uint32_t last_fm = 0xffffffffu, last_fv = 0xffffffffu;
-        FILE *sv = fopen("/data/lfg/sem_vsync", "rb"); uint32_t fv = sv ? 0u : 1u, fm = 0; if (sv) fclose(sv);
-        if (fv != last_fv) { kernel_proc_copyin(pid, &fv, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, force_vsync), 4); last_fv = fv; }
+      {   /* tearing: the game may ask for a flip without vsync; the routine in the game always flips on vsync */
+        static uint32_t last_fm = 0xffffffffu, fv_set; uint32_t fv = 1, fm = 0;
+        if (!fv_set) fv_set = !kernel_proc_copyin(pid, &fv, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, force_vsync), 4);
         kernel_proc_copyout(pid, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, game_flip_mode), &fm, 4);
-        if (fm != last_fm) { fprintf(f, "t=%d display flip: game mode=%u (%s), force vsync=%u\n", t, fm, fm == 1 ? "vsync" : (fm == 2 || fm == 3 || fm == 6) ? "NO vsync: tearing" : "other", fv); last_fm = fm; }
+        if (fm != last_fm) { fprintf(f, "t=%d display flip: game mode=%u (%s), forced to vsync\n", t, fm, fm == 1 ? "vsync" : (fm == 2 || fm == 3 || fm == 6) ? "NO vsync: tearing" : "other"); last_fm = fm; }
       }
       RD(); ov_update(pid, &s);
-      if (s.stage == 5 && want_kind() != s.pipe_kind && !g_menu_open && !lp_out_ok(want_kind())) {   /* (1440p) mode without a pipe at this output */
-        static const int K2M0[] = {0, 1, 1, 1, 2, 4, 3, 5, 6, 7};
-        fprintf(f, "mode %u has no pipe for output %ux%u: keeping mode %u\n", want_kind(), g_out_w, g_out_h, s.pipe_kind);
-        g_set.modo = s.pipe_kind <= 9 ? K2M0[s.pipe_kind] : 7;
-        snprintf(g_msg, sizeof g_msg, "  Not at %dp: %s", g_out_res, MODO_NAME[g_set.modo]); ui_push(pid);
-        notify(g_set.modo == 6 ? "LILFORKgen: Lossless at this resolution needs a new lossless.pack (LPZ Lossless Builder)" : "LILFORKgen: this mode needs 4K output - set Output resolution to 4K (restart)");
-      }
-      if (s.stage == 5 && want_kind() != s.pipe_kind && !g_menu_open) {   /* only after closing the menu: no mode changes in between */
-        guard_set(want_kind());   /* mode switch from the menu: tears down and builds the other one */
-        { char nm[96]; snprintf(nm, sizeof nm, "LILFORKgen: switching to %s, a few seconds...", MODO_NAME[g_set.modo]); notify(nm); }   /* (0027) */
-        uint32_t old_kind = s.pipe_kind; int r = pipe_switch(pid, f, &s, want_kind());
-        { char nm[96]; snprintf(nm, sizeof nm, r ? "LILFORKgen: %s ready" : "LILFORKgen: %s didn't work - back to the previous mode", MODO_NAME[g_set.modo]); notify(nm); }
-        snprintf(g_msg, sizeof g_msg, r ? "  Ready: %s" : "  Switch failed: reverting", MODO_NAME[g_set.modo]);
-        if (!r) { static const int K2M[] = {0, 1, 1, 1, 2, 4, 3, 5, 6, 7}; g_set.modo = old_kind <= 9 ? K2M[old_kind] : 1; if (old_kind >= 1 && old_kind <= 3) g_set.fluxo = (int)old_kind - 1; pipe_switch(pid, f, &s, old_kind); }
-        ui_push(pid);
-        RD(); t_switch = t; gen_switch = s.gen_frames;
-      }
-      if ((g_modo_saved != g_set.modo || g_fluxo_saved != g_set.fluxo) && want_kind() == s.pipe_kind && t - t_switch >= 10 && s.gen_frames > gen_switch + 200) {
-        g_modo_saved = g_set.modo; g_fluxo_saved = g_set.fluxo; settings_save(); fprintf(f, "mode %d confirmed and saved\n", g_set.modo);
-      }
       if (g_guard_on && t - g_guard_t >= 15 && s.stage == 5 && s.gen_frames + s.solo_frames > g_guard_frames + 300) { remove(MODE_GUARD); g_guard_on = 0; fprintf(f, "protection: mode %u ok\n", s.pipe_kind); }
       if (!g_guard_on && g_guard_t < 0) { g_guard_t = t; g_guard_frames = s.gen_frames + s.solo_frames; g_guard_on = 1; }
-      if (t == 30 && g_ib && s.gen_frames + s.solo_frames > 300) { remove("/data/lfg/ib_em_teste"); fprintf(f, "pointer list: ok\n"); }
-      if (g_hdr) { FILE *hv = fopen("/data/lfg/hdr_com_vetores", "rb"); int arq = hv != NULL; if (hv) fclose(hv);   /* (0041/0044) */
-        /* (0044) TESTED 03/12 (test43): in HDR not even the 2304x1296 one (same descriptor as SDR) brings vectors - with them the image is
-         * all noisy (the main session had already seen it: read raw and scene). In HDR the vectors stay OFF as in
-         * v1.3.1; /data/lfg/hdr_com_vetores (only for testing) turns them on, and even then never with the temporary texture (2304x1312) */
-        int prov = g_ext_w[0] && abs((int)g_ext_h[0] * 16 - (int)g_ext_w[0] * 9) > 16;
-        int nv = !arq || prov;
-        if (nv != g_hdr_novec) { g_hdr_novec = nv; apply_live(pid); ui_push(pid); g_ov_dirty = 1;
-          fprintf(f, "t=%d HDR: game vectors %s (%s, %ux%u)\n", t, nv ? "OFF" : "on",
-                  prov ? "temporary loading texture" : arq ? "file hdr_com_vetores" : "HDR default", g_ext_w[0], g_ext_h[0]); } }
-      if (g_hdr) { FILE *hg = fopen("/data/lfg/hdr_sem_guard", "rb"); int on = hg == NULL; if (hg) fclose(hg);   /* file present: plain generator in HDR */
-        if (on != g_hdr_guard) { g_hdr_guard = on; apply_live(pid); ui_push(pid); fprintf(f, "t=%d HDR: Guard %s (file hdr_sem_guard)\n", t, on ? "on" : "stopped"); } }
       if (t == 20 || (t > 0 && t % 120 == 0)) space_report(f, &s);
-      if (g_vg_hold && s.stage == 5 && (g_vg_early || t % 5 == 0) && s.pipe_kind >= 1 && s.pipe_kind <= LP_NPIPES && LP_PIPES[s.pipe_kind - 1]->need_ext) {
+      if (g_vg_hold && s.stage == 5 && (g_vg_early || t % 5 == 0) && g_lp->need_ext) {
         uint64_t a0 = g_ext_addr[0], a1 = g_ext_addr[1], a2 = g_ext_addr[2];
         int r = 0;
         if (g_vg_early) {   /* (0034) without the intro: the textures are already the final ones; waits for the 3D scene to show up in the depth */
@@ -1440,7 +1131,7 @@ int main(void) {
         }
         RD();
       }
-      if (!g_vg_hold && t_vg_on >= 0 && (t == t_vg_on + 30 || t == t_vg_on + 120) && s.stage == 5 && s.pipe_kind >= 1 && s.pipe_kind <= LP_NPIPES && LP_PIPES[s.pipe_kind - 1]->need_ext) {
+      if (!g_vg_hold && t_vg_on >= 0 && (t == t_vg_on + 30 || t == t_vg_on + 120) && s.stage == 5 && g_lp->need_ext) {
         uint64_t a0 = g_ext_addr[0], a1 = g_ext_addr[1], a2 = g_ext_addr[2];
         fprintf(f, "t=%d new search for game textures\n", t);
         int sc = ext_scan(pid, f);
@@ -1453,7 +1144,7 @@ int main(void) {
       /* depth: every frame the GPU counts how many samples of each candidate have content (e[4] the chosen one,
        * e[5] the other). While driving, the game's is full and the other (the menu's) empty; if the chosen one stays empty for 2 s and the
        * other is full, swap (tables rebuilt). The one that proves to have content is preferred in later searches. */
-      if (!g_vg_hold && s.stage == 5 && s.pipe_kind >= 1 && s.pipe_kind <= LP_NPIPES && LP_PIPES[s.pipe_kind - 1]->need_ext) {
+      if (!g_vg_hold && s.stage == 5 && g_lp->need_ext) {
         static int empty, logt = -100; int ei = -1;
         for (uint32_t i = 0; i < g_lp->nimages; i++) if (g_lp->images[i].w == 64 && g_lp->images[i].h == 1 && g_lp->images[i].fmt == 22) ei = (int)i;
         uint32_t mx[6] = {0, 0, 0, 0, 0, 0}, e[6];
@@ -1498,16 +1189,11 @@ int main(void) {
           }
           vb0 = s.vbl_count; vt0 = t; vms0 = vms;
         } }
-      if (t % 30 == 5 && s.pipe_kind >= 1 && g_lp->scr_wave) {    /* the game's scratch register (saved by the list) */
+      if (t % 30 == 5 && g_lp->scr_wave) {    /* the game's scratch register (saved by the list) */
         uint32_t tr = 0xdeadbeef; kernel_proc_copyout(pid, s.va + g_lp->off_mark + 0x100, &tr, 4);
         fprintf(f, "t=%d game TMPRING=%#x (ours=%#x)\n", t, tr, g_lp->scr_waves | ((g_lp->scr_wave >> 10) << 12));
       }
       if (t % 60) { if (s.stage < 0) break; lc = s.calls; lg = s.gen_frames; continue; }
-#else
-    for (int t = 0; t < DUR; t++) {
-      sleep(1); RD(); ov_update(pid, &s);
-      if (t == 10 || t == 25) pace_report(f, &s);
-#endif
       fprintf(f, "t=%2d stage=%d calls/s=%lu generated/s=%lu words=%u skip(wait=%lu bad=%lu idx=%lu waiting=%lu rc=%#x)\n", t + 1, s.stage,
               s.calls - lc, s.gen_frames - lg, s.last_words, s.skip_space, s.skip_bad, s.skip_idx, s.skip_wait, s.wait_rc);
       lc = s.calls; lg = s.gen_frames;
@@ -1529,12 +1215,8 @@ int main(void) {
   kernel_proc_copyout(pid, HOOK, cur, 5);
   fprintf(f, "uninstalled rc=%d original=%d\n", urc, !memcmp(cur, ORIG, 5));
   fclose(f);
-#ifdef AUTO
   if (g_rest_stop) { FILE *rp = fopen("/data/lfg/repouso_parou", "w"); if (rp) fclose(rp); return 0; }   /* (0070) the launcher notifies on wake-up */
   usleep(1500000);
-  if (!game_gone(pid) && find_game() == pid) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS stopped%s. The game keeps running at 30 FPS", g_why); notify(m); }   /* (0042) era "MihawkGen OFF" */
-#else
-  notify(MODE == 1 ? "LILFORKgen: MihawkGen snapshot ready" : "LILFORKgen: MihawkGen OFF");
-#endif
+  if (!game_gone(pid) && find_game() == pid) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS stopped%s. The game keeps running at 30 FPS", g_why); notify(m); }   /* (0042) */
   return 0;
 }
