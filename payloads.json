@@ -1,13 +1,13 @@
 {
-  "name": "LPZ Framegen",
+  "name": "LILFORKgen",
   "payloads": [
     {
-      "id": "lpz-framegen",
-      "name": "LPZ Framegen",
-      "description": "Frame generation for PPSA38500 01.002.001 on a jailbroken base PS5: 30 -> 60 FPS",
+      "id": "lilforkgen",
+      "name": "LILFORKgen",
+      "description": "Light, stable 30 -> 60 FPS frame generation for PPSA38500 on a jailbroken base PS5 (fork of LPZ Framegen). Vibe-coded, untested: use at your own risk.",
       "filename": "lpz_framegen.elf",
       "version": "v1.3.6",
-      "url": "https://github.com/Lilpez/LPZ-Framegen/releases/latest/download/lpz_framegen.elf"
+      "url": "https://github.com/katze6628/LPZ-Framegen/releases/latest/download/lpz_framegen.elf"
     }
   ]
 }

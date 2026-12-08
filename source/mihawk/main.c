@@ -51,7 +51,7 @@ int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
 #define LPZ_VERSION "v1.2.1"
 #endif
 static void notify(const char *msg) {
-  char mv[300]; if (!strncmp(msg, "LPZ Framegen", 12)) { snprintf(mv, sizeof mv, "LPZ Framegen " LPZ_VERSION "%s", msg + 12); msg = mv; }   /* versao em toda notificacao */
+  char mv[300]; if (!strncmp(msg, "LILFORKgen", 10)) { snprintf(mv, sizeof mv, "LILFORKgen " LPZ_VERSION "%s", msg + 10); msg = mv; }   /* versao em toda notificacao */
   lpz_notify(msg);
 }
 /* (correcao 0007) kernel panic ao fechar o jogo: toda copia de/para a memoria do jogo (laco, menu e pagina web) confere
@@ -708,7 +708,7 @@ static int pipe_upload(pid_t pid, FILE *f, struct mh_state *s) {
   g_vg_hold = 0;
   if (!lp_out_ok(s->pipe_kind)) {   /* (1440p) swapchain 1440p: so o MihawkGen + Guard tem pipe para ela */
     fprintf(f, "modo %u sem pipe para a saida %ux%u: recusado\n", s->pipe_kind, g_out_w, g_out_h);
-    notify("LPZ: at 1440p only MihawkGen + Guard runs - pick it in the menu"); return 0;
+    notify("LILFORKgen: at 1440p only MihawkGen + Guard runs - pick it in the menu"); return 0;
   }
   if (s->pipe_kind >= 1 && s->pipe_kind <= LP_NPIPES) return lsfg_upload(pid, f, s);
   int ok = 0;
@@ -987,11 +987,11 @@ static int lsfg_rebuild(pid_t pid, FILE *f, struct mh_state *s) {
 static int g_cap_n;
 static int cap_once(pid_t pid, FILE *f, struct mh_state *s, const char *pre, int quiet) {
   if (s->pipe_kind < 1 || s->pipe_kind > LP_NPIPES || !LP_PIPES[s->pipe_kind - 1]->cap_img[0]) {
-    fprintf(f, "captura: so nos modos com captura\n"); notify("LPZ: capture needs a Guard mode"); return 0;
+    fprintf(f, "captura: so nos modos com captura\n"); notify("LILFORKgen: capture needs a Guard mode"); return 0;
   }
   const struct lp_pipe *lp = LP_PIPES[s->pipe_kind - 1];
   if (!g_ext_addr[0] && !g_ext_addr[1]) {
-    notify("LPZ: looking for game motion vectors...");
+    notify("LILFORKgen: looking for game motion vectors...");
     if (ext_scan(pid, f)) lsfg_rebuild(pid, f, s);
   }
   uint32_t before = s->cap_done, one = 1, now = before;
@@ -1022,12 +1022,12 @@ static int cap_once(pid_t pid, FILE *f, struct mh_state *s, const char *pre, int
 }
 static void capture(pid_t pid, FILE *f, struct mh_state *s) {
   char pre[64]; snprintf(pre, sizeof pre, "/data/lpz/cap%d_", ++g_cap_n);
-  if (cap_once(pid, f, s, pre, 0)) notify("LPZ: frames captured");
+  if (cap_once(pid, f, s, pre, 0)) notify("LILFORKgen: frames captured");
 }
 /* gravacao (diagnostico): 60 capturas, uma por segundo, em /data/lpz/rec/NN_*.rgba */
 static void record(pid_t pid, FILE *f, struct mh_state *s) {
   mkdir("/data/lpz/rec", 0777);
-  notify("LPZ: recording 60 s");
+  notify("LILFORKgen: recording 60 s");
   fprintf(f, "gravacao: comeco\n");
   struct timespec t0, tn; clock_gettime(CLOCK_MONOTONIC, &t0);
   int ok = 0;
@@ -1037,7 +1037,7 @@ static void record(pid_t pid, FILE *f, struct mh_state *s) {
     for (;;) { clock_gettime(CLOCK_MONOTONIC, &tn); if ((tn.tv_sec - t0.tv_sec) * 1000 + (tn.tv_nsec - t0.tv_nsec) / 1000000 >= (i + 1) * 1000) break; usleep(20000); }
   }
   fprintf(f, "gravacao: %d de 60 capturas\n", ok);
-  notify("LPZ: recording finished");
+  notify("LILFORKgen: recording finished");
 }
 /* tempo na GPU da nossa lista (relogio da GPU gravado no comeco, antes da montagem e no fim) */
 static uint64_t g_ts_last0, g_ts_n, g_ts_sum, g_ts_max, g_ts_cmp_sum, g_ts_per_sum, g_ts_per_n;
@@ -1112,7 +1112,7 @@ static void enforce_needs(pid_t pid, FILE *f, uint64_t calls) {
   if (!fix_mb[0] && !fix_mb[1] && !fix_res) return;
   g_diag.enforced++;   /* (0011) */
   fprintf(f, "outro payload mudou o que a frame gen precisa (motion blur %d %d, resolucao %d): restaurado\n", fix_mb[0], fix_mb[1], fix_res);
-  if (!g_enf_warned) { g_enf_warned = 1; notify("LPZ: another mod changed the resolution or motion blur. LPZ set them back"); }
+  if (!g_enf_warned) { g_enf_warned = 1; notify("LILFORKgen: another mod changed the resolution or motion blur. LPZ set them back"); }
 }
 /* troca de modo com o jogo rodando: a rotina no jogo desmonta (libera a memoria), depois aloca o tamanho do outro modo */
 static int pipe_switch(pid_t pid, FILE *f, struct mh_state *s, uint32_t kind) {
@@ -1172,14 +1172,14 @@ int main(void) {
     g_guard_msg = bad;
     if (bad != 9 && g_set.modo != 7) {
       g_set.modo = 7; g_set.fluxo = 0; g_modo_saved = g_set.modo; g_fluxo_saved = 0; settings_save();
-      notify("LPZ: Lossless stopped early last time - switched back to MihawkGen");
+      notify("LILFORKgen: Lossless stopped early last time - switched back to MihawkGen");
     }
   }
   fprintf(f, "pacote do Lossless (/data/lpz/lossless.pack): %s\n", g_pack_msg);
   pid_t pid = find_game(); fprintf(f, "lpz framegen mihawk modo=%d pid=%d passes=%d kernels=%d total=%#llx\n", MODE, pid, MP_NPASSES, MP_NKERNELS, MP_OFF_TOTAL);
-  if (pid < 0) { fclose(f); notify("LPZ: open the game first"); return 1; }
+  if (pid < 0) { fclose(f); notify("LILFORKgen: open the game first"); return 1; }
   uint8_t cur[5]; kernel_proc_copyout(pid, HOOK, cur, 5);
-  if (memcmp(cur, ORIG, 5)) { fprintf(f, "gancho ocupado\n"); fclose(f); notify("LPZ: hook already in use"); return 1; }
+  if (memcmp(cur, ORIG, 5)) { fprintf(f, "gancho ocupado\n"); fclose(f); notify("LILFORKgen: hook already in use"); return 1; }
   /* (1440p, do thegl0w) tamanho da saida = a swapchain do jogo: o CSettingsManager::ApplySettings copia para estas globais
    * antes de iniciar o video (o launcher nos chama depois dos buffers de tela registrados). Com o 1440p do boot3 (saida=1440)
    * fica 2560x1440: os pipes 1440p entram no lugar dos 4K. Qualquer outro valor (ou nao lido) = 4K como antes (so vai
@@ -1216,7 +1216,7 @@ int main(void) {
     } }
   /* (0060) pedido do usuario: o aviso "game detected" sai na abertura do jogo e o PS5 quase nunca mostra (tela de inicio);
    * ate o "60 FPS ON" nao havia nada. Este sai ~10 s depois, ja nas telas de carregamento */
-  notify("LPZ: loading 60 FPS... it turns on when the game finishes loading");
+  notify("LILFORKgen: loading 60 FPS... it turns on when the game finishes loading");
   struct mh_state s; memset(&s, 0, sizeof s);
   s.fn_dmsize  = sym(pid, "libkernel.sprx", "sceKernelGetDirectMemorySize");
   s.fn_alloc   = sym(pid, "libkernel.sprx", "sceKernelAllocateDirectMemory");
@@ -1259,9 +1259,9 @@ int main(void) {
    * ARISE, issue #9: "uesphere/LSOPlug" no lugar do estado) */
   if (gst[0] != 2 || !g_gen) {
     fprintf(f, "3o buffer ausente: estado=%#x\n", gst[0]); fclose(f);
-    if (gst[0] == 0) notify("LPZ: 60 FPS off - LPZ must be loaded before the game. Close the game and open it again");
-    else if (gst[0] > 3) notify("LPZ: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS");
-    else notify("LPZ: 60 FPS couldn't start. Close the game and open it again");
+    if (gst[0] == 0) notify("LILFORKgen: 60 FPS off - LPZ must be loaded before the game. Close the game and open it again");
+    else if (gst[0] > 3) notify("LILFORKgen: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS");
+    else notify("LILFORKgen: 60 FPS couldn't start. Close the game and open it again");
     return 1; }
   /* (0019) piso de tempo por entrega do jogo: 28 ms em rdtsc (o jogo e 30 FPS = 33 ms; 60 FPS = velocidade 2x) */
   if (!g_tsc_mhz) { uint64_t a0 = rd_tsc(); usleep(200000); g_tsc_mhz = (rd_tsc() - a0) / 200000.0; }
@@ -1282,26 +1282,26 @@ int main(void) {
     fprintf(f, "quadro extra: ligado (relogio %.1f MHz, conta corrente da tela)\n", g_tsc_mhz);
   }
   if (!s.fn_dmsize || !s.fn_alloc || !s.fn_map || !s.fn_munmap || !s.fn_release || !s.fn_submit || !s.fn_setflip || !s.fn_mmap || !s.fn_wait || !g_game[0] || !g_game[1]) {
-    fclose(f); notify("LPZ: 60 FPS couldn't start. Restart the game to try again"); return 1;
+    fclose(f); notify("LILFORKgen: 60 FPS couldn't start. Restart the game to try again"); return 1;
   }
   { const char *vc = vi_hard_conflict();   /* (0038) o VI-Patch tem prioridade */
     if (vc) { fprintf(f, "VI-Patch \"%s\" ligado: usa a mesma memoria do LPZ; nada injetado\n", vc); fclose(f);
-      { char m[160]; snprintf(m, sizeof m, "LPZ: 60 FPS off - turn off the VI-Patch option \"%s\" to use LPZ", vc); notify(m); } return 1; }
+      { char m[160]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS off - turn off the VI-Patch option \"%s\" to use LPZ", vc); notify(m); } return 1; }
     static uint8_t st0[0xF00]; int stbusy = 0;   /* (0038) a pagina do estado tem que estar zerada ou ser a nossa */
     if (kernel_proc_copyout(pid, MH_STATE_ADDR, st0, sizeof st0)) { fprintf(f, "estado ilegivel\n"); fclose(f); return 1; }
     if (*(uint64_t *)st0 != MH_MAGIC) for (size_t i = 0; i < sizeof st0; i++) stbusy |= st0[i];
     if (stbusy) { fprintf(f, "area do estado (%#llx) em uso por outro patch\n", (unsigned long long)MH_STATE_ADDR); fclose(f);
-      notify("LPZ: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS"); return 1; } }
+      notify("LILFORKgen: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS"); return 1; } }
   /* monta tudo antes de tocar no jogo */
   if (kernel_proc_copyin(pid, &s, MH_STATE_ADDR, sizeof s)) { fprintf(f, "falha estado\n"); fclose(f); return 1; }
   _Static_assert(sizeof BLOB <= MH_BLOB_MAX && MH_BLOB_MAX <= EH_BLOB_MAX, "rotina grande demais");
   { uint64_t ehb = eh_cave_base(pid, f);   /* (0038) mesma conta do boot3: a rotina do 3o buffer fica em +0, o blob em +0x280 (0069) */
     if (!ehb || eh_make_exec(pid, ehb, f)) { fprintf(f, "area de codigo no .eh_frame indisponivel; nada injetado\n"); fclose(f);
-      notify("LPZ: 60 FPS couldn't start. Restart the game to try again"); return 1; }
+      notify("LILFORKgen: 60 FPS couldn't start. Restart the game to try again"); return 1; }
     g_blob_addr = ehb + EH_BLOB_OFF; fprintf(f, "blob em %#lx\n", g_blob_addr); }
   int rc = eh_write(pid, MH_BLOB_ADDR, BLOB, sizeof BLOB);   /* (0038) a area continua executavel */
   uint8_t chk[16]; kernel_proc_copyout(pid, MH_BLOB_ADDR, chk, 16);
-  if (rc || memcmp(chk, BLOB, 16)) { fprintf(f, "falha blob\n"); fclose(f); notify("LPZ: 60 FPS couldn't start. Restart the game to try again"); return 1; }
+  if (rc || memcmp(chk, BLOB, 16)) { fprintf(f, "falha blob\n"); fclose(f); notify("LILFORKgen: 60 FPS couldn't start. Restart the game to try again"); return 1; }
   uint64_t magic = MH_MAGIC; kernel_proc_copyin(pid, &magic, MH_STATE_ADDR, 8);
   int32_t rel = (int32_t)(MH_BLOB_ADDR - (HOOK + 5));
   uint8_t mine[5] = {0xe8}; memcpy(mine + 1, &rel, 4);
@@ -1325,8 +1325,8 @@ int main(void) {
   fprintf(f, "taxa do jogo: sceVideoOutSetFlipRate=%#lx (sistema %#lx) gancho rc=%d\n", rate_orig, s.fn_fliprate, rate_rc); g_diag.rate_rc = rate_rc;
   if (rate_rc == 0) { uint32_t one = 1; kernel_proc_copyin(pid, &one, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, rate_hooked), 4); }   /* (0020) */
   if (pad_rc != 0) { char ip[32], m[160];   /* (v1.2.1) sem gancho do controle o menu nao abre (visto no 7.00): manda para a pagina */
-    if (web_ip(ip, sizeof ip)) snprintf(m, sizeof m, "LPZ: controller shortcut not available here. Change settings at http://%s:%d", ip, WEB_PORT);
-    else snprintf(m, sizeof m, "LPZ: controller shortcut not available on this console");
+    if (web_ip(ip, sizeof ip)) snprintf(m, sizeof m, "LILFORKgen: controller shortcut not available here. Change settings at http://%s:%d", ip, WEB_PORT);
+    else snprintf(m, sizeof m, "LILFORKgen: controller shortcut not available on this console");
     notify(m); }
 #define RD() kernel_proc_copyout(pid, MH_STATE_ADDR, &s, sizeof s)
 #define SETI(field, val) do { int32_t _v = (val); kernel_proc_copyin(pid, &_v, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, field), 4); } while (0)
@@ -1388,10 +1388,10 @@ int main(void) {
   } else if (ok && MODE == 2) {
 #ifdef AUTO
     g_web_pid = pid; web_open();
-    if (!g_vg_hold) { char hm[160]; snprintf(hm, sizeof hm, "LPZ: 60 FPS ON. Menu: hold %s", COMBOS[g_set.c_menu].name);   /* (0042) */
+    if (!g_vg_hold) { char hm[160]; snprintf(hm, sizeof hm, "LILFORKgen: 60 FPS ON. Menu: hold %s", COMBOS[g_set.c_menu].name);   /* (0042) */
       notify(hm); }
 #else
-    notify("LPZ: MihawkGen ON for 30 s");
+    notify("LILFORKgen: MihawkGen ON for 30 s");
 #endif
     uint64_t lc = 0, lg = 0;
 #ifdef AUTO
@@ -1406,7 +1406,7 @@ int main(void) {
       if (!trip_told && g_gone_pid != pid && !g_game_paused) {   /* (0039) */
         uint32_t tr = 0; kernel_proc_copyout(pid, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, disp_trip), &tr, 4);
         if (tr) { trip_told = 1; fprintf(f, "t=%d a tela do jogo mudou (buffers/HDR-SDR/reset): frame gen parada ate o jogo reabrir\n", t); fflush(f);
-          notify("LPZ: 60 FPS paused (display mode changed). Restart the game to turn it back on"); } }
+          notify("LILFORKgen: 60 FPS paused (display mode changed). Restart the game to turn it back on"); } }
       /* (0051) issues #83/#90/#84: com o jogo suspenso (modo de repouso) o injetor fica QUIETO: sem a porta 7979 aberta, sem
        * gravar no disco (o fsync de 5 em 5 s), conferindo o estado do jogo 1 vez por segundo em vez de 100. Relatos: o PS5 nao
        * acorda na 2a ida ao repouso (ou trava ao entrar) so com o jogo + LPZ rodando; desde a v1.3, que trouxe o fsync (0010)
@@ -1467,8 +1467,8 @@ int main(void) {
             if (t_base < 0 || t - t_base >= 60) { base_fast = last_fast; t_base = t; }
             if (!told && s.fast_n / 2 - base_fast / 2 >= 5000) { told = 1;
               fprintf(f, "  o jogo quer passar de 30 FPS (patch de 60 FPS ligado?)%s\n", vi_on("60 FPS") ? ": VI-Patch com 60 FPS ligado" : "");
-              notify(vi_on("60 FPS") ? "LPZ: turn off VI-Patch's 60 FPS option - LPZ already makes it 60 FPS"
-                                     : "LPZ: a 60 FPS game patch is on. Turn it off - LPZ already makes it 60 FPS"); } }
+              notify(vi_on("60 FPS") ? "LILFORKgen: turn off VI-Patch's 60 FPS option - LPZ already makes it 60 FPS"
+                                     : "LILFORKgen: a 60 FPS game patch is on. Turn it off - LPZ already makes it 60 FPS"); } }
           last_fast = s.fast_n; } }
       { static int32_t last_fix; if (s.rate_fix != last_fix) { fprintf(f, "t=%d o jogo voltou para 30 Hz: 60 Hz de novo (%d vezes)\n", t, s.rate_fix); last_fix = s.rate_fix; } }
       if (t % 5 == 2) enforce_needs(pid, f, s.calls);   /* outro patch mexeu em resolucao / motion blur? devolve */
@@ -1497,9 +1497,9 @@ int main(void) {
         fflush(f); unsigned c = send_report(f, &s); char m[120];
         if (c) { rf = fopen("/data/lpz/report_envios", "w");
           if (rf) { fprintf(rf, "%ld\n", (long)now); for (int i = 0; i < nl && i < 2; i++) fprintf(rf, "%ld\n", last[i]); fclose(rf); } }
-        if (c) { snprintf(g_msg, sizeof g_msg, "  Sent! Your ID: %s", g_player_id); snprintf(m, sizeof m, "LPZ: problem report sent (code %05X). Thanks!", c); }
-        else if (!g_network) { snprintf(g_msg, sizeof g_msg, "  Network is off (network=0)"); snprintf(m, sizeof m, "LPZ: reports are off (network=0 in config.txt)"); }   /* (0012) */
-        else { snprintf(g_msg, sizeof g_msg, "  Couldn't send. Check the internet"); snprintf(m, sizeof m, "LPZ: couldn't send the report. Check the PS5 internet connection"); }
+        if (c) { snprintf(g_msg, sizeof g_msg, "  Sent! Your ID: %s", g_player_id); snprintf(m, sizeof m, "LILFORKgen: problem report sent (code %05X). Thanks!", c); }
+        else if (!g_network) { snprintf(g_msg, sizeof g_msg, "  Network is off (network=0)"); snprintf(m, sizeof m, "LILFORKgen: reports are off (network=0 in config.txt)"); }   /* (0012) */
+        else { snprintf(g_msg, sizeof g_msg, "  Couldn't send. Check the internet"); snprintf(m, sizeof m, "LILFORKgen: couldn't send the report. Check the PS5 internet connection"); }
         notify(m); g_report_req = 0; ui_push(pid);
       }
       report_done:;
@@ -1509,13 +1509,13 @@ int main(void) {
         fprintf(f, "modo %u sem pipe para a saida %ux%u: fica o modo %u\n", want_kind(), g_out_w, g_out_h, s.pipe_kind);
         g_set.modo = s.pipe_kind <= 9 ? K2M0[s.pipe_kind] : 7;
         snprintf(g_msg, sizeof g_msg, "  Not at %dp: %s", g_out_res, MODO_NAME[g_set.modo]); ui_push(pid);
-        notify(g_set.modo == 6 ? "LPZ: Lossless at this resolution needs a new lossless.pack (LPZ Lossless Builder)" : "LPZ: this mode needs 4K output - set Output resolution to 4K (restart)");
+        notify(g_set.modo == 6 ? "LILFORKgen: Lossless at this resolution needs a new lossless.pack (LPZ Lossless Builder)" : "LILFORKgen: this mode needs 4K output - set Output resolution to 4K (restart)");
       }
       if (s.stage == 5 && want_kind() != s.pipe_kind && !g_menu_open) {   /* so depois de fechar o menu: nada de modos no caminho */
         guard_set(want_kind());   /* troca de modo pelo menu: desmonta e monta o outro */
-        { char nm[96]; snprintf(nm, sizeof nm, "LPZ: switching to %s, a few seconds...", MODO_NAME[g_set.modo]); notify(nm); }   /* (0027) */
+        { char nm[96]; snprintf(nm, sizeof nm, "LILFORKgen: switching to %s, a few seconds...", MODO_NAME[g_set.modo]); notify(nm); }   /* (0027) */
         uint32_t old_kind = s.pipe_kind; int r = pipe_switch(pid, f, &s, want_kind());
-        { char nm[96]; snprintf(nm, sizeof nm, r ? "LPZ: %s ready" : "LPZ: %s didn't work - back to the previous mode", MODO_NAME[g_set.modo]); notify(nm); }
+        { char nm[96]; snprintf(nm, sizeof nm, r ? "LILFORKgen: %s ready" : "LILFORKgen: %s didn't work - back to the previous mode", MODO_NAME[g_set.modo]); notify(nm); }
         snprintf(g_msg, sizeof g_msg, r ? "  Ready: %s" : "  Switch failed: reverting", MODO_NAME[g_set.modo]);
         if (!r) { static const int K2M[] = {0, 1, 1, 1, 2, 4, 3, 5, 6, 7}; g_set.modo = old_kind <= 9 ? K2M[old_kind] : 1; if (old_kind >= 1 && old_kind <= 3) g_set.fluxo = (int)old_kind - 1; pipe_switch(pid, f, &s, old_kind); }
         ui_push(pid);
@@ -1564,7 +1564,7 @@ int main(void) {
         {
           if (r) { g_vg_hold = 0; g_vg_early = 0; g_vg_started = 1; apply_live(pid); t_vg_on = t; fprintf(f, "t=%d vetores do jogo prontos: frame gen ligada\n", t);
                    { char hm[160], ip[32]; g_web_pid = pid; web_open();
-      (void)ip; snprintf(hm, sizeof hm, "LPZ: 60 FPS ON. Menu: hold %s", COMBOS[g_set.c_menu].name);   /* (0042) */
+      (void)ip; snprintf(hm, sizeof hm, "LILFORKgen: 60 FPS ON. Menu: hold %s", COMBOS[g_set.c_menu].name);   /* (0042) */
       notify(hm); } }
         }
         RD();
@@ -1622,8 +1622,8 @@ int main(void) {
             if (hz_hi >= 2 && !hz120_warned) { hz120_warned = 1;
               /* (0049) issue #75: o VI-Patch v1.9.1 vem com "120 Hz" ligado por padrao e poe a tela em 120 Hz mesmo com o
                * 120 Hz desligado nas configuracoes do PS5; o aviso antigo mandava mexer no PS5 e nao resolvia */
-              if (vi_on("120 Hz")) { fprintf(f, "  (VI-Patch com 120 Hz ligado)\n"); notify("LPZ: VI-Patch's 120 Hz option is on. Turn it off in VI-Patch for smooth 60 FPS"); }
-              else notify("LPZ: your PS5 outputs 120 Hz. Set video output to 60 Hz for smooth 60 FPS"); }
+              if (vi_on("120 Hz")) { fprintf(f, "  (VI-Patch com 120 Hz ligado)\n"); notify("LILFORKgen: VI-Patch's 120 Hz option is on. Turn it off in VI-Patch for smooth 60 FPS"); }
+              else notify("LILFORKgen: your PS5 outputs 120 Hz. Set video output to 60 Hz for smooth 60 FPS"); }
           }
           vb0 = s.vbl_count; vt0 = t; vms0 = vms;
         } }
@@ -1661,9 +1661,9 @@ int main(void) {
 #ifdef AUTO
   if (g_rest_stop) { FILE *rp = fopen("/data/lpz/repouso_parou", "w"); if (rp) fclose(rp); return 0; }   /* (0070) o launcher avisa ao acordar */
   usleep(1500000);
-  if (!game_gone(pid) && find_game() == pid) { char m[200]; snprintf(m, sizeof m, "LPZ: 60 FPS stopped%s. The game keeps running at 30 FPS", g_why); notify(m); }   /* (0042) era "MihawkGen OFF" */
+  if (!game_gone(pid) && find_game() == pid) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS stopped%s. The game keeps running at 30 FPS", g_why); notify(m); }   /* (0042) era "MihawkGen OFF" */
 #else
-  notify(MODE == 1 ? "LPZ: MihawkGen snapshot ready" : "LPZ: MihawkGen OFF");
+  notify(MODE == 1 ? "LILFORKgen: MihawkGen snapshot ready" : "LILFORKgen: MihawkGen OFF");
 #endif
   return 0;
 }

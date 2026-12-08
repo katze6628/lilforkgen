@@ -109,7 +109,7 @@ static int w_host_ok(const char *req) {
 }
 
 static const char WEB_HTML[] =
-"<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>LPZ Framegen</title><style>"
+"<!doctype html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>LILFORKgen</title><style>"
 "body{margin:0;background:#05070c;color:#dee2ea;font:17px/1.3 'Segoe UI',system-ui,sans-serif;display:flex;justify-content:center}"
 ".p{width:100%;max-width:480px;margin:16px;padding:22px 24px 18px;border-radius:26px;background:linear-gradient(#141c2e,#0c0f18 160px);border:1px solid #ffffff22;box-sizing:border-box}"
 ".hd{display:flex;align-items:center;justify-content:space-between}.t{font-size:30px;font-weight:800}.t b{color:#48a0ff}"
@@ -129,7 +129,7 @@ static const char WEB_HTML[] =
 "function act(i,k){busy=1;S=i;q('/act?p='+P+'&s='+i+'&k='+k,{method:'POST',headers:{'X-LPZ':'1'}}).then(function(j){busy=0;draw(j)}).catch(function(){busy=0})}"
 "function go(p,s){P=p;S=s;load()}function e(t){return String(t||'').replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}"
 "function draw(j){var h='',R=j.rows;for(var n=0;n<R.length;n++){var r=R[n],c=r.s?' s':'',on=\"onclick='\";"
-"if(r.k==0){h+=\"<div class=hd><div class=t><b>LPZ</b> Framegen</div>\"+(r.v?\"<span class=ver>\"+e(r.v)+'</span>':'')+'</div><div class=sub>'+e(j.page?r.l:(j.game?'Changes apply in the game right away':'Game closed: changes apply when it starts'))+'</div>'}"
+"if(r.k==0){h+=\"<div class=hd><div class=t><b>LILFORK</b>gen</div>\"+(r.v?\"<span class=ver>\"+e(r.v)+'</span>':'')+'</div><div class=sub>'+e(j.page?r.l:(j.game?'Changes apply in the game right away':'Game closed: changes apply when it starts'))+'</div>'}"
 "else if(r.k==1)h+=\"<div class='r\"+c+\"' \"+on+\"act(\"+r.it+\",\\\"r\\\")'><span class=lb>\"+e(r.l)+\"</span><span class='tg\"+(r.on?' on':'')+\"'></span></div>\";"
 "else if(r.k==2){var sg='';if(r.n>0){sg='<span class=sg>';for(var x=0;x<r.n;x++)sg+='<i'+(x<=r.b?' class=a':'')+'></i>';sg+='</span>'}"
 "h+=\"<div class='r\"+c+\"' \"+on+\"sel(\"+r.it+\")'><span class=lb>\"+e(r.l)+\"</span><span class=v>\"+sg+\"<span class=ar onclick='event.stopPropagation();act(\"+r.it+\",\\\"l\\\")'>&#8249;</span><span class='\"+(r.w?'w':r.dim?'d':'')+\"'>\"+e(r.v)+\"</span><span class=ar onclick='event.stopPropagation();act(\"+r.it+\",\\\"r\\\")'>&#8250;</span></span></div>\"}"
@@ -138,7 +138,7 @@ static const char WEB_HTML[] =
 "else if(r.k==6){var d='';for(var x=0;x<r.n;x++)d+='<i'+(x==r.b?' class=a':'')+'></i>';h+=\"<div class='ps\"+c+\"' \"+on+\"sel(\"+r.it+\")'><span onclick='event.stopPropagation();act(\"+r.it+\",\\\"l\\\")'>&#8249;</span>\"+e(r.l)+\"<span onclick='event.stopPropagation();act(\"+r.it+\",\\\"r\\\")'>&#8250;</span></div><div class=dots>\"+d+'</div>'}"
 "else if(r.k==7)h+='<div class=ds>'+e(r.l)+'</div>';else if(r.k==8)h+=\"<div class='hp\"+(r.w?' w':'')+\"'>\"+e(r.l)+'</div>';else if(r.k==10)h+='<div class=gap></div>';"
 "else if(r.k==9)h+='<div class=ft>'+(j.page?\"<a onclick='go(0,3)'>&#8249; Back</a>\":'<span>Menu in game: '+e(r.v)+'</span>')+'<span>Saved automatically</span></div>'}"
-"if(j.upd)h=\"<a class=up href='https://github.com/Lilpez/LPZ-Framegen/releases/latest' target=_blank>LPZ Framegen \"+e(j.upd)+\" is out. Download it on GitHub &#8250;</a>\"+h;"
+"if(j.upd)h=\"<a class=up href='https://github.com/katze6628/LPZ-Framegen/releases/latest' target=_blank>LILFORKgen \"+e(j.upd)+\" is out. Download it on GitHub &#8250;</a>\"+h;"
 "document.getElementById('m').innerHTML=h+'<div class=note>'+(j.game?'Changes apply in the game right away.':'')+'</div>'}"
 "function sel(i){S=i;load()}load();setInterval(load,1500)</script></body></html>";
 

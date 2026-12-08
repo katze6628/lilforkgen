@@ -302,16 +302,16 @@ static int try_patch(pid_t pid) {
     if (kernel_proc_copyout(pid, CAVE_STATE, rec, sizeof rec)) return 0;
     for (size_t i = 0; i < sizeof rec; i++) used |= rec[i];
     if (used) { fprintf(g_log, "registro do 3o buffer (%#llx) em uso por outro patch: nada aplicado\n", (unsigned long long)CAVE_STATE);
-      notify_fail("LPZ: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS"); return -8; } }
+      notify_fail("LILFORKgen: 60 FPS off - another mod uses the memory LPZ needs. The game runs at 30 FPS"); return -8; } }
   { const char *vc = vi_hard_conflict();   /* (0038) uma opcao ligada do VI-Patch usa a mesma memoria: nao mexe em nada */
     if (vc) { fprintf(g_log, "VI-Patch \"%s\" ligado: usa a mesma memoria do LPZ; nada aplicado (o VI-Patch tem prioridade)\n", vc);
-      { char m[160]; snprintf(m, sizeof m, "LPZ: 60 FPS off - turn off the VI-Patch option \"%s\" to use LPZ", vc); notify_fail(m); } return -9; } }
+      { char m[160]; snprintf(m, sizeof m, "LILFORKgen: 60 FPS off - turn off the VI-Patch option \"%s\" to use LPZ", vc); notify_fail(m); } return -9; } }
   { static int eh_fails;   /* (0040) o boot3 pega o jogo no 1o milissegundo: o modulo pode ainda nao estar todo na lista */
     uint64_t ehb = eh_cave_base(pid, eh_fails ? NULL : g_log);   /* (0038) fora das cavernas de .text/bss do VI-Patch */
     if ((!ehb || eh_make_exec(pid, ehb, NULL)) && ++eh_fails < 1500) return 0;   /* (0040) tenta de novo */
     if (eh_fails) fprintf(g_log, "eh-cave: %d tentativa(s) ate a area ficar pronta\n", eh_fails);
     if (!ehb || eh_make_exec(pid, ehb, g_log)) { fprintf(g_log, "area de codigo no .eh_frame indisponivel: nada aplicado\n");
-      notify_fail("LPZ: 60 FPS couldn't start. Restart the game to try again"); return -9; }
+      notify_fail("LILFORKgen: 60 FPS couldn't start. Restart the game to try again"); return -9; }
     g_cave_va = ehb + EH_CAVE3_OFF; }
   _Static_assert(sizeof CAVE_CODE <= EH_CAVE3_MAX, "rotina do 3o buffer grande demais");
   const uint64_t POOL_NEW = POOL_STOCK - POOL_CUT;
@@ -445,11 +445,11 @@ int main(void) {
   fprintf(g_log, "lpz framegen boot3: esperando o jogo abrir\n");
   /* (0058) disparado pelo launcher (marca boot3_quieto) com o jogo ja abrindo (reabriu rapido): tenta pegar assim mesmo; a
    * conferencia do heap ("tarde demais") impede mexer num jogo ja carregado */
-  if (find_game() > 0 && access("/data/lpz/boot3_quieto", F_OK)) { fprintf(g_log, "o jogo ja esta aberto: feche e rode de novo\n"); fclose(g_log); notify("LPZ: close the game first, then load LPZ"); return 1; }
+  if (find_game() > 0 && access("/data/lpz/boot3_quieto", F_OK)) { fprintf(g_log, "o jogo ja esta aberto: feche e rode de novo\n"); fclose(g_log); notify("LILFORKgen: close the game first, then load LPZ"); return 1; }
   if (find_game() > 0) fprintf(g_log, "(0058) o jogo ja esta abrindo: tentando pegar a abertura\n");
 #ifndef WAIT_FOREVER
   /* (0035) disparado de novo pelo launcher depois de o jogo fechar (ou dos 10 min): espera calado */
-  if (access("/data/lpz/boot3_quieto", F_OK)) notify("LPZ: ready. Start the game");
+  if (access("/data/lpz/boot3_quieto", F_OK)) notify("LILFORKgen: ready. Start the game");
   else { remove("/data/lpz/boot3_quieto"); fprintf(g_log, "(de novo, sem notificacao)\n"); }
 #endif
   long start = ms_now(); pid_t pid = -1;
@@ -522,11 +522,11 @@ int main(void) {
     }
     if (frozen) kill(pid, SIGCONT); }
   fclose(g_log);
-  if (r == 1 && g_saida == 1080) notify("LPZ: game detected, 1080p output. 60 FPS turns on by itself after loading");
-  else if (r == 1 && g_saida == 1440) notify(g_nativo ? "LPZ: game detected, native 1440p. 60 FPS turns on by itself after loading"
-                                                 : "LPZ: game detected, 1440p output. 60 FPS turns on by itself after loading");
-  else if (r == 1) notify("LPZ: game detected. 60 FPS turns on by itself after loading - just play");   /* (0042) */
-  else if (r == -2) notify_fail("LPZ: game reopened too fast for 60 FPS. Close it, wait 2 s, open again");   /* (0059) */
-  else if (r != 0 && r != -8 && r != -9) notify_fail("LPZ: 60 FPS couldn't start. Restart the game to try again");   /* -8/-9 ja avisaram; 0 = o jogo fechou */
+  if (r == 1 && g_saida == 1080) notify("LILFORKgen: game detected, 1080p output. 60 FPS turns on by itself after loading");
+  else if (r == 1 && g_saida == 1440) notify(g_nativo ? "LILFORKgen: game detected, native 1440p. 60 FPS turns on by itself after loading"
+                                                 : "LILFORKgen: game detected, 1440p output. 60 FPS turns on by itself after loading");
+  else if (r == 1) notify("LILFORKgen: game detected. 60 FPS turns on by itself after loading - just play");   /* (0042) */
+  else if (r == -2) notify_fail("LILFORKgen: game reopened too fast for 60 FPS. Close it, wait 2 s, open again");   /* (0059) */
+  else if (r != 0 && r != -8 && r != -9) notify_fail("LILFORKgen: 60 FPS couldn't start. Restart the game to try again");   /* -8/-9 ja avisaram; 0 = o jogo fechou */
   return r == 1 ? 0 : 1;
 }
