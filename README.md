@@ -30,6 +30,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings and logs stay in `/data/lpz/`, so your existing settings keep working. **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
 - **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
+- **Repository:** [github.com/katze6628/lilforkgen](https://github.com/katze6628/lilforkgen).
 - **Problem reports** go to the issues of this fork, not to Lilpez.
 
 **Planned**
@@ -54,7 +55,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 
 ## Installation
 
-LILFORKgen is a single file: `lilforkgen.elf`. Download it from the latest run in the [Actions tab](https://github.com/katze6628/LPZ-Framegen/actions) (artifact *lilforkgen-stable-...*), or build it yourself (see [Building from source](#building-from-source)).
+LILFORKgen is a single file: `lilforkgen.elf`. Download it from the latest run in the [Actions tab](https://github.com/katze6628/lilforkgen/actions) (artifact *lilforkgen-stable-...*), or build it yourself (see [Building from source](#building-from-source)).
 
 0. **Coming from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager (and its autoload), so the two never run together.
 1. **Add it to PS5 Payload Manager** as a local payload and enable it for autoload. Put it **after** kstuff and elfldr in the autoload order.
@@ -153,7 +154,7 @@ The pack is made for your copy and for this version of LILFORKgen. **Do not shar
 
 ## Reporting a problem
 
-Open an [issue on this fork](https://github.com/katze6628/LPZ-Framegen/issues) and attach `/data/lpz/LPZ_LOG.txt` (and `LPZ_LOG_prev.txt` after a crash). For stutter, `/data/lpz/tropecos.txt` shows every frame that did not land on time. Please do not send LILFORKgen problems to the original LPZ Framegen project.
+Open an [issue on this fork](https://github.com/katze6628/lilforkgen/issues) and attach `/data/lpz/LPZ_LOG.txt` (and `LPZ_LOG_prev.txt` after a crash). For stutter, `/data/lpz/tropecos.txt` shows every frame that did not land on time. Please do not send LILFORKgen problems to the original LPZ Framegen project.
 
 Settings are saved in `/data/lpz/config.txt`. Logs are in `/data/lpz/*.txt`.
 

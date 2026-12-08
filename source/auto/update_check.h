@@ -15,7 +15,7 @@ int sceHttp2ReadData(int, void *, size_t);
 int sceHttp2DeleteRequest(int);
 int sceHttp2DeleteTemplate(int);
 #define UPDATE_FILE "/data/lpz/update.txt"
-#define UPDATE_URL "https://api.github.com/repos/katze6628/LPZ-Framegen/releases/latest"
+#define UPDATE_URL "https://api.github.com/repos/katze6628/lilforkgen/releases/latest"
 
 static int ver_parse(const char *s, int v[3]) {   /* "v1.2.1" -> 1 2 1 */
   v[0] = v[1] = v[2] = 0; if (*s == 'v' || *s == 'V') s++;
@@ -46,7 +46,7 @@ static void *update_thread(void *arg) {
   if (p && (p = strchr(p + 10, '"'))) { p++; int i = 0; while (*p && *p != '"' && i < (int)sizeof tag - 1) { char c = *p++; if ((c >= '0' && c <= '9') || c == '.' || c == 'v' || c == 'V') tag[i++] = c; else break; } tag[i] = 0; }
   if (tag[0] && ver_newer(tag, LPZ_VERSION)) {
     FILE *u = fopen(UPDATE_FILE, "w"); if (u) { fprintf(u, "%s\n", tag); fclose(u); }
-    char m[140]; snprintf(m, sizeof m, "LILFORKgen %s is out (you have %s). Download it on GitHub: katze6628/LPZ-Framegen", tag, LPZ_VERSION); notify(m);
+    char m[140]; snprintf(m, sizeof m, "LILFORKgen %s is out (you have %s). Download it on GitHub: katze6628/lilforkgen", tag, LPZ_VERSION); notify(m);
     snprintf(line, sizeof line, "versao: %s disponivel (esta e %s)", tag, LPZ_VERSION); logf2(line);
   } else {
     remove(UPDATE_FILE);

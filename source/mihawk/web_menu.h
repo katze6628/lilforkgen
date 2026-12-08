@@ -138,7 +138,7 @@ static const char WEB_HTML[] =
 "else if(r.k==6){var d='';for(var x=0;x<r.n;x++)d+='<i'+(x==r.b?' class=a':'')+'></i>';h+=\"<div class='ps\"+c+\"' \"+on+\"sel(\"+r.it+\")'><span onclick='event.stopPropagation();act(\"+r.it+\",\\\"l\\\")'>&#8249;</span>\"+e(r.l)+\"<span onclick='event.stopPropagation();act(\"+r.it+\",\\\"r\\\")'>&#8250;</span></div><div class=dots>\"+d+'</div>'}"
 "else if(r.k==7)h+='<div class=ds>'+e(r.l)+'</div>';else if(r.k==8)h+=\"<div class='hp\"+(r.w?' w':'')+\"'>\"+e(r.l)+'</div>';else if(r.k==10)h+='<div class=gap></div>';"
 "else if(r.k==9)h+='<div class=ft>'+(j.page?\"<a onclick='go(0,3)'>&#8249; Back</a>\":'<span>Menu in game: '+e(r.v)+'</span>')+'<span>Saved automatically</span></div>'}"
-"if(j.upd)h=\"<a class=up href='https://github.com/katze6628/LPZ-Framegen/releases/latest' target=_blank>LILFORKgen \"+e(j.upd)+\" is out. Download it on GitHub &#8250;</a>\"+h;"
+"if(j.upd)h=\"<a class=up href='https://github.com/katze6628/lilforkgen/releases/latest' target=_blank>LILFORKgen \"+e(j.upd)+\" is out. Download it on GitHub &#8250;</a>\"+h;"
 "document.getElementById('m').innerHTML=h+'<div class=note>'+(j.game?'Changes apply in the game right away.':'')+'</div>'}"
 "function sel(i){S=i;load()}load();setInterval(load,1500)</script></body></html>";
 

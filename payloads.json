@@ -7,7 +7,7 @@
       "description": "Light, stable 30 -> 60 FPS frame generation for PPSA38500 on a jailbroken base PS5 (fork of LPZ Framegen). Vibe-coded, untested: use at your own risk.",
       "filename": "lilforkgen.elf",
       "version": "v1.3.6",
-      "url": "https://github.com/katze6628/LPZ-Framegen/releases/latest/download/lilforkgen.elf"
+      "url": "https://github.com/katze6628/lilforkgen/releases/latest/download/lilforkgen.elf"
     }
   ]
 }
