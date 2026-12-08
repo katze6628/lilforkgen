@@ -1,0 +1,182 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LFG Log Compare</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* Layout: two drop slots side by side, then one comparison table; a bench report, not a dashboard */
+:root {
+  --bg: #f3f4f1; --panel: #ffffff; --fg: #1c1f1d; --muted: #5d655f; --line: #d6dad4;
+  --accent: #2f6b4f; --good: #1f7a3f; --bad: #b3401f; --goodbg: #e3f1e6; --badbg: #f8e4dc;
+  --sans: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141715; --panel: #1c201d; --fg: #e4e8e3; --muted: #9aa39b; --line: #2f3530;
+  --accent: #7cc09c; --good: #6fd08e; --bad: #f08a68; --goodbg: #1d3325; --badbg: #3a2219; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #141715; --panel: #1c201d; --fg: #e4e8e3; --muted: #9aa39b; --line: #2f3530;
+  --accent: #7cc09c; --good: #6fd08e; --bad: #f08a68; --goodbg: #1d3325; --badbg: #3a2219; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 48px; }
+main { max-width: 980px; margin: 0 auto; display: grid; gap: 24px; }
+h1 { font-size: 1.6rem; margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+p { margin: 0; color: var(--muted); max-width: 68ch; }
+.slots { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 640px) { .slots { grid-template-columns: 1fr; } }
+.slot { border: 1.5px dashed var(--line); border-radius: 8px; background: var(--panel); padding: 16px; display: grid; gap: 8px; min-width: 0; }
+.slot.over { border-color: var(--accent); }
+.slot .tag { font: 600 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+.slot .name { font: 500 0.95rem var(--mono); overflow-wrap: anywhere; }
+.slot .sample { color: var(--muted); font-size: 0.85rem; }
+.slot label { justify-self: start; cursor: pointer; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; font-size: 0.9rem; }
+.slot label:hover, .slot label:focus-within { border-color: var(--accent); }
+.slot input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; min-width: 560px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 0.75rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+td.v { font-family: var(--mono); white-space: nowrap; }
+td.v.win { color: var(--good); background: var(--goodbg); font-weight: 600; }
+td.v.lose { color: var(--bad); background: var(--badbg); }
+tr.group td { font-weight: 600; background: transparent; padding-top: 18px; color: var(--accent); border-bottom: 1px solid var(--line); }
+td.hint { color: var(--muted); font-size: 0.85rem; }
+.notes { display: grid; gap: 6px; font-size: 0.9rem; color: var(--muted); }
+.notes b { color: var(--fg); }
+</style>
+
+<main>
+  <header style="display:grid;gap:8px">
+    <h1>LFG Log Compare</h1>
+    <p>Drop two <code>LFG_LOG.txt</code> files from <code>/data/lfg/</code>, for example the tested version on the left and the new one on the right. Play the same scene for a few minutes with each. Everything stays in your browser.</p>
+  </header>
+
+  <section class="slots">
+    <div class="slot" id="slotA"><span class="tag">A · reference</span><span class="name" id="nameA"></span><span class="sample" id="sampleA"></span>
+      <label>Choose log A<input type="file" id="fileA" accept=".txt,text/plain"></label></div>
+    <div class="slot" id="slotB"><span class="tag">B · new version</span><span class="name" id="nameB"></span><span class="sample" id="sampleB"></span>
+      <label>Choose log B<input type="file" id="fileB" accept=".txt,text/plain"></label></div>
+  </section>
+
+  <div class="wrap"><table>
+    <thead><tr><th>Measure</th><th>A</th><th>B</th><th>Better is</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+
+  <div class="notes">
+    <span><b>Green</b> marks the better value where the difference is clear (more than 3%). The GPU summary line comes from version baafb0c on; older logs only have the 10 s GPU lines, averaged here.</span>
+    <span>The log shows timing, not image errors. Look at the screen for those.</span>
+  </div>
+</main>
+
+<script>
+const SAMPLE_A = `LILFORKgen lilfork-4bd2d2b
+chosen depth: 0x2a00000 2304x1296
+t=59 game frame time (frame gen ON): avg 33.4 ms, max 41.2 ms, late 2.1% (37 of 1790)
+t=59 stutters: 12 in 1790 game frames (0.7%), fila_max=3, extra frames: 0
+GPU our list: avg 6.10 ms, max 8.40 ms, vector part (+counter) 2.10 ms (880 frames; frame interval 33.3 ms at 100 MHz)
+t=60 stage=5 calls/s=30 generated/s=30 words=4986 skip(wait=0 bad=0 idx=0 waiting=0 rc=0)
+t=60 32.5 ms minimum: held the game 2900 ms in total (it was going above 30 FPS)
+game closed after 300 s, generated=8950`;
+const SAMPLE_B = `LILFORKgen lilfork-baafb0c
+chosen depth: 0x2a00000 2304x1296
+t=59 game frame time (frame gen ON): avg 33.3 ms, max 39.8 ms, late 1.6% (29 of 1794)
+t=59 stutters: 9 in 1794 game frames (0.5%), fila_max=3, extra frames: 0
+GPU our list: avg 5.20 ms, max 7.30 ms, vector part (+counter) 1.80 ms (885 frames; frame interval 33.3 ms at 100 MHz)
+t=59 GPU summary (session, lilfork-baafb0c, 1440p): 8870 frames, avg 5.21 ms, p50 5.15, p95 6.05, p99 6.80, max 7.30 ms
+t=60 stage=5 calls/s=30 generated/s=30 words=4155 skip(wait=0 bad=0 idx=0 waiting=0 rc=0)
+t=60 32.5 ms minimum: held the game 3100 ms in total (it was going above 30 FPS)
+game closed after 300 s, generated=8960`;
+
+const num = s => parseFloat(s);
+function parse(text) {
+  const r = { gpuAvg: [], gpuMax: [], gameAvg: [], gameMax: 0, late: 0, frames: 0, stut: 0, stutN: 0, calls: [], gen: [],
+              held: null, noflip: 0, searches: 0, depthSwitch: 0, sixty: 0, refused: 0, summary: null, version: null, chosen: [] };
+  for (const line of text.split(/\r?\n/)) {
+    let m;
+    if ((m = line.match(/lilfork-[0-9a-f]{7}|v\d+\.\d+\.\d+/)) && !r.version) r.version = m[0];
+    if ((m = line.match(/GPU summary \([^,]*, ([^,]*), ([^)]*)\): (\d+) frames, avg ([\d.]+) ms, p50 ([\d.]+), p95 ([\d.]+), p99 ([\d.]+), max ([\d.]+)/)))
+      r.summary = { version: m[1], out: m[2], n: +m[3], avg: num(m[4]), p50: num(m[5]), p95: num(m[6]), p99: num(m[7]), max: num(m[8]) };
+    else if ((m = line.match(/GPU our list: avg ([\d.]+) ms, max ([\d.]+) ms/))) { r.gpuAvg.push(num(m[1])); r.gpuMax.push(num(m[2])); }
+    else if ((m = line.match(/game frame time \(frame gen ON\): avg ([\d.]+) ms, max ([\d.]+) ms, late [\d.]+% \((\d+) of (\d+)\)/))) {
+      r.gameAvg.push([num(m[1]), +m[4]]); r.gameMax = Math.max(r.gameMax, num(m[2])); r.late += +m[3]; r.frames += +m[4]; }
+    else if ((m = line.match(/stutters: (\d+) in (\d+) game frames/))) { r.stut += +m[1]; r.stutN += +m[2]; }
+    else if ((m = line.match(/stage=5 calls\/s=(\d+) generated\/s=(\d+)/))) { r.calls.push(+m[1]); r.gen.push(+m[2]); }
+    else if ((m = line.match(/held the game (\d+) ms in total/))) r.held = +m[1];
+    else if (/has not flipped a frame/.test(line)) r.noflip++;
+    else if (/new search for game textures/.test(line)) r.searches++;
+    else if (/depth empty .*switched/.test(line)) r.depthSwitch++;
+    else if (/another 60 FPS patch/.test(line)) r.sixty++;
+    else if (/frame gen refused|textures not found|unexpected textures/.test(line)) r.refused++;
+    if ((m = line.match(/^\s*chosen ([^:]+): \S+ (\d+x\d+)/))) r.chosen.push(m[1] + ' ' + m[2]);
+  }
+  if (r.summary && !r.version) r.version = r.summary.version;
+  return r;
+}
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+const wmean = a => { const n = a.reduce((x, [, w]) => x + w, 0); return n ? a.reduce((x, [v, w]) => x + v * w, 0) / n : null; };
+function measures(r) {
+  const s = r.summary;
+  return [
+    ['GPU work of the frame gen (per frame)'],
+    ['Average', s ? s.avg : mean(r.gpuAvg), 'ms', 'low'],
+    ['Typical (p50)', s && s.p50, 'ms', 'low'],
+    ['Slow frames (p95)', s && s.p95, 'ms', 'low'],
+    ['Slowest 1% (p99)', s && s.p99, 'ms', 'low'],
+    ['Worst', s ? s.max : (r.gpuMax.length ? Math.max(...r.gpuMax) : null), 'ms', 'low'],
+    ['Smoothness'],
+    ['Game frame time, average', wmean(r.gameAvg), 'ms', 'near 33.3'],
+    ['Game frame time, worst', r.frames ? r.gameMax : null, 'ms', 'low'],
+    ['Late frames', r.frames ? 100 * r.late / r.frames : null, '%', 'low'],
+    ['Stutters', r.stutN ? 100 * r.stut / r.stutN : null, '%', 'low'],
+    ['Game frames per second', mean(r.calls), '', 'high'],
+    ['Generated frames per second', mean(r.gen), '', 'high'],
+    ['Game held at the 32.5 ms minimum', r.held, 'ms', 'info'],
+    ['Problems'],
+    ['Times the game stopped flipping frames', r.noflip, '', 'low'],
+    ['Texture searches during play', r.searches, '', 'low'],
+    ['Depth switched because it was empty', r.depthSwitch, '', 'low'],
+    ['Other 60 FPS patch warnings', r.sixty, '', 'low'],
+    ['Frame gen refused / textures not found', r.refused, '', 'low'],
+  ];
+}
+const fmt = (v, u) => v == null ? '–' : (Number.isInteger(v) ? v : v.toFixed(2)) + (u ? ' ' + u : '');
+function verdict(a, b, how) {
+  if (a == null || b == null || how === 'info') return [ '', '' ];
+  let da = a, db = b;
+  if (how === 'near 33.3') { da = Math.abs(a - 33.33); db = Math.abs(b - 33.33); how = 'low'; }
+  const base = Math.max(Math.abs(da), Math.abs(db));
+  if (base === 0 || Math.abs(da - db) / base <= 0.03) return ['', ''];
+  const bWins = how === 'low' ? db < da : db > da;
+  return bWins ? ['lose', 'win'] : ['win', 'lose'];
+}
+const logs = { A: { name: 'Example log (4bd2d2b)', text: SAMPLE_A, sample: true }, B: { name: 'Example log (baafb0c)', text: SAMPLE_B, sample: true } };
+function render() {
+  for (const k of ['A', 'B']) {
+    document.getElementById('name' + k).textContent = logs[k].name;
+    document.getElementById('sample' + k).textContent = logs[k].sample ? 'Made-up example values. Choose or drop your own log.' : '';
+  }
+  const ra = parse(logs.A.text), rb = parse(logs.B.text), ma = measures(ra), mb = measures(rb);
+  const rows = [`<tr><td>Version</td><td class="v">${esc(ra.version || '–')}</td><td class="v">${esc(rb.version || '–')}</td><td class="hint"></td></tr>`,
+    `<tr><td>Textures chosen</td><td class="v">${esc(ra.chosen.join(', ') || '–')}</td><td class="v">${esc(rb.chosen.join(', ') || '–')}</td><td class="hint">same is good</td></tr>`];
+  ma.forEach((m, i) => {
+    if (m.length === 1) { rows.push(`<tr class="group"><td colspan="4">${m[0]}</td></tr>`); return; }
+    const [ca, cb] = verdict(m[1], mb[i][1], m[3]);
+    rows.push(`<tr><td>${m[0]}</td><td class="v ${ca}">${fmt(m[1], m[2])}</td><td class="v ${cb}">${fmt(mb[i][1], m[2])}</td><td class="hint">${m[3] === 'info' ? '' : m[3] === 'low' ? 'lower' : m[3] === 'high' ? 'higher' : m[3]}</td></tr>`);
+  });
+  document.getElementById('rows').innerHTML = rows.join('');
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function load(k, file) {
+  if (!file) return;
+  file.text().then(t => { logs[k] = { name: file.name + ' (' + Math.round(file.size / 1024) + ' KB)', text: t, sample: false }; render(); });
+}
+for (const k of ['A', 'B']) {
+  const slot = document.getElementById('slot' + k);
+  document.getElementById('file' + k).addEventListener('change', e => load(k, e.target.files[0]));
+  slot.addEventListener('dragover', e => { e.preventDefault(); slot.classList.add('over'); });
+  slot.addEventListener('dragleave', () => slot.classList.remove('over'));
+  slot.addEventListener('drop', e => { e.preventDefault(); slot.classList.remove('over'); load(k, e.dataTransfer.files[0]); });
+}
+render();
+</script>
