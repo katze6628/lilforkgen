@@ -59,8 +59,11 @@ int main(void) {
   for (int pv = 0; pv < 3; pv++) { char cfg[32]; snprintf(cfg, sizeof cfg, "preset_v3=%d\nguard_fx=23\n", pv); write_cfg(cfg); reset(); settings_load();
     CHECK(g_set.preset == PRESET_PADRAO && g_set.fx == (int)FX_PERF && g_set.blur == 0, "preset_v3=%d -> preset %d fx %d blur %d, want Performance", pv, g_set.preset, g_set.fx, g_set.blur); }
   menu_change(0, IT_PRESET, BT_RIGHT); CHECK(g_set.preset == PRESET_PADRAO, "preset changed in the menu to %d", g_set.preset);
-  menu_change(1, AV_FIX, BT_RIGHT); CHECK(g_set.fx == (int)FX_PERF, "image fixes changed to %d", g_set.fx);
-  CHECK(item_hidden(1, AV_FIX) && item_hidden(1, AV_BLUR), "Image fixes / Motion blur rows are not hidden");
+  for (int it = 0; it < NADV; it++) menu_change(1, it == AV_NAT || it == AV_CMENU || it == AV_BACK ? AV_FPS : it, BT_RIGHT);   /* no row changes the image fixes */
+  CHECK(g_set.fx == (int)FX_PERF && g_set.preset == PRESET_PADRAO, "a More settings row changed the preset: fx %d preset %d", g_set.fx, g_set.preset);
+  { struct md_view v; g_page = 1; g_ovmenu = 1; menu_view(&v); int bad = 0;
+    for (int r = 0; r < v.n; r++) if (v.r[r].label && (strstr(v.r[r].label, "Report") || strstr(v.r[r].label, "Image fixes") || strstr(v.r[r].label, "HDR"))) bad = 1;
+    CHECK(!bad, "More settings still shows Report, Image fixes or HDR"); g_page = 0; }
 
   /* 3. save -> load keeps the choices */
   remove(CFG_PATH); reset(); settings_load();

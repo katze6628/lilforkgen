@@ -18,6 +18,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **LFG Builder:** the builder in this repository (`builder/index.html`) is now the LFG Builder. It is black and white (the LPZ builder is blue), so you can see which one you have open. It says LILFORKgen supports only 1440p and 1080p, and it refuses to hand out a pack without the 1440p and 1080p parts. Don't use the LPZ Framegen builder: its packs can have only a 4K part, which LILFORKgen can't use.
 - **Clear message for an old pack:** a `lossless.pack` from an old builder (4K part only) now gives *"your lossless.pack has no 1440p part (old builder)…"* instead of saying the pack is missing.
 - **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lfg/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
+- **Cleaner menu:** *Report a problem*, *Image fixes*, *Motion blur* and the HDR row are gone from *More settings*; only options that do something in LILFORKgen are left. Problems go to the [issues of this fork](https://github.com/katze6628/lilforkgen/issues) with `LFG_LOG.txt`.
 - **Only the Performance preset:** *Balanced* and *Custom* are gone, and so is *Image fixes* in *More settings*. Performance (generator plus character and subtitle fixes) is the lightest and steadiest. An old config with Balanced or Custom becomes Performance.
 - **After a crash** the next start shows a notification and points to `LFG_LOG_prev.txt`.
 
@@ -37,7 +38,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **Fixes:** a memory leak and a possible endless loop in the game detection; uploads to the GPU stop at once when the game closes instead of waiting 2 seconds; the launcher no longer waits 10 seconds for a network address when the network is off.
 
 **Privacy and security**
-- **Offline profile** (`-DLPZ_OFFLINE`, on by default in `build.sh`): the network code is **not in the file at all**: no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. The only connection left is the local one to elfldr on the console itself (127.0.0.1:9021), used to start the frame generation part. Everything is set from the in-game menu.
+- **Offline profile** (`-DLPZ_OFFLINE`, on by default in `build.sh`): the network code is **not in the file at all**: no browser menu on port 7979, no GitHub version check (and *Report a problem* is removed in every build). The only connection left is the local one to elfldr on the console itself (127.0.0.1:9021), used to start the frame generation part. Everything is set from the in-game menu.
 - **No player ID:** the random ID (`id.txt`) is gone and an old one is deleted. Logs no longer contain an ID or an IP address; they keep only the firmware version (needed to find compatibility problems) and never leave the PS5.
 - **Smaller logs:** `LFG_LOG.txt` rolls over at 512 KB (was 2 MB), with one previous log kept.
 - **All-or-nothing game check:** before writing anything, boot3 checks that every place it and the frame generation will change still has the exact bytes of the supported game version. If one does not match (other game version, another patch), nothing at all is written and the game runs at 30 FPS. Before, a few changes could already be written before a later check failed.
@@ -45,7 +46,8 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 
 **Lighter**
 - **1.6 MB instead of 8.6 MB:** the MihawkGen weights were stored four times in the file; they are now removed completely.
-- **Unused files removed** (`ptwalk.c`).
+- **7 MB less memory for the menu:** the menu is drawn straight into its own buffer instead of through a second 7 MB copy.
+- **Unused code removed:** `ptwalk.c`, and all code for *Report a problem* and the player ID (also in `PROFILE=upstream` builds).
 
 **Project**
 - **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings, logs and `lossless.pack` live in LILFORKgen's own folder **`/data/lfg/`** (was `/data/lpz/`). Nothing is taken over from `/data/lpz/`: on the first start LILFORKgen creates a fresh `config.txt` with its own defaults, and you copy `lossless.pack` to `/data/lfg/` yourself. The log is now **`/data/lfg/LFG_LOG.txt`** (`LFG_LOG_prev.txt` for the previous load), and in-game messages say LILFORKgen instead of LPZ. **The log is in English** (it was Portuguese). **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
@@ -137,7 +139,6 @@ Frame generation keeps running while the menu is open.
 | Vignette | The game's dark screen edges (off by default). Applies the next time the game starts. |
 | Built-in weather fix | On by default. Turn it off to use VI-Patch's weather fix instead. Applies the next time the game starts. |
 | Menu shortcut | Change the button combination. |
-| Report a problem | Not available in the offline build: nothing leaves the PS5. Open an issue with `/data/lfg/LFG_LOG.txt` instead. |
 
 ## Lossless (required)
 
@@ -194,7 +195,7 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lfg/` folder (a
 - `source/auto`: the resident launcher. It embeds the other two payloads: build boot3 and the injector first, then the launcher with `-DBOOT3_ELF=<path> -DMIHAWK_ELF=<path>`.
 - `source/packer`: the Lossless Builder. `opengnm-psbc` (SPIR-V to PS5 shader compiler) is compiled to WebAssembly with Emscripten (`build_wasm.sh`, with the OS-only adjustments in `patch_psbc_wasm.py`); `make_bundle.py` packs the scripts and LILFORKgen's own shaders for the page.
 
-Shaders are compiled for gfx1030 with Mesa RADV. The payloads build with the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk): set `PS5_PAYLOAD_SDK` and compile the injector with `-DMODE=2 -DAUTO -DNO_LSFG`. "Report a problem" needs a private `source/mihawk/report_topic.h` (template in `report_topic.h.example`); without it the build works and the report is disabled.
+Shaders are compiled for gfx1030 with Mesa RADV. The payloads build with the [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk): set `PS5_PAYLOAD_SDK` and compile the injector with `-DMODE=2 -DAUTO -DNO_LSFG`.
 
 ## Credits and license
 

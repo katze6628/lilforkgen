@@ -120,7 +120,6 @@ static void web_before(void) {
   settings_load(); g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0;
 }
 static void web_after(void) {
-  if (g_report_req) { g_report_req = 0; snprintf(g_msg, sizeof g_msg, "  Reports are sent while the game runs"); }
   g_modo_saved = g_set.modo; settings_save();
 }
 /* (v1.2.1) primeira vez de uma versao nova: arquivos antigos de teste/diagnostico em /data/lfg mudam o comportamento

@@ -108,90 +108,14 @@ static int lpz_copyout(pid_t pid, intptr_t a, void *b, size_t n) {
 static pid_t g_web_pid;
 static void web_before(void) {}
 static void web_after(void) { settings_save(); apply_live(g_web_pid); ui_push(g_web_pid); }
-/* ---- v1.2: "Report a problem": manda o log unico (/data/lfg/LFG_LOG.txt) para o desenvolvedor pelo ntfy.sh (HTTP simples,
- * anexo; so quando a pessoa aperta no menu). Devolve o codigo do report (0 = falhou). */
-#ifndef LPZ_OFFLINE
-#include <netdb.h>
-#include <sys/socket.h>
-#include <netinet/in.h>
-#endif
-/* Topico do report: so na build oficial (report_topic.h e privado, fora do repositorio; modelo em report_topic.h.example).
- * No binario ele fica embaralhado (XOR), para nao aparecer num "strings". Sem o arquivo, o Report fica desligado. */
-#if __has_include("report_topic.h")
-#include "report_topic.h"
-#endif
-#if defined(LPZ_REPORT_TOPIC) && !defined(LPZ_OFFLINE)
-#define LPZ_HAS_REPORT 1
-static const char *report_topic(void) {
-  static char t[64]; static const volatile char key[] = "LPZ-ntfy-2026"; const char *src = LPZ_REPORT_TOPIC_X;   /* volatile: o compilador nao desembaralha em tempo de compilacao */ size_t n = sizeof LPZ_REPORT_TOPIC_X - 1;
-  for (size_t i = 0; i < n && i < sizeof t - 1; i++) t[i] = (char)(src[i] ^ key[i % (sizeof key - 1)]);
-  t[n < sizeof t ? n : sizeof t - 1] = 0; return t;
-}
-#else
-#define LPZ_HAS_REPORT 0
-static const char *report_topic(void) { return ""; }
-#endif
 #ifndef LPZ_VERSION
 #define LPZ_VERSION "v1.2.1"
 #endif
-/* ID do jogador: 6 letras/numeros sorteados uma vez e guardados em /data/lfg/id.txt (sem relacao com conta ou console).
- * A pessoa ve no menu e passa para o desenvolvedor; o report leva o mesmo ID no titulo. */
-#if 1   /* (LILFORKgen) sem ID de jogador: nao ha report para onde mandar. O id.txt de versoes antigas e apagado. */
+/* (LILFORKgen) no player ID: an id.txt from older versions is deleted */
 static void player_id_load(void) { remove("/data/lpz/id.txt"); remove("/data/lfg/id.txt"); }
-#else
-static void player_id_load(void) {
-  FILE *i = fopen("/data/lfg/id.txt", "r"); char b[16] = {0};
-  if (i) { if (fgets(b, sizeof b, i)) { int n = 0; while (n < 6 && ((b[n] >= 'A' && b[n] <= 'Z') || (b[n] >= '2' && b[n] <= '9'))) n++; if (n == 6) { memcpy(g_player_id, b, 6); g_player_id[6] = 0; fclose(i); return; } } fclose(i); }
-  static const char AL[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";   /* sem I, O, 0, 1 (confundem) */
-  struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); uint64_t x = (uint64_t)ts.tv_sec * 1000000007ULL ^ (uint64_t)ts.tv_nsec * 2654435761ULL ^ (uint64_t)getpid() << 32;
-  for (int n = 0; n < 6; n++) { x ^= x << 13; x ^= x >> 7; x ^= x << 17; g_player_id[n] = AL[x & 31]; }
-  g_player_id[6] = 0;
-  i = fopen("/data/lfg/id.txt", "w"); if (i) { fprintf(i, "%s\n", g_player_id); fclose(i); }
-}
-#endif
 /* (0011) o que o report resume no topo (preenchido ao longo da sessao) */
 static int g_hdr;
 static struct { int hz, pauses, pad_rc, rate_rc, enforced, prev_end; } g_diag = {0, 0, -1, -1, 0, -1};
-#ifdef LPZ_OFFLINE
-static unsigned send_report(FILE *f, const struct mh_state *st) { (void)st; fprintf(f, "report: offline build, no network\n"); return 0; }
-#else
-static unsigned send_report(FILE *f, const struct mh_state *st) {
-  if (!g_network) { fprintf(f, "report: off (network=0 in config)\n"); return 0; }   /* (0012) */
-  if (!LPZ_HAS_REPORT) { fprintf(f, "report: this build does not send (no report_topic.h)\n"); return 0; }
-  FILE *lf = fopen("/data/lfg/LFG_LOG.txt", "rb");   /* (0036) o log unico desta carga (launcher + boot3 + frame gen) */
-  if (!lf) { fprintf(f, "report: no log\n"); return 0; }
-  { fseek(lf, 0, SEEK_END); long ls = ftell(lf); fseek(lf, ls > 130000 ? ls - 130000 : 0, SEEK_SET); }   /* so o fim, se grande */
-  static char body[200000]; uint32_t fw0 = kernel_get_fw_version();
-  size_t n = (size_t)snprintf(body, 2048, "summary: " LPZ_VERSION " fw %x.%02x ID %s | display %d Hz | hdr %d | game asked 30 Hz %u (held %u) | back to 30 Hz %d"
-      " | pauses (rest mode) %d | controller hook %d rate %d | other mod changed %d | generated %lu calls %lu | minimum held %u ms | previous session %s\n\n",
-      (fw0 >> 24) & 0xff, (fw0 >> 16) & 0xff, g_player_id, g_diag.hz, g_hdr, st->game_rate_calls, st->game_rate_held, st->rate_fix,
-      g_diag.pauses, g_diag.pad_rc, g_diag.rate_rc, g_diag.enforced, st->gen_frames, st->calls, st->fast_n / 2,
-      g_diag.prev_end < 0 ? "-" : g_diag.prev_end ? "normal" : "cut off");
-  if (n >= 2048) n = 2047;
-  n += fread(body + n, 1, sizeof body - n, lf); fclose(lf);
-  { FILE *pf = fopen("/data/lfg/LFG_LOG_prev.txt", "rb");   /* (0010) a sessao anterior junto: o crash fica nela */
-    if (pf) { static const char sep[] = "\n\n===== previous load (LFG_LOG_prev.txt), last 60 KB =====\n";
-      fseek(pf, 0, SEEK_END); long ps = ftell(pf); fseek(pf, ps > 60000 ? ps - 60000 : 0, SEEK_SET);
-      if (n + sizeof sep < sizeof body) { memcpy(body + n, sep, sizeof sep - 1); n += sizeof sep - 1; n += fread(body + n, 1, sizeof body - n, pf); }
-      fclose(pf); } }
-  struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts);
-  unsigned code = ((unsigned)ts.tv_sec * 2654435761u ^ (unsigned)ts.tv_nsec) % 0xFFFFFu + 0x10000u;
-  struct addrinfo hints, *ai = NULL; memset(&hints, 0, sizeof hints); hints.ai_family = AF_INET; hints.ai_socktype = SOCK_STREAM;
-  if (getaddrinfo("ntfy.sh", "80", &hints, &ai) || !ai) { fprintf(f, "report: dns failed\n"); return 0; }
-  int sk = socket(AF_INET, SOCK_STREAM, 0); int ok = 0;
-  if (sk >= 0 && !connect(sk, ai->ai_addr, ai->ai_addrlen)) {
-    char hdr[512]; uint32_t fw = kernel_get_fw_version();
-    int hl = snprintf(hdr, sizeof hdr, "PUT /%s HTTP/1.1\r\nHost: ntfy.sh\r\nFilename: LFG_LOG_%05X.txt\r\n"
-                      "Title: LPZ report %05X ID %s\r\nMessage: " LPZ_VERSION " fw %x.%02x hz %d hdr %d\r\nContent-Type: text/plain\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n",
-                      report_topic(), code, code, g_player_id, (fw >> 24) & 0xff, (fw >> 16) & 0xff, g_diag.hz, g_hdr, n);
-    if (send(sk, hdr, hl, 0) == hl) { size_t sent = 0; while (sent < n) { ssize_t w = send(sk, body + sent, n - sent, 0); if (w <= 0) break; sent += (size_t)w; }
-      char rsp[64] = {0}; recv(sk, rsp, sizeof rsp - 1, 0); ok = sent == n && !strncmp(rsp + 9, "200", 3);
-      fprintf(f, "report %05X: sent %zu bytes, reply %.12s\n", code, sent, rsp); }
-  } else fprintf(f, "report: connection failed\n");
-  if (sk >= 0) close(sk); freeaddrinfo(ai);
-  return ok ? code : 0;
-}
-#endif   /* LPZ_OFFLINE */
 /* (0042) o jogo esta fechando ou ja fechou: sem aviso de parada (fechar o jogo nao e falha) */
 static int game_gone(pid_t pid) {
   static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
@@ -404,7 +328,7 @@ static void dump(pid_t pid, uint64_t va, uint64_t len, const char *path) {
  * rascunho do MihawkGen (a frame gen fica pausada com o menu aberto); o ovmenu.comp so a mistura no quadro.
  * Ordem: ao abrir, espera a pausa valer (150 ms) antes de escrever; so entao marca a imagem como pronta (UI palavra 2).
  * Ao fechar, a palavra 0 (menu visivel) ja apaga o passe no mesmo quadro em que a frame gen volta. */
-static uint32_t g_ovbuf[MD_OW * MD_OH_MAX], g_ovprev[MD_OW * MD_OH_MAX], g_ovtmp[MD_OW * MD_OH_MAX];
+static uint32_t g_ovbuf[MD_OW * MD_OH_MAX], g_ovprev[MD_OW * MD_OH_MAX];   /* (LILFORKgen) no third 7 MB buffer: the panel is drawn in g_ovbuf and moved down */
 static int g_ovimg = -1, g_ov_was_open; static uint64_t g_ov_open_ms;
 static int ov_find_img(void) {   /* o passe ovmenu: (alvo, UI = -11, imagem do menu) */
   for (uint32_t i = 0; i < g_lp->npasses; i++) { const struct lp_pass *p = &g_lp->passes[i];
@@ -422,10 +346,10 @@ static void menu_present(pid_t pid, FILE *f, struct mh_state *s, uint64_t now_ms
   if (now_ms - g_ov_open_ms < 150 || !g_ov_dirty) return;
   g_ov_dirty = 0;
   struct md_view v; menu_view(&v);
-  int h = md_render(g_ovtmp, MD_OW, MD_OH_MAX, &v);
+  int h = md_render(g_ovbuf, MD_OW, MD_OH_MAX, &v);   /* rows from h down are empty */
   int off = (MD_OH_MAX - h) / 2; if (off < 0) off = 0;
-  memset(g_ovbuf, 0, sizeof g_ovbuf);
-  memcpy(g_ovbuf + (size_t)off * MD_OW, g_ovtmp, (size_t)(h + off <= MD_OH_MAX ? h : MD_OH_MAX - off) * MD_OW * 4);
+  if (off) { memmove(g_ovbuf + (size_t)off * MD_OW, g_ovbuf, (size_t)(h + off <= MD_OH_MAX ? h : MD_OH_MAX - off) * MD_OW * 4);   /* centre it */
+    memset(g_ovbuf, 0, (size_t)off * MD_OW * 4); }
   /* (0020) so as faixas de linhas que mudaram (juntando faixas a menos de 16 linhas uma da outra) */
   #define OV_ROWDIFF(y) memcmp(g_ovbuf + (size_t)(y) * MD_OW, g_ovprev + (size_t)(y) * MD_OW, MD_OW * 4)
   /* (0026) mudanca maior que um envio (troca de pagina): o painel some enquanto envia e volta inteiro */
@@ -1525,27 +1449,6 @@ int main(void) {
         kernel_proc_copyout(pid, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, game_flip_mode), &fm, 4);
         if (fm != last_fm) { fprintf(f, "t=%d display flip: game mode=%u (%s), force vsync=%u\n", t, fm, fm == 1 ? "vsync" : (fm == 2 || fm == 3 || fm == 6) ? "NO vsync: tearing" : "other", fv); last_fm = fm; }
       }
-      if (g_report_req) {   /* "Report a problem" no menu */
-        /* anti-spam: 1 report a cada 15 min e no maximo 3 por dia por console (guardado em /data/lfg/report_envios) */
-        time_t now = time(NULL); long last[3] = {0, 0, 0}; int nl = 0;
-        FILE *rf = fopen("/data/lfg/report_envios", "r");
-        if (rf) { while (nl < 3 && fscanf(rf, "%ld", &last[nl]) == 1) nl++; fclose(rf); }
-        int recent = 0, today = 0;
-        for (int i = 0; i < nl; i++) { if (now - last[i] < 15 * 60) recent = 1; if (now - last[i] < 24 * 3600) today++; }
-        if (recent || today >= 3) {
-          snprintf(g_msg, sizeof g_msg, recent ? "  Already sent. Try again in 15 min" : "  Limit reached: 3 reports a day");
-          g_report_req = 0; ui_push(pid);
-          goto report_done;
-        }
-        fflush(f); unsigned c = send_report(f, &s); char m[120];
-        if (c) { rf = fopen("/data/lfg/report_envios", "w");
-          if (rf) { fprintf(rf, "%ld\n", (long)now); for (int i = 0; i < nl && i < 2; i++) fprintf(rf, "%ld\n", last[i]); fclose(rf); } }
-        if (c) { snprintf(g_msg, sizeof g_msg, "  Sent! Your ID: %s", g_player_id); snprintf(m, sizeof m, "LILFORKgen: problem report sent (code %05X). Thanks!", c); }
-        else if (!g_network) { snprintf(g_msg, sizeof g_msg, "  Network is off (network=0)"); snprintf(m, sizeof m, "LILFORKgen: reports are off (network=0 in config.txt)"); }   /* (0012) */
-        else { snprintf(g_msg, sizeof g_msg, "  Couldn't send. Check the internet"); snprintf(m, sizeof m, "LILFORKgen: couldn't send the report. Check the PS5 internet connection"); }
-        notify(m); g_report_req = 0; ui_push(pid);
-      }
-      report_done:;
       RD(); ov_update(pid, &s);
       if (s.stage == 5 && want_kind() != s.pipe_kind && !g_menu_open && !lp_out_ok(want_kind())) {   /* (1440p) modo sem pipe nessa saida */
         static const int K2M0[] = {0, 1, 1, 1, 2, 4, 3, 5, 6, 7};
