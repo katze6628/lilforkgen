@@ -1,8 +1,8 @@
-/* LPZ Framegen - o menu do jogo no navegador: http://<IP do PS5>:7979 (v1.2.1).
- * A pagina mostra as mesmas linhas do painel do jogo (menu_view) e cada toque chama a mesma menu_change do controle.
- * Com o jogo rodando quem atende e o injetor (muda na hora); com o jogo fechado, o launcher (grava no config).
- * Quem inclui define web_before() (antes de cada pedido) e web_after() (depois de uma mudanca). Sem threads: web_poll()
- * e chamada no laco de quem inclui e so atende se houver conexao esperando. */
+/* The game menu in the browser: http://<PS5 IP>:7979 (v1.2.1; PROFILE=upstream builds only).
+ * The page shows the same rows as the in-game panel (menu_view) and each tap calls the same menu_change as the controller.
+ * With the game running the injector answers (changes right away); with the game closed, the launcher (writes to the config).
+ * The includer defines web_before() (before each request) and web_after() (after a change). No threads: web_poll()
+ * is called in the includer's loop and only answers if a connection is waiting. */
 #pragma once
 #include <unistd.h>
 #ifndef LPZ_OFFLINE
@@ -15,7 +15,7 @@
 #include <strings.h>
 #define WEB_PORT 7979
 #ifdef LPZ_OFFLINE
-/* (LILFORKgen) build offline: nenhum socket no binario. Mesmas funcoes, sem rede: a pagina nunca abre. */
+/* (LILFORKgen) offline build: no socket in the binary. Same functions, no network: the page never opens. */
 static int g_web = -1;
 static void web_before(void);
 static void web_after(void);
@@ -38,9 +38,9 @@ static int web_open(void) {
   g_web = s; return 1;
 }
 static void web_close(void) { if (g_web >= 0) { close(g_web); g_web = -1; } }
-/* IP do console na rede local (UDP "conectado" nao manda nada; so escolhe a interface) */
+/* console IP on the local network (a "connected" UDP socket sends nothing; it only picks the interface) */
 static int web_ip(char *out, size_t n) {
-  if (!g_network) return 0;   /* (0012) sem pagina: os avisos nao mostram o endereco */
+  if (!g_network) return 0;   /* (0012) no page: the notifications do not show the address */
   int s = socket(AF_INET, SOCK_DGRAM, 0); if (s < 0) return 0;
   struct sockaddr_in a; memset(&a, 0, sizeof a); a.sin_family = AF_INET; a.sin_port = htons(53); a.sin_addr.s_addr = inet_addr("1.1.1.1");
   int ok = 0;
@@ -63,7 +63,7 @@ static size_t w_js(char *o, size_t n, const char *t) {   /* texto JSON entre asp
   }
   o[L++] = '"'; o[L] = 0; return L;
 }
-/* estado da pagina 'page' com o item 'sel' marcado: as linhas do painel do jogo + o item de cada linha */
+/* state of page 'page' with item 'sel' marked: the rows of the in-game panel + the item of each row */
 static size_t web_state(char *o, size_t n, int page, int sel) {
   int gp = g_page, gs = g_sel, od = g_ov_dirty, hw = g_hwarn; char h1[64], h2[64]; memcpy(h1, g_h1, 64); memcpy(h2, g_h2, 64);
   static uint8_t ui_keep[MH_UI_BYTES]; memcpy(ui_keep, g_ui, sizeof g_ui);
@@ -85,8 +85,8 @@ static size_t web_state(char *o, size_t n, int page, int sel) {
   g_page = gp; g_sel = gs; g_ov_dirty = od; g_hwarn = hw; memcpy(g_h1, h1, 64); memcpy(g_h2, h2, 64); memcpy(g_ui, ui_keep, sizeof g_ui);
   return L;
 }
-/* valor numerico de 'key' na query (ex.: "p=" em "?p=1&s=3"). So olha a linha do pedido, nunca os cabecalhos, e so aceita a
- * chave no inicio da query ou depois de '&' (senao "s=" casaria dentro de outra chave). */
+/* numeric value of 'key' in the query (e.g. "p=" in "?p=1&s=3"). Only looks at the request line, never the headers, and only accepts the
+ * key at the start of the query or after '&' (otherwise "s=" would match inside another key). */
 static int w_arg(const char *q, const char *key) {
   size_t kl = strlen(key);
   for (const char *p = strchr(q, '?'); p && *p && *p != ' ' && *p != '\r' && *p != '\n'; p++)
@@ -99,7 +99,7 @@ static char w_argc(const char *q, const char *key) {   /* primeira letra do valo
     if ((*p == '?' || *p == '&') && !strncmp(p + 1, key, kl)) return p[1 + kl];
   return 0;
 }
-/* valor de um cabecalho (sem diferenciar maiusculas no nome), copiado para out; 0 se nao tem */
+/* value of a header (case-insensitive name), copied to out; 0 if absent */
 static int w_header(const char *req, const char *name, char *out, size_t n) {
   size_t nl = strlen(name);
   for (const char *l = strstr(req, "\r\n"); l && l[2]; l = strstr(l + 2, "\r\n")) {
@@ -112,8 +112,8 @@ static int w_header(const char *req, const char *name, char *out, size_t n) {
   }
   return 0;
 }
-/* Host so pode ser um IP (com ou sem :porta). Um site na internet que aponta o proprio nome para o IP do PS5
- * (DNS rebinding) chega com o nome dele no Host e e recusado. */
+/* Host may only be an IP (with or without :port). A site on the internet that points its own name at the PS5's IP
+ * (DNS rebinding) arrives with its name in Host and is refused. */
 static int w_host_ok(const char *req) {
   char h[80]; if (!w_header(req, "Host", h, sizeof h) || !h[0]) return 0;
   for (const char *p = h; *p; p++) if (!((*p >= '0' && *p <= '9') || *p == '.' || *p == ':')) return 0;
@@ -155,7 +155,7 @@ static const char WEB_HTML[] =
 "function sel(i){S=i;load()}load();setInterval(load,1500)</script></body></html>";
 
 static void web_serve(int s) {
-  /* o laco do injetor espera aqui: no maximo ~300 ms no total, mesmo se o cliente mandar um byte de cada vez */
+  /* the injector loop waits here: at most ~300 ms in total, even if the client sends one byte at a time */
   static char req[4096]; size_t n = 0; struct timeval tv = {0, 100000}; setsockopt(s, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
   struct timespec t0, t1; clock_gettime(CLOCK_MONOTONIC, &t0);
   while (n < sizeof req - 1) { ssize_t r = recv(s, req + n, sizeof req - 1 - n, 0); if (r <= 0) break; n += (size_t)r; req[n] = 0; if (strstr(req, "\r\n\r\n")) break;
@@ -168,8 +168,8 @@ static void web_serve(int s) {
     web_before();
     int p = w_arg(req, "p=") == 1 ? 1 : 0, sl = w_arg(req, "s="); if (sl < 0 || sl >= (p ? NADV : NMAIN)) sl = 0;
     if (req[0] == 'P') {
-      /* so a nossa pagina manda X-LPZ: outro site no navegador do celular nao consegue (o navegador pede permissao antes,
-       * e nunca respondemos que sim), entao nao muda opcoes nem dispara o "Report a problem" escondido */
+      /* only our page sends X-LPZ: another site in the phone's browser cannot (the browser asks for permission first,
+       * and we never say yes), so it cannot change options */
       char xh[8]; if (!w_header(req, "X-LPZ", xh, sizeof xh)) {
         w_send(s, W_403, sizeof W_403 - 1); close(s); return; }
       char kc = w_argc(req, "k=");
@@ -180,17 +180,17 @@ static void web_serve(int s) {
         web_after(); }
     }
     bl = web_state(body, sizeof body, p, sl);
-  } else { w_send(s, W_404, sizeof W_404 - 1);   /* antes: 66 fixo, 2 bytes alem da string (ela tem 64) */ close(s); return; }
+  } else { w_send(s, W_404, sizeof W_404 - 1);   /* before: fixed 66, 2 bytes past the string (it has 64) */ close(s); return; }
   char hd[200]; int hl = snprintf(hd, sizeof hd, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nCache-Control: no-store\r\nContent-Length: %zu\r\nConnection: close\r\n\r\n", ct, bl);
   w_send(s, hd, (size_t)hl); w_send(s, body, bl); close(s);
 }
-/* atende o que estiver esperando; espera ate 'ms' por uma conexao */
+/* answers what is waiting; waits up to 'ms' for a connection */
 static void web_poll(int ms) {
   if (g_web < 0) return;
   fd_set r; FD_ZERO(&r); FD_SET(g_web, &r); struct timeval tv = {ms / 1000, (ms % 1000) * 1000};
   int n = select(g_web + 1, &r, NULL, NULL, &tv);
   if (n > 0) { int c = accept(g_web, NULL, NULL); if (c >= 0) { web_serve(c); return; } }
-  /* (0043) depois do repouso a porta fica sempre "pronta" e o accept falha: fecha (quem chama reabre) e espera */
+  /* (0043) after rest mode the port is always "ready" and accept fails: close (the caller reopens) and wait */
   if (n != 0) { web_close(); usleep(ms * 1000); }
 }
 #endif   /* LPZ_OFFLINE */

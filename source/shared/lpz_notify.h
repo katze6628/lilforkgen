@@ -1,4 +1,4 @@
-/* (0043) no 10.20 o toast JSON devolve 0 e nao aparece: abaixo do 11.00 (ou se falhar) manda tambem o pedido do kernel */
+/* (0043) on 10.20 the JSON toast returns 0 and does not show: below 11.00 (or if it fails) also sends the kernel request */
 #pragma once
 int sceNotificationSend(int userId, bool isLogged, const char *payload);
 typedef struct { char useless1[45]; char message[3075]; } lpz_notify_req_t;

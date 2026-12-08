@@ -1,8 +1,8 @@
-/* LPZ Lossless Builder: o psbc (compilador SPIR-V -> codigo da GPU do PS5) exposto para a pagina web (WebAssembly).
- * Mesma regra de tabela do lpz_psbc_test.c / do injetor ("LPZ/psbc"): bindings em ordem, cada um na posicao atual:
- *   U/B (buffer) 16 bytes; I (imagem de escrita) 32; T (imagem de leitura) e P (sampler) como "imagem+sampler" de 48.
- * types: os tipos dos bindings separados por virgula (6 = uniform, 0 = sampler, 2 = imagem lida, 3 = imagem escrita, outro = buffer).
- * Devolve o tamanho do codigo (> 0) ou um numero negativo; meta[0..2] = rsrc1, rsrc2, bytes de LDS. */
+/* LFG Builder: psbc (SPIR-V -> PS5 GPU code compiler) exposed to the web page (WebAssembly).
+ * Same table rule as lpz_psbc_test.c / the injector ("LPZ/psbc"): bindings in order, each at the current position:
+ *   U/B (buffer) 16 bytes; I (write image) 32; T (read image) and P (sampler) as a 48-byte "image+sampler".
+ * types: the binding types separated by commas (6 = uniform, 0 = sampler, 2 = read image, 3 = write image, other = buffer).
+ * Returns the code size (> 0) or a negative number; meta[0..2] = rsrc1, rsrc2, LDS bytes. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,7 +14,7 @@ EMSCRIPTEN_KEEPALIVE
 int lpz_compile(const unsigned char *spv, int nspv, const char *types, unsigned char *out, int outcap, unsigned *meta) {
   if (!g_init) { psbc_init(); g_init = 1; }
   static PsbcCompileOptions o; memset(&o, 0, sizeof o);
-  o.target = PSBC_TARGET_PS5; o.stage = PSBC_STAGE_COMPUTE; o.entrypoint = "main"; o.optimise = true; o.address32_hi = 0x1234;   /* marcador: o injetor troca pelo endereco alto real */
+  o.target = PSBC_TARGET_PS5; o.stage = PSBC_STAGE_COMPUTE; o.entrypoint = "main"; o.optimise = true; o.address32_hi = 0x1234;   /* marker: the injector replaces it with the real high address */
   unsigned at = 0, b = 0; const char *s = types;
   while (*s) {
     int t = atoi(s); PsbcDescriptorBinding *d = &o.descriptor_bindings[o.descriptor_binding_count++];

@@ -1,14 +1,14 @@
-/* (0071, so em build de teste: -DLPZ_REST_TRACE) rastro do modo de repouso. Uma thread do launcher le, a cada 20 ms, os
- * valores crus das flags SceSystemStateMgrInfo/Status, o estado do jogo e a lista de payloads vivos. Grava uma linha em
- * /data/lfg/repouso_trace.txt so quando algo muda (fflush sem fsync; no maximo 256 KiB). Serve para ver em que momento o
- * aviso chega no FW 13.60 em relacao ao SIGSTOP do jogo, e qual payload some (crasha) no repouso ou ao acordar. */
+/* (0071, test builds only: -DLPZ_REST_TRACE) rest mode trace. A launcher thread reads, every 20 ms, the
+ * raw values of the SceSystemStateMgrInfo/Status flags, the game state and the list of live payloads. Writes a line to
+ * /data/lfg/repouso_trace.txt only when something changes (fflush without fsync; at most 256 KiB). Used to see when the
+ * notice arrives on FW 13.60 relative to the game's SIGSTOP, and which payload disappears (crashes) in rest mode or on wake-up. */
 #ifndef LPZ_REST_TRACE_H
 #define LPZ_REST_TRACE_H
 #ifdef LPZ_REST_TRACE
 #include <pthread.h>
 #include <time.h>
 static pid_t g_rt_gpid = -1;
-static int rt_game_stat(void) {   /* a cada 20 ms, so o processo do jogo */
+static int rt_game_stat(void) {   /* every 20 ms, only the game process */
   if (g_rt_gpid <= 0) return -1;
   static union { struct kinfo_proc ki; char raw[4096]; } u; size_t sz = sizeof u;
   int mib[4] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, g_rt_gpid};
@@ -24,7 +24,7 @@ static void rt_procs(char *out, size_t n, int *game_stat) {
     if (!strcmp(k->ki_comm, "eboot.bin")) {
       app_info_t ai; memset(&ai, 0, sizeof ai);
       if (!sceKernelGetAppInfo(k->ki_pid, &ai) && strstr(ai.title_id, "38500")) { *game_stat = k->ki_stat; g_rt_gpid = k->ki_pid; continue; } }
-    /* payloads: filhos do elfldr/init que nao sao do sistema */
+    /* payloads: children of elfldr/init that are not system processes */
     int pl = strstr(k->ki_comm, ".elf") || !strcmp(k->ki_comm, "payload.elf");
     if (!pl || !strncmp(k->ki_comm, "Sce", 3) || strstr(k->ki_comm, "orbis_") || strstr(k->ki_comm, "AgcCompositor") ||
         strstr(k->ki_comm, "fs_cleaner") || strstr(k->ki_comm, "webrtc")) continue;
@@ -41,7 +41,7 @@ static void *rt_thread(void *arg) {
     uint64_t v[2] = {0, 0}; int rc[2] = {-1, -1};
     for (int i = 0; i < 2; i++) if (g_pw_open & (1 << i)) rc[i] = sceKernelPollEventFlag(g_pw_ef[i], UINT64_MAX, 2u, &v[i]);
     int gs = -1;
-    int procs_now = (tick++ % 25) == 0;   /* lista de processos a cada 0,5 s; as flags a cada 20 ms */
+    int procs_now = (tick++ % 25) == 0;   /* process list every 0.5 s; the flags every 20 ms */
     if (procs_now) rt_procs(cp, sizeof cp, &gs); else gs = rt_game_stat();
     int ch = v[0] != lv[0] || v[1] != lv[1] || rc[0] != lrc[0] || rc[1] != lrc[1] || gs != lgs || (procs_now && strcmp(cp, lp));
     if (ch) {

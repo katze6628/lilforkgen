@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Kuri - LPZ (derivative of LPZ Framegen by Lilpez, GPL-3.0-or-later)
-/* [unified] Guarda de coexistencia con VI-Patch. VI-Patch tiene prioridad en todo.
- * Lee /data/vi-patch/vipatch.txt (formato "Nombre =1") y decide sin depender del orden de carga:
- *  - vi_hard_conflict(): una opcion de VI-Patch activada pisa nuestra zona de codigo -> NO inyectar (no tocamos nada).
- *  - vi_on("Nombre"): para ceder un parche propio cuando VI-Patch ya se encarga (clima, vignette, resolucion).
- * Sin archivo (VI-Patch no instalado / primera ejecucion): vi_on() = 0, no se cede nada y no hay conflicto "hard" (todas son opcionales, def=0). */
+/* [unified] Coexistence guard with VI-Patch. VI-Patch has priority in everything.
+ * Reads /data/vi-patch/vipatch.txt (format "Name =1") and decides without depending on the load order:
+ *  - vi_hard_conflict(): an enabled VI-Patch option overwrites our code area -> do NOT inject (touch nothing).
+ *  - vi_on("Name"): to give way with one of our own patches when VI-Patch already handles it (resolution).
+ * Without the file (VI-Patch not installed / first run): vi_on() = 0, nothing is given way and there is no "hard" conflict (all are optional, def=0). */
 #pragma once
 #include <stdio.h>
 #include <string.h>
@@ -34,7 +34,7 @@ static int vi_on(const char *name) {
   for (unsigned i = 0; i < VI_NGRPS; i++) if (!strcasecmp(name, VI_GRPS[i].name)) return g_vi_state[i];
   return 0;
 }
-/* nombre de la primera opcion activada que choca con nuestro codigo, o NULL */
+/* name of the first enabled option that clashes with our code, or NULL */
 static const char *vi_hard_conflict(void) {
   vi_cfg_load(); if (!g_vi_present) return NULL;
   for (unsigned i = 0; i < VI_NGRPS; i++) if (VI_GRPS[i].hard && g_vi_state[i]) return VI_GRPS[i].name;

@@ -1,10 +1,10 @@
-/* (06/12) resolucao que o PS5 manda para a TV, para o "Output resolution: Auto".
- * sceVideoOutGetResolutionStatus diz sempre 3840x2160 (HARDWARE_FINDINGS 2026-10-10), mas o log do sistema (kern.msgbuf,
- * lido sem consumir) tem as linhas do ShellUI e do AvControl a cada troca de modo / abertura de jogo:
+/* (06/12) resolution the PS5 sends to the TV, for "Output resolution: Auto".
+ * sceVideoOutGetResolutionStatus always says 3840x2160 (HARDWARE_FINDINGS 2026-10-10), but the system log (kern.msgbuf,
+ * read without consuming) has ShellUI and AvControl lines on every mode change / game launch:
  *   "VideoOutStatus : res=(1920,1080) freq=59.94006"      (ShellUI)
  *   "port:HDMI 1080P_5994 ..." / "1440P_11988" / "3840_2160P_5994"   (AvControl)
- * Vale a ultima linha do buffer. O buffer e circular (128 KiB): a ultima resposta achada fica em /data/lfg/tv_res.txt
- * para quando a linha ja tiver saido dele. Retorna a altura (2160, 1440, 1080, 720) ou 0 = nao sei. */
+ * The last line in the buffer counts. The buffer is circular (128 KiB): the last answer found is kept in /data/lfg/tv_res.txt
+ * for when the line has already left it. Returns the height (2160, 1440, 1080, 720) or 0 = unknown. */
 #pragma once
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +24,7 @@ static int tv_res_parse_line(const char *l) {
   }
   return 0;
 }
-/* src: 1 = log do sistema agora, 2 = guardado de antes, 0 = nada */
+/* src: 1 = system log now, 2 = saved from before, 0 = nothing */
 static int tv_res_detect(int *src) {
   int res = 0; if (src) *src = 0;
   size_t n = 0;
@@ -42,5 +42,5 @@ static int tv_res_detect(int *src) {
   if (res && src) *src = 2;
   return res;
 }
-/* Auto: a saida do LPZ para a resolucao da TV (720p fica com a menor que o LPZ tem, 1080p) */
+/* Auto: the output for the TV resolution (720p gets the smallest one available, 1080p) */
 static int tv_res_to_saida(int res) { return res == 1440 ? 1440 : (res == 1080 || res == 720) ? 1080 : 0; }

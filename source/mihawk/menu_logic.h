@@ -1,7 +1,7 @@
-/* Menoli - menu de configuracao da frame gen (logica no injetor; desenho no menu.comp).
- * O injetor le o controle (gancho no scePadReadState do jogo), cuida das combinacoes de 3 botoes,
- * monta o texto do menu em mh_state.ui e grava as escolhas em /data/lfg/config.txt.
- * Incluido em main.c (usa kernel_proc_copyin/out, MH_STATE_ADDR e a struct mh_state). */
+/* Frame gen settings menu (logic in the injector; drawing in menu.comp).
+ * The injector reads the controller (hook on the game's scePadReadState), handles the 3-button combinations,
+ * builds the menu text in mh_state.ui and writes the choices to /data/lfg/config.txt.
+ * Included in main.c (uses kernel_proc_copyin/out, MH_STATE_ADDR and struct mh_state). */
 #pragma once
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,7 +33,7 @@ static const struct combo COMBOS[] = {
   {BT_L1 | BT_R1 | BT_SQUARE, "L1+R1+Square"},
   {BT_L1 | BT_R1 | BT_TOUCH, "L1+R1+Touchpad"},
   {BT_L1 | BT_R1 | BT_OPTIONS, "L1+R1+Options"},
-  {BT_L3 | BT_R3 | BT_RIGHT, "L3+R3+Right"},   /* (v1.2.1) sem L1+R1: nao briga com atalhos de cheats que usam L1+R1 */
+  {BT_L3 | BT_R3 | BT_RIGHT, "L3+R3+Right"},   /* (v1.2.1) without L1+R1: does not clash with cheat shortcuts that use L1+R1 */
   {BT_L3 | BT_R3 | BT_LEFT, "L3+R3+Left"},
 };
 #define NCOMBOS ((int)(sizeof COMBOS / sizeof COMBOS[0]))
@@ -45,25 +45,25 @@ static const int RES_VAL[] = {50, 55, 60, 65, 67};
 #define NRES 5
 
 struct settings {
-  int fg, modo, res, sharp, fila, fps, c_menu, c_fg, fluxo, preset, gfx, fx, blur;   /* fx: chaves do Guard (1 legenda, 2 borda, 4 textos, 16 zona do carro sem conferencia, 32 sem conferencia geral) */   /* res, sharp, c_menu, c_fg, fluxo: indices; gfx: 0 Performance, 1 Native */
+  int fg, modo, res, sharp, fila, fps, c_menu, c_fg, fluxo, preset, gfx, fx, blur;   /* fx: Guard switches (1 subtitle, 2 edge, 4 text, 16 car zone without check, 32 no check at all) */   /* res, sharp, c_menu, c_fg, fluxo: indices; gfx: 0 Performance, 1 Native */
 };
 #ifdef LPZ_STABLE
-/* (fork) perfil estavel: fila 3 ("Smoother") = ritmo mais regular, um pouco mais de atraso. O resto igual ao padrao. */
+/* (fork) stable profile: queue 3 ("Smoother") = steadier pacing, a little more delay. The rest as the default. */
 static struct settings g_set = {1, 7, 2, 4, 3, 0, 0, 1, 0, 1, 0, 49, 0};
 #else
 static struct settings g_set = {1, 7, 2, 4, 2, 0, 0, 1, 0, 1, 0, 49, 0};
-#endif   /* (30/11) padrao: MihawkGen, preset Performance (gerador + personagem + legenda), fila 2, sem FPS na tela */
+#endif   /* (30/11) defaults: preset Performance (generator + character + subtitle), queue 2, no FPS on screen */
 static const int FLUXO_PCT[] = {50, 65, 75};
 static const char *const MODO_CFG[] = {"mihawk", "lossless", "qualidade", "vetores", "captura", "hibrido", "guard", "mihawkguard"};
 static const char *const MODO_NAME[] = {"MihawkGen (no Guard)", "Lossless", "Lossless Quality", "Game vectors", "Capture (test)", "Lossless + vectors", "Lossless + Guard", "MihawkGen + Guard"};
-/* ordem no menu (Qualidade e Captura so pelo config) */
+/* order in the menu (Quality and Capture only through the config) */
 static const int MODO_CICLO[] = {6, 7, 1, 0};
 #define NCICLO 4
-#define NMODO 4   /* o 5o (captura) so pelo config */
+#define NMODO 4   /* the 5th (capture) only through the config */
 #define NFLUXO 3
-/* PRESETS: o que a maioria precisa escolher. Mudar algo nas avancadas vira "Personalizado". */
+/* PRESETS: what most people need to choose. */
 struct preset { const char *name, *d1, *d2; int fx, blur; };
-/* O preset so escolhe as correcoes de imagem (chaves do Guard, fx) e o motion blur; o gerador e escolhido a parte. */
+/* The preset only picks the image fixes (Guard switches, fx) and the motion blur; the generator is picked separately. */
 static const struct preset PRESETS[] = {
   {"Balanced",    "Best image: all image fixes.",          "Heavier. Needs SDR.",             23, 0},   /* (06/12) sem motion blur */
   {"Performance", "Lightest: character + subtitle fix.",      "Recommended for most players.",   49, 0},
@@ -73,54 +73,53 @@ static const struct preset PRESETS[] = {
 #define PRESET_CUSTOM 2
 #define PRESET_PADRAO 1   /* Performance */
 #ifdef NO_LSFG
-static int g_has_lsfg = 0;   /* versao de distribuicao: Lossless so com o pacote do jogador (/data/lfg/lossless.pack) */
+static int g_has_lsfg = 0;   /* distribution build: Lossless only with the player's pack (/data/lfg/lossless.pack) */
 #else
-static int g_has_lsfg = 1;   /* Lossless disponivel (shaders do Lossless.dll do jogador) */
+static int g_has_lsfg = 1;   /* Lossless available (shaders from the player's Lossless.dll) */
 #endif
 static void preset_apply(int i) { if (i != PRESET_CUSTOM) { g_set.fx = PRESETS[i].fx; g_set.blur = PRESETS[i].blur; } g_set.preset = i; }
-/* O Lossless pode ser escolhido? Hoje: a build traz os shaders do Lossless. (E aqui que entra a conferencia do
- * Lossless.dll do proprio jogador quando o carregamento pelo DLL existir.) */
-static char g_pack_msg[96] = "built in";   /* resultado da carga do pacote (vai para o log) */
+/* Can Lossless be chosen? Yes when the player's pack is loaded. */
+static char g_pack_msg[96] = "built in";   /* result of loading the pack (goes to the log) */
 static int lossless_ready(void) { return g_has_lsfg; }
-static int preset_guess(void) {   /* config antigo, sem preset: acha o que bate */
+static int preset_guess(void) {   /* old config without a preset: find the one that matches */
   for (int i = 0; i < PRESET_CUSTOM; i++) if (PRESETS[i].fx == g_set.fx) return i;
   return PRESET_CUSTOM;
 }
-static int g_res_boot = 2;                             /* resolucao com que o jogo abriu */
-static int g_vg_stage = 2;   /* vetores do jogo: 1 = so medir/projetar/preencher (gerado = copia do atual), 2 = completo */
-static int g_vg_hold = 0;    /* vetores do jogo: frame gen segurada ate achar as texturas definitivas */
-static int g_ib = 0;  /* desligado: no PS5 o INDIRECT_BUFFER vindo da lista do jogo travou a abertura */                                   /* lista por INDIRECT_BUFFER (lista_ib=0 desliga) */
-static int g_hdr_opt = 1, g_hdr_boot = 1;   /* "hdr=1": frame gen tambem com o jogo em HDR (experimental; o boot3 le ao abrir o jogo) */
+static int g_res_boot = 2;                             /* resolution the game opened with */
+static int g_vg_stage = 2;   /* game vectors: 1 = only measure/project/fill (generated = copy of the current one), 2 = full */
+static int g_vg_hold = 0;    /* game vectors: frame gen held until the final textures are found */
+static int g_ib = 0;  /* off: on the PS5 the INDIRECT_BUFFER from the game's list froze the launch */                                   /* lista por INDIRECT_BUFFER (lista_ib=0 desliga) */
+static int g_hdr_opt = 1, g_hdr_boot = 1;   /* "hdr=1": frame gen with the game in HDR too (experimental; boot3 reads it when the game opens) */
 static int g_hdr_guard = 1, g_network =
 #ifdef LPZ_OFFLINE
-  0;   /* (fork) tudo local: sem pagina web, sem report, sem consulta de versao */
+  0;   /* (fork) everything local: no web page, no report, no version check */
 #else
   1;
 #endif
-/* (0012) g_network: 0 = sem pagina e sem report */
-static int g_hdr_guard_dummy_0004;   /* em HDR fica o gerador puro (30/11: a textura de vetores do jogo chega com LIXO em HDR; "hdr_guard=1" so para teste); "no_vignette=0": vignette do jogo (o boot3 le) */
-static int g_hdr_now = 0;                   /* o jogo esta em HDR nesta sessao (o injetor preenche) */
-/* (0041) em HDR o jogo entrega os mesmos vetores/profundidade do SDR (2304x1296, achados depois da 2a busca); a "textura com lixo"
- * de 30/11 era a 2304x1312 da abertura. Presets, Image fixes e motion blur valem em HDR como em SDR. /data/lfg/hdr_sem_vetores
- * (lido ao vivo) volta ao modo antigo: so Performance, Guard sem vetores, sem blur */
+/* (0012) g_network: 0 = no page and no report */
+static int g_hdr_guard_dummy_0004;   /* in HDR the plain generator stays (30/11: the game's vector texture arrives with GARBAGE in HDR; "hdr_guard=1" only for testing) */
+static int g_hdr_now = 0;                   /* the game is in HDR this session (the injector fills it in) */
+/* (0041) in HDR the game delivers the same vectors/depth as in SDR (2304x1296, found after the 2nd search); the "garbage texture"
+ * of 30/11 was the 2304x1312 one at launch. /data/lfg/hdr_sem_vetores
+ * (read live) goes back to the old mode: only Performance, Guard without vectors, no blur */
 static int g_hdr_novec = 0;
 #define HDR_LIM (g_hdr_now && g_hdr_novec)
-static int g_modo_saved = 0, g_fluxo_saved = 0;        /* modo/fluxo gravados: so depois de 10 s rodando sem problema */
-/* (1440p nativo, do thegl0w) o boot3 le estas chaves na abertura do jogo; o injetor so as mantem no arquivo, segue a escala
- * e mostra o item "Native 1440p" (desligado por padrao). saida=1440 liga a swapchain 2560x1440; nativo (padrao 1 com
- * saida=1440) tambem troca a tabela de modos de video (o jogo ve uma tela 1440p); res_1440: escala da cena em 1440p
- * (nativo: % de 2560x1440, 50..100; sem nativo: % do 4K, 50..66). -1 = nao estava no arquivo */
-static int g_tv_res;   /* (06/12) Auto: a resolucao da TV que o boot3 achou (/data/lfg/tv_res.txt), so para mostrar */
-static int g_saida = 1440, g_saida_boot = -1,   /* (LILFORKgen) so 1440p ou 1080p, padrao 1440p */   /* (0068) sem a chave = 4K: o Auto deixava o mapa e o celular errados nas telas 1080p (issue #98) */
+static int g_modo_saved = 0, g_fluxo_saved = 0;        /* saved mode/flow: only after 10 s running without problems */
+/* (native 1440p, from thegl0w) boot3 reads these keys when the game opens; the injector only keeps them in the file, follows the scale
+ * and shows the output item. saida=1440 turns on the 2560x1440 swapchain; nativo (default 1 with
+ * saida=1440) also swaps the video mode table (the game sees a 1440p screen); res_1440: scene scale at 1440p
+ * (native: % of 2560x1440, 50..100; without native: % of 4K, 50..66). -1 = was not in the file */
+static int g_tv_res;   /* (06/12) Auto: the TV resolution boot3 found (/data/lfg/tv_res.txt), only for display */
+static int g_saida = 1440, g_saida_boot = -1,   /* (LILFORKgen) so 1440p ou 1080p, padrao 1440p */   /* (0068) without the key = 4K: Auto left the map and phone wrong on 1080p screens (issue #98) */
        g_nativo = -1, g_res1440 = -1, g_res1080 = -1, g_saida_cb = -1, g_ui1440 = -1;   /* (1080p) saida=1080, res_1080 */
-static int g_out_res;   /* (1440p/1080p) 1440 ou 1080: saida menor que 4K nesta sessao (0 = 4K). Antes g_out1440: (1440p) saida 2560x1440 nesta sessao: o motion blur fica desligado (rastros e chuviscos no carro, captura 06/12) */
-static int g_native;       /* o injetor achou o 1440p nativo ligado nesta sessao (tabela de modos em 2560x1440) */
-static int g_rb_hold;      /* 1440p: tabelas/listas sendo refeitas ou refazer falhou: frame gen em pausa ate um completo */
-/* (06/12) a escala do TAA2U vale sobre o tamanho dos buffers de tela do jogo (a funcao de tamanho maximo, 0x62eade0, multiplica por ele). Medido no console: SDR nativo 1080p, 50% = alvos de 960x540 (buffers 1920x1080); HDR, onde os buffers sao sempre 4K, 90% = 3456x1944 (o HDR estourava o pool de memoria de video). Por isso o HDR nao usa o nativo (ver apply_saida); no nativo (so SDR) a conta e sobre a saida. */
-static int res_native_of(int pct) { int p = pct * 3 / 2; return p > 100 ? 100 : p; }   /* o mesmo tamanho de render de pct% do 4K */
-/* escala que o boot3 usou: nativo = res_1440 do config, senao a Render resolution da abertura x 1.5; sem nativo = 67 (2/3 do jogo) */
+static int g_out_res;   /* (1440p/1080p) 1440 or 1080: output smaller than 4K this session (0 = 4K). Formerly g_out1440 */
+static int g_native;       /* the injector found native 1440p on this session (mode table at 2560x1440) */
+static int g_rb_hold;      /* 1440p: tables/lists being rebuilt or the rebuild failed: frame gen paused until a complete one */
+/* (06/12) the TAA2U scale applies to the size of the game's display buffers (the max size function, 0x62eade0, multiplies by it). Measured on a console: SDR native 1080p, 50% = 960x540 targets (1920x1080 buffers); HDR, where the buffers are always 4K, 90% = 3456x1944 (HDR overflowed the video memory pool). That is why HDR does not use native (see apply_saida); with native (SDR only) the calculation is on the output. */
+static int res_native_of(int pct) { int p = pct * 3 / 2; return p > 100 ? 100 : p; }   /* the same render size as pct% of 4K */
+/* scale boot3 used: native = res_1440 from the config, else the launch Render resolution x 1.5; without native = 67 (the game's 2/3) */
 __attribute__((unused)) static int res1440n_pct(void) { return g_res1440 >= 50 && g_res1440 <= 100 ? g_res1440 : res_native_of(RES_VAL[g_res_boot]); }
-/* (1080p) a mesma conta do boot3: res_1080 do config (50..100), senao Render resolution x 2 ate 100% (1920x1080) */
+/* (1080p) the same calculation as boot3: res_1080 from the config (50..100), else Render resolution x 2 up to 100% (1920x1080) */
 __attribute__((unused)) static int res1080n_pct(void) { int p = RES_VAL[g_res_boot] * 2; return g_res1080 >= 50 && g_res1080 <= 100 ? g_res1080 : p > 100 ? 100 : p; }
 __attribute__((unused)) static int res1440_pct(void) { return g_res1440 >= 50 && g_res1440 < 67 ? g_res1440 : 67; }
 
@@ -140,12 +139,12 @@ static void settings_load(void) {
       if (cfg_int(l, "frame_gen", &v)) g_set.fg = v != 0;
       if (!strncmp(l, "modo=", 5)) g_set.modo = !strncmp(l + 5, "mihawkguard", 11) ? 7 : !strncmp(l + 5, "guard", 5) ? 6 : !strncmp(l + 5, "hibrido", 7) ? 5 : !strncmp(l + 5, "captura", 7) ? 4 : !strncmp(l + 5, "vetores", 7) ? 3 : !strncmp(l + 5, "qualidade", 9) ? 2 : !strncmp(l + 5, "lossless", 8) ? 1 : 0;
       if (cfg_int(l, "fluxo", &v) && v >= 0 && v < NFLUXO) g_set.fluxo = v;
-      if (cfg_int(l, "res_pct", &v)) { if (v > 60) v = 60;   /* (v1.2.1) 65/67% da v1.1 crashavam o jogo */ int best = 0; for (int i = 0; i < NRES; i++) if (abs(RES_VAL[i] - v) < abs(RES_VAL[best] - v)) best = i; g_set.res = best; }
+      if (cfg_int(l, "res_pct", &v)) { if (v > 60) v = 60;   /* (v1.2.1) v1.1's 65/67% crashed the game */ int best = 0; for (int i = 0; i < NRES; i++) if (abs(RES_VAL[i] - v) < abs(RES_VAL[best] - v)) best = i; g_set.res = best; }
       if (cfg_int(l, "lista_ib", &v)) g_ib = v != 0;
       if (cfg_int(l, "hdr_mode", &v)) g_hdr_opt = 1;   /* (0036) sempre experimental: hdr_mode=0 antigo ignorado (e regravado 1) */
       if (cfg_int(l, "hdr_guard", &v)) g_hdr_guard = v != 0;
 #ifdef LPZ_OFFLINE
-      (void)0;   /* (fork) build offline: network fica 0, o config nao liga de volta */
+      (void)0;   /* (fork) offline build: network stays 0, the config does not turn it back on */
 #else
       if (cfg_int(l, "network", &v)) g_network = v != 0;
 #endif   /* (0012, ideia da danidomi) */
@@ -158,7 +157,7 @@ static void settings_load(void) {
       if (cfg_int(l, "guard_fx", &v) && v >= 0 && v < 64) g_set.fx = v;
       if (cfg_int(l, "motion_blur", &v) && v >= 0 && v < 4) { g_set.blur = v; have_blur = 1; }
       if (cfg_int(l, "preset_v3", &v) && v >= 0 && v < NPRESET) { g_set.preset = v; have_preset = 1; }   /* (a chave antiga "preset" tinha outra numeracao: ignorada) */
-      if (cfg_int(l, "saida", &v)) g_saida = v == 1080 ? 1080 : 1440;   /* (LILFORKgen) 4K (0) e Auto (-1) antigos viram 1440p */   /* (1440p/1080p) -1 = Auto; sem a chave = 4K (0068) */
+      if (cfg_int(l, "saida", &v)) g_saida = v == 1080 ? 1080 : 1440;   /* (LILFORKgen) 4K (0) e Auto (-1) antigos viram 1440p */   /* (1440p/1080p) -1 = Auto; without the key = 4K (0068) */
       if (cfg_int(l, "res_1080", &v)) g_res1080 = v;
       if (cfg_int(l, "nativo", &v)) g_nativo = v != 0;
       if (cfg_int(l, "res_1440", &v)) g_res1440 = v;
@@ -168,8 +167,8 @@ static void settings_load(void) {
     fclose(c);
   }
   g_set.modo = 6;   /* (LILFORKgen) so Lossless + Guard */
-  if (g_set.modo == 0) g_set.modo = 7;   /* (v1.2.1) "MihawkGen sem Guard" nao e mais oferecido: quem ficou preso nele (protecao da v1.2) volta ao padrao */
-  /* (LILFORKgen) sem Lossless a frame gen nao roda: o modo nao volta para o MihawkGen */
+  if (g_set.modo == 0) g_set.modo = 7;   /* (v1.2.1) "MihawkGen without Guard" is no longer offered: whoever was stuck on it (v1.2 protection) goes back to the default */
+  /* (LILFORKgen) without Lossless the frame gen does not run: the mode does not go back to MihawkGen */
 #ifdef NO_LSFG
   g_set.modo = 6;
 #endif
@@ -181,13 +180,13 @@ static void settings_load(void) {
   if (g_set.c_fg == g_set.c_menu) g_set.c_fg = (g_set.c_menu + 1) % NCOMBOS;
 }
 static void settings_save(void) {
-  /* (0061) crash do console logo depois de fechar o menu deixou o config.txt cheio de zeros (gravado mas nao no disco):
-   * grava num .tmp, forca para o disco e so entao troca (rename e atomico) */
+  /* (0061) a console crash right after closing the menu left config.txt full of zeros (written but not on disk):
+   * write to a .tmp, force it to disk and only then swap (rename is atomic) */
   FILE *c = fopen(CFG_PATH ".tmp", "w");
   if (c) {
     fprintf(c, "frame_gen=%d\npreset_v3=%d\nguard_fx=%d\nmotion_blur=%d\nmodo=%s\nres_pct=%d\nnitidez=%d\nfila_max=%d\nfps_na_tela=%d\natalho_menu=%d\natalho_fg=%d\nfluxo=%d\nlista_ib=%d\nvg_etapa=%d\nhdr_mode=%d\nhdr_guard=%d\nnetwork=%d\n",
             g_set.fg, g_set.preset, g_set.fx, g_set.blur, MODO_CFG[g_modo_saved], RES_VAL[g_set.res], g_set.sharp, g_set.fila, g_set.fps, g_set.c_menu, g_set.c_fg, g_fluxo_saved, g_ib, g_vg_stage, g_hdr_opt, g_hdr_guard, g_network);
-    /* (1440p) o arquivo e reescrito inteiro: as chaves do 1440p voltam como estavam (saida so se ligada) */
+    /* (1440p) the file is rewritten whole: the 1440p keys come back as they were (saida only if on) */
     fprintf(c, "saida=%d\n", g_saida);   /* (06/12) sempre: -1 Auto, 0 4K, 1440, 1080 */
     if (g_nativo >= 0) fprintf(c, "nativo=%d\n", g_nativo);
     if (g_res1440 >= 0) fprintf(c, "res_1440=%d\n", g_res1440);
@@ -199,7 +198,7 @@ static void settings_save(void) {
   }
 }
 
-/* ---- texto do menu (UTF-8 no codigo, Latin-1 na tela) */
+/* ---- menu text (UTF-8 in the code, Latin-1 on screen) */
 static uint8_t g_ui[MH_UI_BYTES];
 static void ui_line(int row, int style, const char *utf8) {
   uint8_t *t = g_ui + 64 + row * MH_UI_COLS; int c = 0;
@@ -212,7 +211,7 @@ static void ui_line(int row, int style, const char *utf8) {
   }
   g_ui[64 + MH_UI_ROWS * MH_UI_COLS + row] = (uint8_t)style;
 }
-/* item: rotulo a esquerda, valor a direita; o selecionado ganha setas < valor > */
+/* item: label on the left, value on the right; the selected one gets arrows < value > */
 static void ui_item(int row, int sel, const char *label, const char *value) {
   char l[128]; int n = snprintf(l, sizeof l, "   %s", label);
   int vis = 0; for (const char *p = l; *p; p++) if ((*p & 0xc0) != 0x80) vis++;
@@ -226,16 +225,16 @@ static void ui_action(int row, int sel, const char *label) {
   char l[96]; snprintf(l, sizeof l, "   %s", label); ui_line(row, sel ? 2 : 0, l);
 }
 
-/* duas paginas: 0 = principal, 1 = mais ajustes. Cada item tem 2 linhas de explicacao no rodape (linhas 12 e 13). */
-enum { IT_FG, IT_GEN, IT_PRESET, IT_ADV, IT_CLOSE, NMAIN };   /* (0025) Report e (0026) Motion blur foram para More settings */
-/* (0026) More settings: primeiro o que o Custom usa, depois o resto */
+/* two pages: 0 = main, 1 = more settings. Each item has 2 lines of help in the footer (lines 12 and 13). */
+enum { IT_FG, IT_GEN, IT_PRESET, IT_ADV, IT_CLOSE, NMAIN };   /* (0025) Report and (0026) Motion blur moved to More settings (both removed in LILFORKgen) */
+/* (0026) More settings */
 enum { AV_SHARP, AV_RES, AV_NAT, AV_FILA, AV_FPS, AV_CMENU, AV_BACK, NADV };   /* (LILFORKgen) frame gen settings only (lighter graphics always on; no weather/vignette patch) */   /* (1440p) AV_NAT: Native 1440p */
 static const char *gen_name(void) { return lossless_ready() ? "Lossless" : "Lossless (missing)"; }   /* (LILFORKgen) o unico gerador */
-/* no menu: so 50% (com aviso de glitches) e 60% */
+/* in the menu: only 50% (with a glitch warning) and 60% */
 static const char *BLUR_NAME[] = {"Off", "Low", "Medium", "High"};
 #define FX_PERF 49u   /* legenda + zona + sem conferencia geral */
-#define FX_FULL 23u   /* (0026) Image fixes "Full" = as do Balanced */
-#define FXWORD() (g_hdr_now && (g_hdr_novec || !g_hdr_guard) ? (g_hdr_guard ? (0x40000000u | FX_PERF) : 0x80000000u) : ((uint32_t)g_set.fx))   /* (06/12, usuario) motion blur removido: bits 8-9 sempre 0 */   /* HDR: so Performance, sem vetores, sem blur; hdr_guard=0: gerador puro */
+#define FX_FULL 23u   /* (0026) Image fixes "Full" = the Balanced ones */
+#define FXWORD() (g_hdr_now && (g_hdr_novec || !g_hdr_guard) ? (g_hdr_guard ? (0x40000000u | FX_PERF) : 0x80000000u) : ((uint32_t)g_set.fx))   /* (06/12, usuario) motion blur removido: bits 8-9 sempre 0 */   /* HDR: only Performance, no vectors, no blur; hdr_guard=0: plain generator */
 static int g_menu_open, g_sel, g_page;
 static int g_ovmenu, g_ov_ready, g_ov_dirty;   /* menu bonito (modos com Guard): ativo / imagem enviada / redesenhar */
 static char g_h1[64], g_h2[64]; static int g_hwarn;   /* explicacao do item selecionado (2 linhas) */
@@ -245,9 +244,9 @@ static char g_msg[64];
 static void ui_build(void) {
   memset(g_ui, 0, sizeof g_ui);
   *(uint32_t *)g_ui = g_menu_open ? 1u : 0u;
-  ((uint32_t *)g_ui)[3] = (uint32_t)g_hdr_now;   /* HDR: o painel do menu sai com o brilho reduzido */
-  ((uint32_t *)g_ui)[2] = (g_ov_ready && g_menu_open) ? 1u : 0u;   /* menu bonito: a imagem do painel ja esta na GPU */
-  ((uint32_t *)g_ui)[12] = FXWORD();   /* chaves do Guard + motion blur (os shaders leem a palavra 12) */
+  ((uint32_t *)g_ui)[3] = (uint32_t)g_hdr_now;   /* HDR: the menu panel comes out with reduced brightness */
+  ((uint32_t *)g_ui)[2] = (g_ov_ready && g_menu_open) ? 1u : 0u;   /* panel menu: the panel image is already on the GPU */
+  ((uint32_t *)g_ui)[12] = FXWORD();   /* Guard switches + motion blur (the shaders read word 12) */
   g_ov_dirty = 1;
   char v[64]; const char *h1 = "", *h2 = "";
   ui_line(0, 5, g_page ? "  LILFORKgen  >  More settings" : "  LILFORKgen");
@@ -295,7 +294,7 @@ static void ui_build(void) {
   ui_line(15, 4, g_msg[0] ? g_msg : "");
 }
 
-/* ---- menu bonito: a vista (linhas do painel) a partir do estado do menu */
+/* ---- panel menu: the view (panel rows) from the menu state */
 #ifndef LPZ_VERSION
 #define LPZ_VERSION "v1.2.1"
 #endif
@@ -315,7 +314,7 @@ static void menu_view(struct md_view *v) {
     ROW(MD_HEADER, 0, 0, 0, 0, 0, 0, "60 FPS keeps running behind this menu", LPZ_VERSION);
     ROW(MD_TOGGLE, g_sel == IT_FG, (uint8_t)g_set.fg, 0, 0, 0, 0, "Frame generation", 0);
     ROW(MD_VALUE, g_sel == IT_GEN, 0, 0, 0, (uint8_t)!lossless_ready(), 0, "Generator", gen_name());   /* cinza: Lossless indisponivel */
-    if (HDR_LIM) {   /* HDR: so o Performance existe (as outras correcoes e o blur precisam dos vetores do jogo) */
+    if (HDR_LIM) {   /* HDR: only Performance exists (the other fixes and the blur need the game vectors) */
       ROW(MD_PRESET, g_sel == IT_PRESET, 0, 1, 0, 0, 0, "Performance", 0);
       ROW(MD_DESC, 0, 0, 0, 0, 0, 0, "HDR mode: character + subtitle fix.", 0);
       ROW(MD_DESC, 0, 0, 0, 0, 0, 0, "The only preset in LILFORKgen.", 0);
@@ -338,10 +337,10 @@ static void menu_view(struct md_view *v) {
     snprintf(val[0], sizeof val[0], "%d%%", RES_VAL[g_set.res]);
     if (g_native && g_out_res == 1080) { int nr = RES_VAL[g_set.res] * 2; if (nr > 100) nr = 100; if (g_res1080 >= 50 && g_res1080 <= 100) nr = g_res1080;   /* (1080p) */
       snprintf(val[0], sizeof val[0], "%dx%d", 1920 * nr / 100, 1080 * nr / 100); }
-    else if (g_native) { int nr = g_res1440 >= 50 && g_res1440 <= 100 ? g_res1440 : res_native_of(RES_VAL[g_set.res]);   /* (928b7ba) nativo: o tamanho de render */
+    else if (g_native) { int nr = g_res1440 >= 50 && g_res1440 <= 100 ? g_res1440 : res_native_of(RES_VAL[g_set.res]);   /* (928b7ba) native: the render size */
       snprintf(val[0], sizeof val[0], "%dx%d", 2560 * nr / 100, 1440 * nr / 100); }
     ROW(MD_VALUE, g_sel == AV_RES, 0, 2, (int8_t)(RES_VAL[g_set.res] > 50 ? 1 : 0), 0, (uint8_t)(g_set.res != g_res_boot || RES_VAL[g_set.res] <= 50), "Render resolution", val[0]);
-    /* (1440p/1080p) Output resolution: 4K (padrao), 1440p, 1080p; vale depois de reiniciar o jogo (laranja ate la) */
+    /* (1440p/1080p) Output resolution: 1440p or 1080p; applies after restarting the game (orange until then) */
     { const char *tv = g_tv_res == 1440 ? "Auto (1440p)" : g_tv_res == 1080 || g_tv_res == 720 ? "Auto (1080p)" : g_tv_res == 2160 ? "Auto (4K)" : "Auto";
       (void)tv; snprintf(val[2], sizeof val[2], "%s%s", g_saida == 1080 ? "1080p" : "1440p", g_saida != g_saida_boot ? " (restart)" : ""); }
     ROW(MD_VALUE, g_sel == AV_NAT, 0, 0, 0, 0, (uint8_t)(g_saida != g_saida_boot), "Output resolution", val[2]);
@@ -357,9 +356,9 @@ static void menu_view(struct md_view *v) {
   v->n = n;
 }
 
-/* aplica no jogo o que vale na hora */
+/* applies to the game what takes effect right away */
 static void apply_live(pid_t pid) {
-  /* menu aberto: frame gen em pausa (o quadro anterior nao e mexido -> o menu nao pisca); volta ao fechar */
+  /* menu open: frame gen paused (the previous frame is not touched -> the menu does not flicker); back on close */
   int32_t fg = g_set.fg && !g_vg_hold && !g_rb_hold; uint32_t c1 = COMBOS[g_set.c_menu].mask, c2 = COMBOS[g_set.c_fg].mask;
   kernel_proc_copyin(pid, &fg, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, fg_on), 4);
   kernel_proc_copyin(pid, &c1, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, mask_c1), 4);
@@ -368,7 +367,7 @@ static void apply_live(pid_t pid) {
   kernel_proc_copyin(pid, &fila, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, fila_max), 4);
   float sc = SHARP_VAL[g_set.sharp] < 0 ? 0.0f : exp2f(-SHARP_VAL[g_set.sharp]);
   kernel_proc_copyin(pid, &sc, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, rc_scale), 4);
-  uint32_t fxw = FXWORD();   /* chaves do Guard: valem desde o comeco, mesmo sem abrir o menu */
+  uint32_t fxw = FXWORD();   /* Guard switches: apply from the start, even without opening the menu */
   kernel_proc_copyin(pid, &fxw, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, ui) + 48, 4);
   uint32_t mo = (uint32_t)g_menu_open;
   kernel_proc_copyin(pid, &mo, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, menu_open), 4);
@@ -378,7 +377,7 @@ static void ui_push(pid_t pid) {
   kernel_proc_copyin(pid, g_ui, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, ui), sizeof g_ui);
 }
 
-/* muda o item 'sel' da pagina 'page' (botao: BT_RIGHT, BT_LEFT ou BT_CROSS). Usado pelo controle e pela pagina web. */
+/* changes item 'sel' on page 'page' (button: BT_RIGHT, BT_LEFT or BT_CROSS). Used by the controller and the web page. */
 static void menu_change(int page, int sel, uint32_t pressed) {
   int d = (pressed & BT_RIGHT) ? 1 : (pressed & BT_LEFT) ? -1 : (pressed & BT_CROSS) ? 1 : 0;
   if (!d) return;
@@ -400,10 +399,10 @@ static void menu_change(int page, int sel, uint32_t pressed) {
   case AV_SHARP: g_set.sharp = (g_set.sharp + NSHARP + d) % NSHARP; break;
   case AV_FILA: g_set.fila = g_set.fila == 2 ? 3 : 2; break;
   case AV_FPS: g_set.fps = !g_set.fps; break;
-  case AV_NAT: { (void)d; g_saida = g_saida == 1080 ? 1440 : 1080; if (g_saida == 1440) g_nativo = 1; }   /* (LILFORKgen) so 1440p <-> 1080p */   /* (1440p) liga com a tabela de modos (nativo); 1080p e sempre nativo */
+  case AV_NAT: { (void)d; g_saida = g_saida == 1080 ? 1440 : 1080; if (g_saida == 1440) g_nativo = 1; }   /* (LILFORKgen) so 1440p <-> 1080p */   /* (1440p) turns on with the mode table (native); 1080p is always native */
     if (g_saida != g_saida_boot) snprintf(g_msg, sizeof g_msg, "  Output resolution applies after game restart"); break;
   case AV_CMENU: g_set.c_menu = (g_set.c_menu + NCOMBOS + d) % NCOMBOS;
-    /* (v1.2.1) o atalho de liga/desliga acompanha a familia do atalho do menu: com L3+R3 no menu, nenhum dos dois usa L1+R1 */
+    /* (v1.2.1) the on/off shortcut follows the menu shortcut's family: with L3+R3 for the menu, neither uses L1+R1 */
     if (COMBOS[g_set.c_menu].mask & BT_L3) g_set.c_fg = (COMBOS[g_set.c_menu].mask & BT_RIGHT) ? 8 : 7;
     else if (COMBOS[g_set.c_fg].mask & BT_L3 || g_set.c_fg == g_set.c_menu) g_set.c_fg = g_set.c_menu == 1 ? 0 : 1;
     break;
@@ -411,16 +410,16 @@ static void menu_change(int page, int sel, uint32_t pressed) {
   }
 }
 
-/* ---- maquina do controle: chamada a cada ~10 ms com os botoes crus (antes da mascara) */
+/* ---- controller state machine: called every ~10 ms with the raw buttons (before the mask) */
 static uint32_t g_prev_b;
 static uint64_t g_hold_menu_ms, g_hold_fg_ms, g_repeat_ms;
 static int g_combo_fired;
 static void notify(const char *);
-static uint32_t g_taps;   /* (0020) botoes vistos pelo gancho do controle desde a ultima leitura (toque rapido) */
+static uint32_t g_taps;   /* (0020) buttons seen by the controller hook since the last read (quick tap) */
 static void menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
   uint32_t cm = COMBOS[g_set.c_menu].mask, cf = COMBOS[g_set.c_fg].mask;
-  uint32_t cm2 = (cm & BT_L1) ? (BT_L3 | BT_R3 | BT_RIGHT) : 0;   /* (v1.2.1) segundo atalho do menu, sem L1+R1 */
-  static int seen; if (!seen && b && log) { seen = 1; fprintf(log, "controller: buttons arriving (%#x)\n", b); }   /* diagnostico: menu que nao abre */
+  uint32_t cm2 = (cm & BT_L1) ? (BT_L3 | BT_R3 | BT_RIGHT) : 0;   /* (v1.2.1) second menu shortcut, without L1+R1 */
+  static int seen; if (!seen && b && log) { seen = 1; fprintf(log, "controller: buttons arriving (%#x)\n", b); }   /* diagnostics: menu that does not open */
   uint32_t pressed = (b | g_taps) & ~g_prev_b;
   int changed = 0, live = 0;
   /* combinacoes: segurar 400 ms */
@@ -439,8 +438,8 @@ static void menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
     changed = live = 1;
     notify(g_set.fg ? "LILFORKgen: 60 FPS ON" : "LILFORKgen: 60 FPS OFF (30 FPS)");
     if (log) fprintf(log, "shortcut: frame gen %d\n", g_set.fg);
-  } else if (g_menu_open && !(b & (BT_L1 | BT_R1 | BT_L3 | BT_R3))) {   /* (com os botoes do atalho apertados, nao navega) */
-    /* navegacao (com repeticao ao segurar cima/baixo) */
+  } else if (g_menu_open && !(b & (BT_L1 | BT_R1 | BT_L3 | BT_R3))) {   /* (with the shortcut buttons pressed, no navigation) */
+    /* navigation (with repeat when holding up/down) */
     uint32_t nav = pressed;
     if (b & (BT_UP | BT_DOWN)) {
       if (pressed & (BT_UP | BT_DOWN)) g_repeat_ms = now_ms + 350;
@@ -451,7 +450,7 @@ static void menu_tick(pid_t pid, uint32_t b, uint64_t now_ms, FILE *log) {
     if (nav & BT_DOWN) { do g_sel = (g_sel + 1) % nit; while (item_hidden(g_page, g_sel)); changed = 1; }
     int d = (pressed & BT_RIGHT) ? 1 : (pressed & BT_LEFT) ? -1 : (pressed & BT_CROSS) ? 1 : 0;
     if (d) { changed = live = 1; menu_change(g_page, g_sel, pressed); }
-    if (pressed & BT_CIRCLE) {                         /* O: na pagina avancada volta; na principal salva e fecha */
+    if (pressed & BT_CIRCLE) {                         /* O: on the advanced page goes back; on the main page saves and closes */
       if (g_page) { g_page = 0; g_sel = IT_ADV; changed = 1; }
       else { g_menu_open = 0; settings_save(); changed = live = 1; }
     }

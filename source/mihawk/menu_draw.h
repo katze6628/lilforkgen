@@ -1,13 +1,13 @@
-/* LPZ Framegen - menu v1.2: desenha o painel inteiro (formas + texto Inter) numa imagem RGBA8 pre-multiplicada.
- * O shader do menu so mistura essa imagem por cima do quadro. O mesmo codigo roda no PC (bench/menu) para a previa.
- * Coordenadas em pixels de uma saida 4K. Puro C, sem dependencias. */
+/* Menu v1.2: draws the whole panel (shapes + Inter text) into a premultiplied RGBA8 image.
+ * The menu shader only blends this image over the frame. The same code runs on a PC for the preview.
+ * Coordinates in pixels of a 4K output. Plain C, no dependencies. */
 #pragma once
 #include <stdint.h>
 #include <string.h>
 #include <math.h>
 #include "menu_font.h"
 
-#define MD_MARGIN 60            /* borda transparente em volta do painel (sombra) */
+#define MD_MARGIN 60            /* transparent border around the panel (shadow) */
 #define MD_PW 1080              /* largura do painel */
 #define MD_OW (MD_PW + 2 * MD_MARGIN)
 #define MD_OH_MAX 1464          /* altura maxima da imagem */
@@ -15,9 +15,9 @@
 
 enum { MD_HEADER, MD_TOGGLE, MD_VALUE, MD_ACTION, MD_LINK, MD_SECTION, MD_PRESET, MD_DESC, MD_HELP, MD_FOOTER, MD_GAP };
 struct md_row {
-  uint8_t kind, sel, on;          /* sel: o cursor esta aqui; on: chave ligada */
-  int8_t bar_n, bar_k;            /* barra de segmentos (resolucao, nitidez): n segmentos, k aceso; n = 0: sem barra */
-  uint8_t dim_value, warn;        /* valor em cinza (atalhos); valor em laranja ("restart") */
+  uint8_t kind, sel, on;          /* sel: the cursor is here; on: switch on */
+  int8_t bar_n, bar_k;            /* segment bar (resolution, sharpness): n segments, k lit; n = 0: no bar */
+  uint8_t dim_value, warn;        /* value in grey (shortcuts); value in orange ("restart") */
   const char *label, *value;      /* HEADER: label = subtitulo, value = versao. PRESET: label = nome, bar_n/bar_k = pontos.
                                    * FOOTER: label = "Close"/"Back", value = texto a direita. GAP: bar_n = altura */
 };
@@ -26,7 +26,7 @@ struct md_view { int n; struct md_row r[24]; };
 /* ---------- pixels (pre-multiplicado, empacotado R | G<<8 | B<<16 | A<<24) ---------- */
 static uint32_t *g_md_buf; static int g_md_w, g_md_h;
 static int g_md_compact;   /* (0025) */
-static inline void md_px(int x, int y, float r, float g, float b, float a) {   /* "over" com cor nao pre-multiplicada */
+static inline void md_px(int x, int y, float r, float g, float b, float a) {   /* "over" with a non-premultiplied colour */
   if ((unsigned)x >= (unsigned)g_md_w || (unsigned)y >= (unsigned)g_md_h || a <= 0.0f) return;
   if (a > 1.0f) a = 1.0f;
   uint32_t *p = &g_md_buf[y * g_md_w + x], d = *p;
@@ -36,7 +36,7 @@ static inline void md_px(int x, int y, float r, float g, float b, float a) {   /
   *p = (uint32_t)(dr * 255.0f + 0.5f) | (uint32_t)(dg * 255.0f + 0.5f) << 8 | (uint32_t)(db * 255.0f + 0.5f) << 16 | (uint32_t)(da * 255.0f + 0.5f) << 24;
 }
 static inline float md_clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
-/* distancia ate um retangulo arredondado (negativa dentro) */
+/* distance to a rounded rectangle (negative inside) */
 static float md_sd_rrect(float px, float py, float x0, float y0, float x1, float y1, float rad) {
   float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f, hx = (x1 - x0) * 0.5f - rad, hy = (y1 - y0) * 0.5f - rad;
   float qx = fabsf(px - cx) - hx, qy = fabsf(py - cy) - hy;
@@ -91,7 +91,7 @@ static int md_text(const struct mf_font *f, int x, int y, const char *s, int ali
   }
   return w;
 }
-/* linha de base para um texto centrado verticalmente em yc */
+/* baseline for a text vertically centred on yc */
 static int md_base(const struct mf_font *f, int yc) { return yc + (f->ascent - f->descent) / 2 - f->descent / 6; }
 
 /* ---------- cores ---------- */
@@ -116,7 +116,7 @@ static void md_focus(float x0, float y0, float x1, float y1, float rad) { md_rre
 static void md_chevron(float x, float yc, int dir, float r, float g, float b, float a) {   /* dir: +1 ">" , -1 "<" */
   md_line(x - 7 * dir, yc - 15, x + 7 * dir, yc, 6, r, g, b, a); md_line(x + 7 * dir, yc, x - 7 * dir, yc + 15, 6, r, g, b, a);
 }
-static void md_key(int x, int y, int cross) {   /* botao do controle: X ou circulo, dentro de um circulo */
+static void md_key(int x, int y, int cross) {   /* controller button: X or circle, inside a circle */
   md_rrect_stroke(x, y, x + 52, y + 52, 26, 4, 0.82f, 0.84f, 0.87f, 1);
   if (cross) { md_line(x + 18, y + 18, x + 34, y + 34, 5, C_WHITE, 1); md_line(x + 34, y + 18, x + 18, y + 34, 5, C_WHITE, 1); }
   else md_rrect_stroke(x + 15, y + 15, x + 37, y + 37, 11, 4, C_WHITE, 1);
@@ -127,24 +127,24 @@ static void md_segs(int right, int yc, int n, int k, int w) {
     if (i <= k) md_rrect(sx, yc - 7, sx + w, yc + 7, 7, C_ACC, 1); else md_rrect(sx, yc - 7, sx + w, yc + 7, 7, C_OFF, 1);
   }
 }
-/* altura de cada tipo de linha */
+/* height of each row type */
 static int md_row_h(const struct md_row *r) {
   switch (r->kind) {
     case MD_HEADER: return r->on ? 130 : 230;   /* (0026) on = cabecalho baixo (paginas internas) */ case MD_SECTION: return 64; case MD_PRESET: return 200; case MD_DESC: return 48;
     case MD_HELP: return 64; case MD_FOOTER: return 110; case MD_GAP: return r->bar_n; default: return g_md_compact > 1 ? 72 : g_md_compact ? 80 : 100;
   }
 }
-/* desenha a vista inteira; devolve a altura usada da imagem (painel + margens) */
+/* draws the whole view; returns the image height used (panel + margins) */
 static int md_render(uint32_t *buf, int w, int h, const struct md_view *v) {
   g_md_buf = buf; g_md_w = w; g_md_h = h;
-  g_md_compact = 0;   /* (0025) pagina que nao cabe: linhas de opcao com 88 px */
+  g_md_compact = 0;   /* (0025) page that does not fit: option rows of 88 px */
   int ph = 0; for (int i = 0; i < v->n; i++) ph += md_row_h(&v->r[i]);
   if (ph + 70 > h - 2 * MD_MARGIN) { g_md_compact = 1; ph = 0; for (int i = 0; i < v->n; i++) ph += md_row_h(&v->r[i]); }
-  if (ph + 70 > h - 2 * MD_MARGIN) { g_md_compact = 2; ph = 0; for (int i = 0; i < v->n; i++) ph += md_row_h(&v->r[i]); }   /* (1440p) uma linha a mais em More settings: 72 px */
+  if (ph + 70 > h - 2 * MD_MARGIN) { g_md_compact = 2; ph = 0; for (int i = 0; i < v->n; i++) ph += md_row_h(&v->r[i]); }   /* (1440p) one more row in More settings: 72 px */
   ph += 70;                                                   /* folga embaixo */
   if (ph > h - 2 * MD_MARGIN) ph = h - 2 * MD_MARGIN;
   float X0 = MD_MARGIN, Y0 = MD_MARGIN, X1 = X0 + MD_PW, Y1 = Y0 + ph;
-  /* (0031) o fundo (sombra, painel, brilho, borda) so muda com a altura da pagina: desenha uma vez e copia */
+  /* (0031) the background (shadow, panel, glow, border) only changes with the page height: draw once and copy */
   static uint32_t base[MD_OW * MD_OH_MAX]; static int base_ph = -1;
   int cache = w == MD_OW && h == MD_OH_MAX;
   if (cache && base_ph == ph) memcpy(buf, base, sizeof base);
