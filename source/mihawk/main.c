@@ -445,6 +445,8 @@ static void menu_present(pid_t pid, FILE *f, struct mh_state *s, uint64_t now_ms
 }
 /* contador de FPS: mede no segundo que passou e le /data/lpz/config.txt (fps_na_tela=0|1) */
 static uint64_t g_lc, g_lg, g_lt;
+static uint64_t g_tr_bad;          /* (LILFORKgen) declarado aqui: o contador de FPS mostra os tropecos */
+static uint64_t g_tr_bad_seen;     /* tropecos ja mostrados no contador */
 static uint64_t g_min_ticks, g_min_on;   /* (0019) piso por quadro: valor e o que esta ligado no jogo */
 static void ov_update(pid_t pid, struct mh_state *s) {
   struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
@@ -453,7 +455,14 @@ static void ov_update(pid_t pid, struct mh_state *s) {
   if (g_lt && now > g_lt) {
     double dt = (now - g_lt) / 1e6;
     /* mesma ordem da struct: ov_on, ov_real10, ov_tela10 */
+#ifdef LPZ_STABLE
+    /* (LILFORKgen) numero pequeno = quadros atrasados desde a ultima leitura (~1 s): 0.0 = liso. O FPS do jogo e sempre 30,
+     * entao o lugar dele mostra o que importa para a estabilidade. trip_sample conta cada entrega que nao virou 2 trocas. */
+    uint64_t late = g_tr_bad - g_tr_bad_seen; g_tr_bad_seen = g_tr_bad; if (late > 99) late = 99;
+    uint32_t v[3] = {on, (uint32_t)(late * 10), (uint32_t)((s->calls - g_lc + s->gen_frames - g_lg) * 10.0 / dt + 0.5)};
+#else
     uint32_t v[3] = {on, (uint32_t)((s->calls - g_lc) * 10.0 / dt + 0.5), (uint32_t)((s->calls - g_lc + s->gen_frames - g_lg) * 10.0 / dt + 0.5)};
+#endif
     kernel_proc_copyin(pid, v, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, ov_on), sizeof v);
   }
   /* (0019) piso so enquanto a frame gen gera quadros (carregamento, pausa e frame gen desligada ficam de fora) */
@@ -494,7 +503,7 @@ static void pace_report(FILE *f, struct mh_state *s) {
 }
 /* contador continuo de tropecos: entrega do jogo que nao virou exatamente 2 trocas na tela (com a frame gen ligada,
  * cada quadro do jogo = gerado + real; 3 + 1 = um quadro 50 ms e o seguinte 16,7 ms). Relatorio a cada 30 s. */
-static uint32_t g_tr_last; static uint64_t g_tr_n, g_tr_bad;
+static uint32_t g_tr_last; static uint64_t g_tr_n;   /* g_tr_bad: la em cima */
 /* detalhe de cada tropeco (para achar a causa): ate 40 linhas por relatorio de 30 s, em /data/lpz/tropecos.txt
  *   jogo_ms  = intervalo entre esta entrega do jogo e a anterior (33,3 = normal; maior = o proprio jogo atrasou)
  *   antes_ms = o intervalo da entrega anterior;  trocas = trocas na tela entre as duas (2 = certo)

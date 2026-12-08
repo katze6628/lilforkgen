@@ -25,6 +25,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 **Stability**
 - **Runs once** (`-DLPZ_RUN_ONCE`, on by default in `build.sh`): LILFORKgen handles one game session and then exits when you close the game. Nothing keeps running in the background. Load it again before you start the game the next time (or restart the PS5 with autoload on).
 - **Stable profile** (`-DLPZ_STABLE`, on by default in `build.sh`): *Input lag* starts on *Smoother* (frame queue of 3) for more even frame pacing, at the cost of a little more input delay.
+- **Stutter meter:** with *FPS counter* on, the large number is still the frame rate on screen; the small number below now shows **late frames in the last second** (0.0 = perfectly smooth) instead of the game's own frame rate, which is always 30. Each game frame that did not turn into exactly two screen refreshes counts as late.
 - **Fixes:** a memory leak and a possible endless loop in the game detection; uploads to the GPU stop at once when the game closes instead of waiting 2 seconds; the launcher no longer waits 10 seconds for a network address when the network is off.
 
 **Privacy and security**
@@ -124,7 +125,7 @@ Changing the generator applies when the menu closes (a notification shows while 
 | Render resolution | **60%** (recommended) or **50%**. 50% is unstable and shows visual glitches. Applies the next time the game starts. |
 | Output resolution | **1440p** (default) or **1080p**. LILFORKgen has no 4K output: a smaller output means less work per frame for the generator. Old settings with 4K or Auto become 1440p. At 1440p the game renders at 2304x1296; at 1080p, at 1920x1080. Applies the next time the game starts. |
 | Input lag | *Lower lag* (default, frame queue of 2) or *Smoother* (3: steadier pacing, a little more delay). |
-| FPS counter | Shows the frame rate in the corner: the frame rate on screen in large type, the game's own below. |
+| FPS counter | Shows the frame rate on screen in large type and, below it, the late frames in the last second (0.0 = smooth). |
 | Lighter graphics | Lighter shadows and fog (on by default). Applies the next time the game starts. |
 | Vignette | The game's dark screen edges (off by default). Applies the next time the game starts. |
 | Built-in weather fix | On by default. Turn it off to use VI-Patch's weather fix instead. Applies the next time the game starts. |
