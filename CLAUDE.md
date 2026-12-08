@@ -9,6 +9,6 @@ injected into PPSA38500 on a jailbroken base PS5. Goal: as light, stable, privat
 - Keep the vibe-coded / use at your own risk warning at the top of README.md.
 - Nothing is tested on a PS5. Run `./build.sh` (both `PROFILE=stable` and `PROFILE=upstream`) before pushing
   when the ps5-payload-sdk is available, and check the GitHub Actions run after pushing.
-- Scope: only 1440p and 1080p output, SDR only (no 4K, no HDR). Default build profile: `-DLPZ_OFFLINE -DLPZ_STABLE`.
+- Scope: Lossless + Guard is the only generator (MihawkGen removed), only 1440p and 1080p output, SDR only (no 4K, no HDR). Default build profile: `-DLPZ_OFFLINE -DLPZ_STABLE`.
 - Keep the `/data/lpz/` paths so existing settings keep working. The payload file is `lilforkgen.elf`.
 - GPL-3.0: keep all copyright notices and credits; LILFORKgen stays GPL-3.0-or-later.

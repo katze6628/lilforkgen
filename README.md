@@ -14,8 +14,12 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 
 *Kept up to date with every change. Last updated: 8 December 2026.*
 
+**Generator**
+- **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lpz/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
+- **After a crash** the next start uses the lightest preset (*Performance*) instead of switching generator.
+
 **Display**
-- **Only 1440p and 1080p output** (default 1440p). No 4K: a smaller output means less work per frame and steadier pacing. Old settings with 4K or Auto become 1440p.
+- **Only 1440p and 1080p output** (default 1440p). No 4K: a smaller output means less work per frame and steadier pacing. Old settings with 4K or Auto become 1440p. If the game still ends up at 4K (the 1440p/1080p patch could not be applied), frame generation does not start and the notification says so.
 - **No HDR.** In HDR the PS5 always outputs 4K, so frame generation does not start in HDR; the game keeps running at 30 FPS and a notification asks you to turn HDR off.
 
 **Stability**
@@ -29,15 +33,16 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **Smaller logs:** `LPZ_LOG.txt` rolls over at 512 KB (was 2 MB), with one previous log kept.
 - **Safer browser menu** (only in `PROFILE=upstream` builds): answers only requests addressed to the console's IP, takes setting changes only from its own page, and a slow client can no longer stall the frame generation loop.
 
+**Lighter**
+- **1.6 MB instead of 8.6 MB:** the MihawkGen weights were stored four times in the file; they are now removed completely.
+- **Unused files removed** (`ptwalk.c`).
+
 **Project**
 - **New name:** LILFORKgen. In-game notifications, the menu title and the browser menu say LILFORKgen; the payload file is now `lilforkgen.elf`. Settings and logs stay in `/data/lpz/`, so your existing settings keep working. **Switching from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager first, so only one of the two loads.
 - **Vibe-coded, untested on a PS5:** the startup notification ends with "Untested build, own risk".
 - **Build:** `build.sh` and a GitHub Actions build that compiles every push (compiling is not testing).
 - **Repository:** [github.com/katze6628/lilforkgen](https://github.com/katze6628/lilforkgen).
 - **Problem reports** go to the issues of this fork, not to Lilpez.
-
-**Planned**
-- A lightweight generator of its own that uses only the game's motion vectors and depth, with a fixed GPU cost per frame.
 
 ### For the steadiest 60 FPS
 
@@ -98,8 +103,8 @@ Frame generation keeps running while the menu is open.
 
 | Generator | |
 | --- | --- |
-| **MihawkGen** *(default)* | Built in. Works on every console. |
-| **Lossless** | Lighter on the GPU and the smoothest in fast motion. Only available after you install your `lossless.pack` (see below); until then it is shown in grey. |
+| ~~MihawkGen~~ | Removed in LILFORKgen. |
+| **Lossless** *(only generator)* | Lossless + Guard, from your own Lossless Scaling. Needs `lossless.pack` (see [Lossless](#lossless-required)); without it frame generation does not start. |
 
 | Preset | What it does |
 | --- | --- |
@@ -125,22 +130,20 @@ Changing the generator applies when the menu closes (a notification shows while 
 | Menu shortcut | Change the button combination. |
 | Report a problem | Not available in the offline build: nothing leaves the PS5. Open an issue with `/data/lpz/LPZ_LOG.txt` instead. |
 
-The *Report a problem* line shows **your ID** (6 letters and numbers). It is random, created once on your console, and not linked to your account.
+## Lossless (required)
 
-## Lossless generator (optional)
+LILFORKgen needs Lossless Scaling, a paid app by THS on Steam. **LILFORKgen does not include any of it.** You build a small file from your own copy that LILFORKgen loads on the PS5. Without it, LILFORKgen does nothing and the game stays at 30 FPS.
 
-Lossless Scaling is a paid app by THS. **LILFORKgen does not include any of it.** If you own it, you can build a small file from your own copy that LILFORKgen loads on the PS5:
-
-1. Open the **[LPZ Lossless Builder](https://lilpez.github.io/LPZ-Framegen/builder/)** in Chrome, Edge or Firefox, on Windows, macOS or Linux. Nothing to install. (Prefer to keep it offline? `LPZ-Lossless-Builder.zip` in the [latest release](https://github.com/Lilpez/LPZ-Framegen/releases/latest) has the same page: unzip it and open `index.html`.)
+1. Open the **[LPZ Lossless Builder](https://lilpez.github.io/LPZ-Framegen/builder/)** in Chrome, Edge or Firefox, on Windows, macOS or Linux. Nothing to install. (Prefer to keep it local? The same page is in the `builder/` folder of this repository: download it and open `builder/index.html`.) Use a builder from LPZ Framegen v1.3.4 or newer, so the pack has the 1440p and 1080p parts LILFORKgen needs.
 2. Update Lossless Scaling on Steam (**3.2.2 or newer** is needed), then find `Lossless.dll` in its folder, usually
    `C:\Program Files (x86)\Steam\steamapps\common\Lossless Scaling\Lossless.dll`
    (in Steam: right click Lossless Scaling > Manage > Browse local files).
 3. Drop `Lossless.dll` on the page. It extracts the shaders and compiles them for the PS5 GPU, **all inside your browser**: the file is not uploaded anywhere. It takes about 20 seconds.
 4. Click **Download lossless.pack**.
 5. With the game closed, copy it to the PS5 by FTP: **`/data/lpz/lossless.pack`**.
-6. Start the game, open the menu and switch **Generator** to **Lossless**.
+6. Load LILFORKgen and start the game. Lossless is used automatically.
 
-The pack is made for your copy and for this version of LILFORKgen. **Do not share it.** After updating LILFORKgen, if Lossless turns grey again, build the pack again with the builder from the same release. The page needs an internet connection the first time it opens (to load its Python runtime); your file still stays on your computer.
+The pack is made from your copy. **Do not share it:** it contains Lossless Scaling's shaders. If LILFORKgen says the pack is missing or has no part for your resolution, build it again. The page needs an internet connection the first time it opens (to load its Python runtime); your file still stays on your computer.
 
 ## HDR
 
@@ -151,7 +154,6 @@ The pack is made for your copy and for this version of LILFORKgen. **Do not shar
 - **The menu does not open** for some players (remapped controller buttons, some firmwares). Try **L3 + R3 + Right**. The offline build has no browser menu to fall back on.
 - **Other game patches:** since v1.3.2 LILFORKgen works together with VI-Patch and the translation patches. Patches that change resolution, FPS or motion blur can still conflict: turn those options off in the other patch (VI-Patch keeps its settings in `/data/vi-patch/vipatch.txt`, even when it is not running). If a VI-Patch option needs the same memory, LILFORKgen stays off and tells you which option to turn off.
 - **50% resolution** shows visual glitches.
-- **MihawkGen and the big map:** the map can look rough while it scrolls (its motion estimation misses there). Lossless handles it.
 - **Hair** can still look a little soft in motion; the game gives no motion vectors for it.
 - Firmware 9.60: generated frames may never reach the screen (not fixed yet).
 - **The 1440p and 1080p outputs still have display bugs from the original project:** the in-game phone screen fills only part of the phone, 3D prompts are out of place, and the map pointer is off center. These are not fixed yet.
@@ -173,7 +175,7 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lpz/` folder.
 
 `source/` has everything needed to rebuild the payloads and the builder (no Lossless Scaling code or data):
 
-- `source/mihawk`: the injector (`main.c`, menu, GPU command lists), the in-game blob, and the MihawkGen shaders and network.
+- `source/mihawk`: the injector (`main.c`, menu, GPU command lists) and the in-game blob. The MihawkGen pipeline code is still in the source but never runs, and its weights are removed (`weights.c` is a 16-byte placeholder).
 - `source/vg`: Guard, the block mask, the motion blur and the game-vector shaders (`*.comp`; compiled binaries in `vg/out`).
 - `source/lsfg`: builds the GPU sequence. MihawkGen: `LSFG_MIHAWK=1 LSFG_NAME=MG python mklsfg.py`. The Lossless pack: `LSFG_PSBC=1 LSFG_GUARD=1 LSFG_PACK=1` (what the builder runs).
 - `source/boot3`: prepares the game at launch (third display buffer and memory, resolution, graphics, close and weather fixes).
@@ -186,7 +188,7 @@ Shaders are compiled for gfx1030 with Mesa RADV. The payloads build with the [ps
 
 - **LPZ Framegen** by **Lilpez** ([github.com/Lilpez/LPZ-Framegen](https://github.com/Lilpez/LPZ-Framegen), GPL-3.0-or-later): LILFORKgen is a modified version of it. The injector, menu, Guard, game patches and almost everything else below come from that project and its contributors.
 
-- **MihawkGen** neural frame generation, by **Mihawk**: [github.com/mihawk-99/PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen) (GPL-3.0-or-later; see `third_party/MihawkGen-LICENSE.md`).
+- **MihawkGen** neural frame generation (removed from LILFORKgen; parts of its pipeline code remain in the source), by **Mihawk**: [github.com/mihawk-99/PS5_MihawkGen](https://github.com/mihawk-99/PS5_MihawkGen) (GPL-3.0-or-later; see `third_party/MihawkGen-LICENSE.md`).
 - **Sword** ([Swordpdf](https://github.com/Swordpdf)), author of [ps5-mvfg](https://github.com/Swordpdf/ps5-mvfg), for ideas shared between both projects.
 - **Darkatek7** and **danzig666**, for the HDR findings (display format, third buffer, testing notes) in the issues and pull requests of this repository.
 - Game patch locations (resolution scale, motion blur, shadows, volumetrics, vignette, close and weather fixes) as found by **[leomars32012-cyber](https://github.com/leomars32012-cyber)**. No code from that project is included.

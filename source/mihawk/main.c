@@ -716,6 +716,10 @@ static int lsfg_upload(pid_t pid, FILE *f, struct mh_state *s) {
 }
 static int pipe_upload(pid_t pid, FILE *f, struct mh_state *s) {
   g_vg_hold = 0;
+  if (s->pipe_kind != 8 || !g_has_lsfg) {   /* (LILFORKgen) so Lossless + Guard; os pesos do MihawkGen nem estao no binario */
+    fprintf(f, "modo %u recusado: LILFORKgen so roda Lossless + Guard (pacote %s)\n", s->pipe_kind, g_has_lsfg ? "ok" : "ausente");
+    return 0;
+  }
   if (!lp_out_ok(s->pipe_kind)) {   /* (1440p) swapchain 1440p: so o MihawkGen + Guard tem pipe para ela */
     fprintf(f, "modo %u sem pipe para a saida %ux%u: recusado\n", s->pipe_kind, g_out_w, g_out_h);
     notify("LILFORKgen: at 1440p only MihawkGen + Guard runs - pick it in the menu"); return 0;
@@ -766,7 +770,8 @@ static void guard_set(uint32_t kind) {
   FILE *gm = fopen(MODE_GUARD, "w"); if (gm) { fprintf(gm, "%u\n", kind); fclose(gm); }
   g_guard_on = 0; g_guard_t = -1;                        /* o laco principal arma a contagem */
 }
-static uint32_t want_kind(void) { if (!g_has_lsfg) return g_set.modo == 7 ? 9u : 0u;
+static uint32_t want_kind(void) { return 8u;   /* (LILFORKgen) so Lossless + Guard: o MihawkGen saiu */
+  if (!g_has_lsfg) return g_set.modo == 7 ? 9u : 0u;
   return g_set.modo == 7 ? 9u : g_set.modo == 6 ? 8u : g_set.modo == 5 ? 7u : g_set.modo == 4 ? 5u : g_set.modo == 3 ? 6u : g_set.modo == 2 ? 4u : g_set.modo == 1 ? 1u + (uint32_t)g_set.fluxo : 0u; }
 static uint64_t kind_size(uint32_t kind) { return kind ? LP_PIPES[kind - 1]->total : MP_OFF_TOTAL; }
 /* espaco que sobra na lista do jogo a cada quadro (os quadros pulados acontecem quando falta) */
@@ -1127,6 +1132,7 @@ static void enforce_needs(pid_t pid, FILE *f, uint64_t calls) {
 /* troca de modo com o jogo rodando: a rotina no jogo desmonta (libera a memoria), depois aloca o tamanho do outro modo */
 static int pipe_switch(pid_t pid, FILE *f, struct mh_state *s, uint32_t kind) {
 #define SETF(field, val) do { __typeof__(s->field) _v = (val); kernel_proc_copyin(pid, &_v, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, field), sizeof _v); } while (0)
+  if (kind != 8 || !g_has_lsfg) { fprintf(f, "troca de modo -> %u recusada: so Lossless + Guard\n", kind); return 0; }   /* (LILFORKgen) */
   fprintf(f, "troca de modo -> %s %d%%\n", kind ? "LSFG" : "MihawkGen", kind ? LP_PIPES[kind - 1]->flow_pct : 0);
   { uint32_t tr = 0; kernel_proc_copyout(pid, MH_STATE_ADDR + __builtin_offsetof(struct mh_state, disp_trip), &tr, 4);
     if (tr) { fprintf(f, "  recusada: a tela do jogo mudou, a frame gen so volta quando o jogo reabrir (0039)\n"); return 0; } }
@@ -1180,9 +1186,9 @@ int main(void) {
      * quase sempre o jogo so foi fechado (ou o console dormiu) antes dos 15 s: fica como esta. Antes ia para "MihawkGen sem Guard"
      * e ficava gravado para sempre (sem a correcao da personagem; visto em varios reports da v1.2). */
     g_guard_msg = bad;
-    if (bad != 9 && g_set.modo != 7) {
-      g_set.modo = 7; g_set.fluxo = 0; g_modo_saved = g_set.modo; g_fluxo_saved = 0; settings_save();
-      notify("LILFORKgen: Lossless stopped early last time - switched back to MihawkGen");
+    if (bad != 9) {   /* (LILFORKgen) sem MihawkGen para onde voltar: o Lossless fica, com o preset mais leve */
+      if (g_set.preset != PRESET_PADRAO) { preset_apply(PRESET_PADRAO); settings_save(); }
+      notify("LILFORKgen: stopped early last time - using the Performance preset (lightest)");
     }
   }
   fprintf(f, "pacote do Lossless (/data/lpz/lossless.pack): %s\n", g_pack_msg);
@@ -1217,7 +1223,7 @@ int main(void) {
         char why[96]; g_has_lsfg = lp_pack_load("/data/lpz/lossless.pack", why, sizeof why, (uint32_t)r); snprintf(g_pack_msg, sizeof g_pack_msg, "%s", why);
         fprintf(f, "pacote do Lossless para %dp: %s\n", r, g_pack_msg); }
       if (!lp_out_ok(want_kind())) {   /* (6cfa5c0, so a parte do modo) modo gravado sem pipe nessa saida: roda o MihawkGen + Guard */
-        fprintf(f, "modo %d sem pipe %dp: fica o MihawkGen + Guard nesta sessao\n", g_set.modo, r); g_set.modo = 7; }
+        fprintf(f, "modo %d sem pipe %dp: o lossless.pack nao tem esta saida\n", g_set.modo, r); g_has_lsfg = 0; }   /* (LILFORKgen) sem MihawkGen: recusa */
       uint32_t mt[2] = {0, 0};   /* boot3 nativo: a constante da tabela de modos de video {3840,2160} virou o tamanho da saida */
       g_native = !kernel_proc_copyout(pid, BASE + 0x9aaacc0, mt, 8) && mt[0] == ow && mt[1] == oh;
       fprintf(f, "tabela de modos de video: %ux%u (%s)\n", mt[0], mt[1], g_native ? "nativo: HUD e pos do tamanho da saida" : "tela 4K: HUD e pos em 4K");
@@ -1226,6 +1232,12 @@ int main(void) {
     } }
   /* (0060) pedido do usuario: o aviso "game detected" sai na abertura do jogo e o PS5 quase nunca mostra (tela de inicio);
    * ate o "60 FPS ON" nao havia nada. Este sai ~10 s depois, ja nas telas de carregamento */
+  /* (LILFORKgen) so Lossless: sem um lossless.pack valido para esta saida, nada e escrito no jogo (nem a alocacao) */
+  if (!g_has_lsfg) {
+    fprintf(f, "frame gen nao iniciada: sem lossless.pack valido para esta saida (%s)\n", g_pack_msg);
+    notify("LILFORKgen: 60 FPS needs lossless.pack from your own Lossless Scaling (see README). The game keeps running at 30 FPS");
+    fclose(f); return 0;
+  }
   notify("LILFORKgen: loading 60 FPS... it turns on when the game finishes loading");
   struct mh_state s; memset(&s, 0, sizeof s);
   s.fn_dmsize  = sym(pid, "libkernel.sprx", "sceKernelGetDirectMemorySize");
@@ -1366,7 +1378,12 @@ int main(void) {
   /* (LILFORKgen) sem HDR: em HDR o PS5 manda sempre 4K para a tela, e o LILFORKgen so suporta 1440p/1080p (estabilidade).
    * A frame gen nao monta: o mesmo caminho de qualquer outra recusa, o jogo segue a 30 FPS e o aviso diz o motivo. */
   if (g_hdr) { fprintf(f, "HDR: nao suportado no LILFORKgen (so SDR 1440p/1080p), frame gen nao monta\n"); g_why = " - HDR is not supported: turn HDR off in the PS5 settings and restart the game"; }
-  int ok = s.stage == 3 && g_stg && !g_hdr ? pipe_upload(pid, f, &s) : 0;
+  /* (LILFORKgen) so 1440p/1080p: se a saida ficou em 4K (o boot3 nao conseguiu aplicar 1440p/1080p), a frame gen nao monta */
+  if (!g_has_lsfg) { fprintf(f, "lossless.pack ausente ou sem esta saida: %s\n", g_pack_msg);
+    g_why = " - Lossless is needed: build lossless.pack from your own Lossless Scaling (see README) and copy it to /data/lpz/"; }
+  int out4k = !g_hdr && !lp_out_small();
+  if (out4k) { fprintf(f, "saida 4K (1440p/1080p nao aplicado): LILFORKgen nao roda em 4K, frame gen nao monta\n"); g_why = " - the game stayed at 4K output (1440p/1080p could not be applied, see LPZ_LOG.txt)"; }
+  int ok = s.stage == 3 && g_stg && !g_hdr && !out4k && g_has_lsfg ? pipe_upload(pid, f, &s) : 0;
   if (ok && MODE == 1) {
     uint32_t mark = 0;
     uint32_t prog = 0, lastprog = 0;
