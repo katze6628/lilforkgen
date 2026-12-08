@@ -2,7 +2,9 @@
 
 > [!WARNING]
 > **This fork is vibe-coded. Use it entirely at your own risk.**
-> The changes in LILFORKgen were written with an AI assistant (Claude) and are **not tested on a PS5 before being pushed**. They can freeze the game, crash or kernel-panic the console, corrupt saves or break your jailbreak setup. Back up your saves, test offline only, and do not use it if you are not prepared to recover your console yourself. There is **no warranty** of any kind (GPL-3.0, sections 15 and 16).
+> The changes in LILFORKgen were written with an AI assistant (Claude) and are **not tested on a PS5 before being pushed, see test status for tested versions **. They can freeze the game, crash or kernel-panic the console, corrupt saves or break your jailbreak setup. Back up your saves, test offline only, and do not use it if you are not prepared to recover your console yourself. There is **no warranty** of any kind (GPL-3.0, sections 15 and 16)
+> No official releases.
+LILFORKgen is experimental research code. Builds are available through GitHub Actions for technically experienced users. No pre-release or stable release is provided.
 
 **Light, stable 60 FPS frame generation for a PS5 game, running fully on the console.**
 
