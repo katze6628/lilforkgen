@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LILFORKgen Lossless Builder</title>
+<title>LFG Builder</title>
 <style>
   :root { --bg:#0c0f18; --panel:#141927; --line:#262d42; --txt:#e6e9f2; --dim:#8a94a8; --acc:#48a0ff; --ok:#40d678; --warn:#ffb24d; --bad:#ff7a6e; }
   * { box-sizing:border-box; }
@@ -29,15 +29,15 @@
 </head>
 <body>
 <main>
-  <h1><b>LILFORK</b>gen Lossless Builder</h1>
-  <p class="sub">Turns your own Lossless Scaling into a pack that LILFORKgen can load on the PS5, with the 1440p and 1080p parts LILFORKgen needs. Use this builder for LILFORKgen, not the LPZ Framegen one.</p>
+  <h1><b>LFG</b> Builder</h1>
+  <p class="sub">Turns your own Lossless Scaling into <code>lossless.pack</code> for LILFORKgen on the PS5. <b>Only 1440p and 1080p output are supported.</b> Use this builder for LILFORKgen, not the LPZ Framegen builder: its packs can lack the 1440p and 1080p parts.</p>
 
   <div class="card">
     <h2>Before you start</h2>
     <ol>
       <li>You need to own <b>Lossless Scaling</b> (Steam). Find <code>Lossless.dll</code> in its install folder:<br><code>Steam\steamapps\common\Lossless Scaling\Lossless.dll</code></li>
       <li>Everything runs in this browser tab. <b>Your file is not uploaded anywhere.</b></li>
-      <li>The result is one small file, <code>lossless.pack</code>, made only for your console. Do not share it. It works with every Output resolution (4K, 1440p and 1080p).</li>
+      <li>The result is one small file, <code>lossless.pack</code>, made only for your console. Do not share it. It contains the <b>1440p and 1080p</b> parts; LILFORKgen does not run at 4K.</li>
     </ol>
   </div>
 
@@ -61,11 +61,11 @@
     <ol>
       <li>With the game closed, send the file by FTP to <code>/data/lfg/lossless.pack</code>.</li>
       <li>Load LILFORKgen and start the game. Lossless is used automatically.</li>
-      <li>If LILFORKgen says the pack is missing or has no 1440p/1080p part, build it again with this builder. A good pack is about 400 KB.</li>
+      <li>If LILFORKgen says the pack is missing or has no 1440p/1080p part, build it again with this LFG Builder. A good pack is about 400 KB.</li>
     </ol>
   </div>
   <p class="small" id="ver"></p>
-  <p class="small">Part of LILFORKgen (GPL-3.0), based on the LPZ Lossless Builder from LPZ Framegen by Lilpez. Uses opengnm-psbc and Mesa (MIT) compiled to WebAssembly, and Pyodide (MPL-2.0). Lossless Scaling is a product of THS; nothing of it is included in this page.</p>
+  <p class="small">LFG Builder is part of LILFORKgen (GPL-3.0), based on the LPZ Lossless Builder from LPZ Framegen by Lilpez. Uses opengnm-psbc and Mesa (MIT) compiled to WebAssembly, and Pyodide (MPL-2.0). Lossless Scaling is a product of THS; nothing of it is included in this page.</p>
 </main>
 
 <script src="lpz_bundle.js"></script>
@@ -92,16 +92,16 @@ function errText(e) {
   return String(e);
 }
 async function boot() {
-  let step = "LPZ files";
+  let step = "LFG Builder files";
   try {
-    $("ver").textContent = "Builder for LPZ pack version " + LPZ_BUNDLE_ABI + "  ·  bundle " + LPZ_BUNDLE_ID;
+    $("ver").textContent = "LFG Builder · pack version " + LPZ_BUNDLE_ABI + " · 1440p + 1080p · bundle " + LPZ_BUNDLE_ID;
     step = "PS5 shader compiler";
     if (typeof LpzPsbc === "undefined") throw new Error("lpz_psbc.js did not load");
     psbc = await LpzPsbc();
     step = "Python runtime (from cdn.jsdelivr.net)";
     if (typeof loadPyodide === "undefined") throw new Error("pyodide.js did not load");
     py = await loadPyodide();
-    step = "LPZ files";
+    step = "LFG Builder files";
     py.unpackArchive(b64bytes(LPZ_BUNDLE_B64).buffer, "zip", { extractDir: "/lpz" });
     say("Ready. Choose your Lossless.dll.");
   } catch (e) {
@@ -187,9 +187,14 @@ for _out, _name, _extra in (('1440', 'LG1440', ''), ('1080', 'LG1080', ''), ('',
 `).toJs();
     if (res[0]) throw new Error("Could not build the pack (" + res[0] + ")");
     pack = py.FS.readFile("/lpz/lsfg/lsfg_pipe_lg50.pack");
+    // (LILFORKgen) LFG only runs 1440p and 1080p: refuse a pack without both parts (the 4K head only carries them)
+    const parts = new Set(), dv = new DataView(pack.buffer, pack.byteOffset, pack.byteLength), M = [76, 80, 90, 80, 65, 67, 75, 49];
+    for (let i = 8; i + 16 <= pack.length; i++) if (M.every((c, j) => pack[i + j] === c)) parts.add(dv.getUint32(i + 12, true));
+    if (dv.getUint32(12, true) === 0 || !parts.has(1440) || !parts.has(1080)) { pack = null; throw new Error("The pack has no 1440p and 1080p parts, so LILFORKgen can't use it. Reload the page and try again."); }
+    log("Pack has the 1440p and 1080p parts.");
     const h = await crypto.subtle.digest("SHA-256", pack); const hex = Array.from(new Uint8Array(h)).map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 12);
     bar(1); say("Done. Your pack is ready.", "ok");
-    $("packinfo").textContent = "lossless.pack  ·  " + pack.length.toLocaleString() + " bytes  ·  check " + hex;
+    $("packinfo").textContent = "lossless.pack  ·  " + pack.length.toLocaleString() + " bytes  ·  1440p + 1080p  ·  check " + hex + "  ·  copy it to /data/lfg/";
     $("save").disabled = false;
   } catch (e) { bar(0); say(String(e.message || e), "bad"); }
 }
