@@ -17,6 +17,7 @@
 #include <signal.h>
 #include <ps5/kernel.h>
 #include "../shared/lpz_notify.h"
+#include "../shared/pack_check.h"   /* (LILFORKgen) lossless.pack check before the game starts */
 #include "../shared/power_state.h"   /* (0070) repouso */
 typedef struct { uint32_t app_id; uint64_t u1; uint32_t app_type; char title_id[10]; char u2[0x3c]; } app_info_t;
 int sceKernelGetAppInfo(pid_t pid, app_info_t *info);
@@ -193,6 +194,8 @@ int main(void) {
   if (lpz_framegen_running()) { notify(LPZ_BOTH_MSG); return 1; }
   /* (LILFORKgen) own folder /data/lfg: nothing is taken over from /data/lpz. Without a config.txt, a fresh one with the
    * LILFORKgen defaults is written here; lossless.pack is always copied by the player. */
+  int reset = !access("/data/lfg/reset", F_OK);   /* (LILFORKgen) an empty /data/lfg/reset file: all settings back to the defaults */
+  if (reset) { remove("/data/lfg/config.txt"); remove("/data/lfg/reset"); }
   if (access("/data/lfg/config.txt", F_OK)) { g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0; settings_load(); g_modo_saved = g_set.modo; settings_save(); }
   /* (0036) um log so: launcher, boot3 e frame gen escrevem em /data/lfg/LFG_LOG.txt (cada um abre em "a", sem buffer, uma
    * linha por escrita). O da carga anterior vira LFG_LOG_prev.txt (depois de um kernel panic o crash fica nele). Os arquivos
@@ -212,6 +215,7 @@ int main(void) {
 #else
   logf2("launcher: running");
 #endif
+  if (reset) { logf2("settings reset: config.txt written with the defaults (/data/lfg/reset)"); notify("LILFORKgen: settings reset to the defaults"); }
   logf2("step 1: update cleanup");
   upgrade_clean();
   logf2("step 2: looking for another FPS unlocker");
@@ -225,6 +229,9 @@ int main(void) {
     logf2(ip[0] ? "step 5: browser menu with IP, sending the notification" : "step 5: no browser menu, sending the notification");   /* (LILFORKgen) o IP nao vai para o log */
     if (ip[0]) snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game (settings: http://%s:%d). Untested build, own risk", ip, WEB_PORT); else snprintf(m, sizeof m, "LILFORKgen " LPZ_VERSION " ready - open the game. Untested build, own risk");   /* (0042); (fork) waarschuwing: vibe-coded */
     notify(m); }
+  { char why[64], l[112]; int ok = lfg_pack_check("/data/lfg/lossless.pack", why, sizeof why);   /* (LILFORKgen) before the game, not after */
+    snprintf(l, sizeof l, "lossless.pack %s", why); logf2(l);
+    if (!ok) { char m[200]; snprintf(m, sizeof m, "LILFORKgen: lossless.pack %s. Build it with the LFG Builder and copy it to /data/lfg/ - until then the game stays at 30 FPS", why); notify(m); } }
 #if defined(LPZ_UPDATE_CHECK) && !defined(LPZ_OFFLINE)
   logf2("step 6: version check");
   update_check_start();

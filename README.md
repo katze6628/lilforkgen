@@ -27,6 +27,8 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **No HDR.** In HDR the PS5 always outputs 4K, so frame generation does not start in HDR; the game keeps running at 30 FPS and a notification asks you to turn HDR off.
 
 **Stability**
+- **Pack check before the game:** when LILFORKgen loads, it checks `/data/lfg/lossless.pack` (missing, damaged, or from an old builder without the 1440p/1080p parts) and tells you right away in a notification, instead of after the game has loaded.
+- **Settings reset:** put an empty file named `reset` in `/data/lfg/` and load LILFORKgen: `config.txt` is written again with the defaults, the `reset` file is removed and a notification confirms it.
 - **No false "stopped early":** closing the game (or a refused start) within 15 s no longer counts as a crash when the previous log ended normally.
 - **Never together with LPZ Framegen:** if the original `lpz_framegen.elf` is also running, LILFORKgen stops and changes nothing in the game, with a notification to remove it from autoload. Running both left the game half patched (1440p picture with a 4K video mode, 60 FPS refused). If something else already changed the game's resolution, the notification now says so (LPZ Framegen or another patch such as VI-Patch) and the log shows the bytes it found.
 - **Runs once** (`-DLPZ_RUN_ONCE`, on by default in `build.sh`): LILFORKgen handles one game session and then exits when you close the game. Nothing keeps running in the background. Load it again before you start the game the next time (or restart the PS5 with autoload on).
@@ -172,7 +174,7 @@ The pack is made from your copy. **Do not share it:** it contains Lossless Scali
 
 Open an [issue on this fork](https://github.com/katze6628/lilforkgen/issues) and attach `/data/lfg/LFG_LOG.txt` (and `LFG_LOG_prev.txt` after a crash). For stutter, `/data/lfg/tropecos.txt` shows every frame that did not land on time. Please do not send LILFORKgen problems to the original LPZ Framegen project.
 
-Settings are saved in `/data/lfg/config.txt`. Logs are in `/data/lfg/*.txt`.
+Settings are saved in `/data/lfg/config.txt`. Logs are in `/data/lfg/*.txt`. To go back to the default settings, create an empty file `/data/lfg/reset` (for example by FTP) and load LILFORKgen again.
 
 ## Uninstall
 

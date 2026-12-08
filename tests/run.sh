@@ -10,3 +10,5 @@ for P in stable upstream; do
   $CC $FLAGS $D -o "test_settings_$P" test_settings.c -lm
   echo "== $P"; "./test_settings_$P"
 done
+$CC -std=gnu11 -Wall -o test_pack test_pack.c
+echo "== pack check"; ./test_pack

@@ -1,2 +1,4 @@
 out/
 tests/test_settings_*
+tests/test_pack
+tests/pack.tmp
