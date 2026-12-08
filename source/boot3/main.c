@@ -285,6 +285,18 @@ static int apply_saida(pid_t pid, int out) {   /* congelado, antes da swapchain 
   fprintf(g_log, "saida %dp: swapchain %ux%u, callback %s, %s\n", out, w, h, cb ? "do tamanho da saida" : "como vem", g_nativo ? "nativo" : "tela 4K");
   return out;
 }
+/* (LILFORKgen) conferencia previa: ANTES de qualquer escrita, os locais que o boot3 e a frame gen vao mudar tem que ter
+ * exatamente os bytes da versao suportada (PPSA38500 01.002.001/002). Antes o pool podia ser escrito e so depois a
+ * chamada do registro (CAVE_HOOK) recusada, deixando o jogo meio alterado. Agora: tudo confere ou nada e escrito. */
+static int game_fingerprint_ok(pid_t pid) {
+  static const uint8_t HOOK_ORIG[5] = {0xe8, 0xd0, 0x70, 0xa4, 0x00};   /* gancho da frame gen (mihawk/main.c ORIG em BASE+0x852213b) */
+  uint8_t b[8];
+  for (int i = 0; i < 10; i++) { uint64_t v = 0;
+    if (kernel_proc_copyout(pid, BASE + POOL_RVAS[i], &v, 8) || v != POOL_STOCK) { fprintf(g_log, "conferencia: pool local %d = %#lx\n", i, v); return 0; } }
+  if (kernel_proc_copyout(pid, CAVE_HOOK, b, 5) || memcmp(b, CAVE_ORIG, 5)) { fprintf(g_log, "conferencia: chamada do registro diferente\n"); return 0; }
+  if (kernel_proc_copyout(pid, BASE + 0x852213b, b, 5) || memcmp(b, HOOK_ORIG, 5)) { fprintf(g_log, "conferencia: local do gancho da frame gen diferente\n"); return 0; }
+  return 1;
+}
 /* com o processo congelado: 1 = aplicado, 0 = ainda nao carregado (tentar de novo), <0 = desistir */
 static int try_patch(pid_t pid) {
   uint8_t cur[10]; uint64_t created = 0;
@@ -296,6 +308,9 @@ static int try_patch(pid_t pid) {
   }
   if (kernel_proc_copyout(pid, HEAP_CREATED, &created, 8)) return 0;
   if (created) { fprintf(g_log, "tarde demais: heap ja criado (%lu paginas)\n", created); return -2; }
+  if (!game_fingerprint_ok(pid)) {   /* (LILFORKgen) versao do jogo diferente ou outro patch: nada escrito */
+    fprintf(g_log, "conferencia previa falhou: versao do jogo nao suportada ou outro patch mexeu nesses locais. Nada aplicado\n");
+    notify_fail("LILFORKgen: 60 FPS off - this game version or another patch doesn't match. Nothing was changed, the game runs at 30 FPS"); return -10; }
   /* memoria para a frame gen: tirada do POOL PRINCIPAL do jogo (streaming, 6236 MB), como o
    * unlocker faz no base_highres; o heap de render fica no tamanho original (resolucao maior). */
   { uint8_t rec[0x80]; int used = 0;   /* (v1.2.1) o registro do 3o buffer tem que estar livre: outro patch do jogo usando a area? nao mexe em nada */

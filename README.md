@@ -31,6 +31,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **Offline profile** (`-DLPZ_OFFLINE`, on by default in `build.sh`): the network code is **not in the file at all**: no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. The only connection left is the local one to elfldr on the console itself (127.0.0.1:9021), used to start the frame generation part. Everything is set from the in-game menu.
 - **No player ID:** the random ID (`/data/lpz/id.txt`) is gone and an old one is deleted. Logs no longer contain an ID or an IP address; they keep only the firmware version (needed to find compatibility problems) and never leave the PS5.
 - **Smaller logs:** `LPZ_LOG.txt` rolls over at 512 KB (was 2 MB), with one previous log kept.
+- **All-or-nothing game check:** before writing anything, boot3 checks that every place it and the frame generation will change still has the exact bytes of the supported game version. If one does not match (other game version, another patch), nothing at all is written and the game runs at 30 FPS. Before, a few changes could already be written before a later check failed.
 - **Safer browser menu** (only in `PROFILE=upstream` builds): answers only requests addressed to the console's IP, takes setting changes only from its own page, and a slow client can no longer stall the frame generation loop.
 
 **Lighter**
