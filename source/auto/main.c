@@ -169,6 +169,16 @@ static int another_launcher(void) {
   if (op > 0 && op != getpid() && ob && ob == boot_time() && now - ot >= 0 && now - ot < 15) return 1;
   heartbeat(); return 0;
 }
+/* (LILFORKgen) the original LPZ Framegen stamps /data/lpz/auto.pid every 5 s while it runs (read only here, never written).
+ * Both patching the same game at the same time leaves it half patched (seen on a console: 1440p swapchain with a 4K mode
+ * table, frame gen refused), so LILFORKgen stops when it sees a fresh stamp. */
+static int lpz_framegen_running(void) {
+  FILE *pf = fopen("/data/lpz/auto.pid", "r"); int op = 0; long ob = 0, ot = 0;
+  if (pf) { if (fscanf(pf, "%d %ld %ld", &op, &ob, &ot) != 3) op = 0; fclose(pf); }
+  long now = (long)time(NULL);
+  return op > 0 && op != getpid() && ob && ob == boot_time() && now - ot >= 0 && now - ot < 15;
+}
+#define LPZ_BOTH_MSG "LILFORKgen: LPZ Framegen is running too. Remove lpz_framegen.elf from autoload and restart the PS5. LILFORKgen stopped"
 static void idle(int secs) {   /* espera atendendo a pagina */
   time_t end = time(NULL) + secs;
   for (;;) { time_t now = time(NULL); heartbeat(); if (now >= end) return;
@@ -180,6 +190,7 @@ int main(void) {
   mkdir("/data/lfg", 0777);
   /* (0002) antes de abrir o log: o auto.txt e do launcher que ja esta rodando */
   if (another_launcher()) { notify("LILFORKgen is already running. To load another version, restart the PS5"); return 1; }
+  if (lpz_framegen_running()) { notify(LPZ_BOTH_MSG); return 1; }
   /* (LILFORKgen) own folder /data/lfg: nothing is taken over from /data/lpz. Without a config.txt, a fresh one with the
    * LILFORKgen defaults is written here; lossless.pack is always copied by the player. */
   if (access("/data/lfg/config.txt", F_OK)) { g_has_lsfg = access("/data/lfg/lossless.pack", R_OK) == 0; settings_load(); g_modo_saved = g_set.modo; settings_save(); }
@@ -243,6 +254,7 @@ int main(void) {
     }
     { FILE *q = fopen("/data/lfg/boot3_quieto", "w"); if (q) fclose(q); }   /* (0042) boot3 sempre calado no "pronto": o aviso e o do launcher */
     remove("/data/lfg/boot3_avisou");                                       /* (0042) marca de falha ja avisada: vale so para este ciclo */
+    if (lpz_framegen_running()) { logf2("LPZ Framegen is running too: stopping, nothing applied"); notify(LPZ_BOTH_MSG); break; }
     int r = launch_retry(elf_boot3, elf_boot3_end, 10, -1);   /* (0058) */
     snprintf(line, sizeof line, "cycle %d: boot3 started rc=%d", ciclo, r); logf2(line);
     if (r) { if (find_game() > 0) last_pid = find_game(); idle(10); continue; }

@@ -240,7 +240,14 @@ static int apply_saida(pid_t pid, int out) {   /* congelado, antes da swapchain 
   if (vi_on("1080p") || vi_on("720p")) {   /* mexem no TAA2U (a escala da cena): o 1440p/1080p nao convive com eles */
     fprintf(g_log, "%dp: VI-Patch %s option is on (changes the same scale): not applied, output stays 4K\n", out, vi_on("1080p") ? "1080p" : "720p"); return 0; }
   for (int i = 0; i < 3; i++) {
-    uint8_t c6[6]; if (kernel_proc_copyout(pid, BASE + OUT_RVA[i], c6, 6) || memcmp(c6, OUT_ORIG[i], 6)) { fprintf(g_log, "output %dp: location %d differs, output stays 4K\n", out, i); return 0; }
+    uint8_t c6[6]; if (kernel_proc_copyout(pid, BASE + OUT_RVA[i], c6, 6) || memcmp(c6, OUT_ORIG[i], 6)) {
+      /* (LILFORKgen) say who: the same mov-immediate that LPZ writes means another LPZ/LILFORKgen copy already patched it */
+      int lpz = (c6[0] == 0xb8 || c6[0] == 0xb9) && c6[5] == 0x90;
+      fprintf(g_log, "output %dp: location %d differs (%02x %02x %02x %02x %02x %02x: %s), output stays 4K\n", out, i,
+              c6[0], c6[1], c6[2], c6[3], c6[4], c6[5], lpz ? "already patched by LPZ Framegen or another LILFORKgen" : "changed by another patch");
+      notify(lpz ? "LILFORKgen: LPZ Framegen already changed the resolution. Remove lpz_framegen.elf from autoload and restart the PS5"
+                 : "LILFORKgen: another patch already changed the game resolution (VI-Patch?). Turn it off and restart the game");
+      return 0; }
   }
   if (nat) { int rc = modetab_check(pid, filled);
     if (rc && out == 1080) { fprintf(g_log, "1080p: video mode table differs (rc=%d), output stays 4K\n", rc); return 0; }
@@ -451,6 +458,9 @@ static void apply_fix_group(pid_t pid, const struct fix_site *s, int n, const ch
   fprintf(g_log, "%s: applied rc=%d\n", name, rc);
 }
 static void notify_fail(const char *msg) { FILE *w = fopen("/data/lfg/boot3_avisou", "w"); if (w) fclose(w); notify(msg); }
+/* (LILFORKgen) the original LPZ Framegen rewrites /data/lpz/auto.pid every 5 s while it runs (only read here). Checked about
+ * once a second while waiting, so the game start itself is not slowed down. */
+static int lpz_framegen_fresh(void) { struct stat st; return !stat("/data/lpz/auto.pid", &st) && time(NULL) - st.st_mtime < 15; }
 int main(void) {
   mkdir("/data/lfg", 0777);
   g_log = fopen("/data/lfg/LFG_LOG.txt", "a"); if (!g_log) return 1;   /* (0036) um log so */
@@ -474,9 +484,15 @@ int main(void) {
    * por segundo, inclusive durante o repouso. Agora: com o PS5 suspendendo/suspenso nao varre (250 ms de pausa), e depois de
    * 30 s sem o jogo varre a cada 2 ms (abertura do jogo leva segundos ate o heap; 2 ms ainda pega com folga) */
   lpz_power_open(g_log);
+  int lpz_seen = lpz_framegen_fresh(); long lpz_check = ms_now();
   while (ms_now() - start < 600000) {
     if (!lpz_power_ok()) { usleep(250000); continue; }
+    if (ms_now() - lpz_check >= 1000) { lpz_seen = lpz_framegen_fresh(); lpz_check = ms_now(); }
     pid = find_game(); if (pid > 0) break; usleep(ms_now() - start < 30000 ? 1000 : 2000); }
+  if (pid > 0 && lpz_seen) {
+    fprintf(g_log, "LPZ Framegen is running too (/data/lpz/auto.pid is fresh): nothing applied\n"); fclose(g_log);
+    notify_fail("LILFORKgen: LPZ Framegen is running too. Remove lpz_framegen.elf from autoload and restart the PS5. Nothing was changed");
+    return 1; }
 #endif
   if (pid <= 0) { fprintf(g_log, "the game did not start within 10 min (the launcher starts boot3 again)\n"); fclose(g_log); return 1; }   /* (0003) sem aviso: nao e erro */
   fprintf(g_log, "pid=%d found in %ld ms\n", pid, ms_now() - start);

@@ -23,6 +23,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 - **No HDR.** In HDR the PS5 always outputs 4K, so frame generation does not start in HDR; the game keeps running at 30 FPS and a notification asks you to turn HDR off.
 
 **Stability**
+- **Never together with LPZ Framegen:** if the original `lpz_framegen.elf` is also running, LILFORKgen stops and changes nothing in the game, with a notification to remove it from autoload. Running both left the game half patched (1440p picture with a 4K video mode, 60 FPS refused). If something else already changed the game's resolution, the notification now says so (LPZ Framegen or another patch such as VI-Patch) and the log shows the bytes it found.
 - **Runs once** (`-DLPZ_RUN_ONCE`, on by default in `build.sh`): LILFORKgen handles one game session and then exits when you close the game. Nothing keeps running in the background. Load it again before you start the game the next time (or restart the PS5 with autoload on).
 - **Stable profile** (`-DLPZ_STABLE`, on by default in `build.sh`): *Input lag* starts on *Smoother* (frame queue of 3) for more even frame pacing, at the cost of a little more input delay.
 - **Stutter meter:** with *FPS counter* on, the large number is still the frame rate on screen; the small number below now shows **late frames in the last second** (0.0 = perfectly smooth) instead of the game's own frame rate, which is always 30. Each game frame that did not turn into exactly two screen refreshes counts as late.
