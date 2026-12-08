@@ -120,8 +120,8 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 | Display | A 60 Hz TV or monitor, **HDR off** (see [HDR](#hdr)), 1440p or 1080p output. |
 
 ## Installation
-
-LILFORKgen is a single file: `lilforkgen.elf`. Download it from the latest run in the [Actions tab](https://github.com/katze6628/lilforkgen/actions) (artifact *lilforkgen-stable-...*), or build it yourself (see [Building from source](#building-from-source)).
+### WARNING ! THERE ARE NO "STABLE" RELEASES OF ANY KIND ONLY TESTING/UNSTABLE VERSIONS"
+LILFORKgen is a single file: `lilforkgen.elf`. Download it from the latest run in the [Actions tab](https://github.com/katze6628/lilforkgen/actions) , or build it yourself (see [Building from source](#building-from-source)).
 
 0. **Coming from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager (and its autoload), so the two never run together.
 1. **Build `lossless.pack` with the LFG Builder from this repository** (not the LPZ Framegen builder, see [Lossless](#lossless-required)) and copy it to `/data/lfg/`.
