@@ -3,7 +3,7 @@ Guard, mask, blur, menu, counter) into a zip embedded in web/lpz_bundle.js. Noth
 come from the player's own Lossless.dll, inside the browser. Run in the source folder."""
 import zipfile, io, base64, os, hashlib
 arqs = [l.strip() for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'arquivos_lidos.txt')) if l.strip() and not l.startswith('..') and not l.startswith('lsfg/spv')]
-arqs += ['lsfg/mklsfg.py', 'lsfg/binds.py', 'lsfg/spvinfo.py', 'lsfg/cache2bin.py']
+arqs += ['lsfg/mklsfg.py', 'lsfg/binds.py', 'lsfg/spvinfo.py']
 arqs = [a for a in arqs if a != 'lsfg/extract.py']
 buf = io.BytesIO()
 with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
