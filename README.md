@@ -15,6 +15,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 *Kept up to date with every change. Last updated: 8 December 2026.*
 
 **Generator**
+- **Use only the builder in this repository:** the README warns not to use the LPZ Framegen builder; its packs can have only a 4K part, which LILFORKgen can't use.
 - **Clear message for an old pack:** a `lossless.pack` from an old builder (4K part only) now gives *"your lossless.pack has no 1440p part (old builder)…"* instead of saying the pack is missing.
 - **Lossless only, MihawkGen removed.** LILFORKgen runs only *Lossless + Guard*, built from your own copy of Lossless Scaling (Steam), because MihawkGen does not give good enough results. The MihawkGen network weights (1.7 MB) are gone from the file. **Without a valid `/data/lfg/lossless.pack` LILFORKgen writes nothing into the game**: it shows a notification and the game keeps running at 30 FPS. See [Lossless](#lossless-required).
 - **After a crash** the next start uses the lightest preset (*Performance*) instead of switching generator.
@@ -73,9 +74,10 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 LILFORKgen is a single file: `lilforkgen.elf`. Download it from the latest run in the [Actions tab](https://github.com/katze6628/lilforkgen/actions) (artifact *lilforkgen-stable-...*), or build it yourself (see [Building from source](#building-from-source)).
 
 0. **Coming from LPZ Framegen?** Remove `lpz_framegen.elf` from PS5 Payload Manager (and its autoload), so the two never run together.
-1. **Add it to PS5 Payload Manager** as a local payload and enable it for autoload. Put it **after** kstuff and elfldr in the autoload order.
-2. **Restart the console** (or load it once by hand), **then start the game.** Always start the game *after* LILFORKgen is loaded.
-3. **One game session per load.** When you close the game, LILFORKgen stops itself (notification: *"game closed, LILFORKgen stopped"*). Load it again, or restart the PS5 with autoload, before the next game start.
+1. **Build `lossless.pack` with the builder from this repository** (not the LPZ Framegen builder, see [Lossless](#lossless-required)) and copy it to `/data/lfg/`.
+2. **Add `lilforkgen.elf` to PS5 Payload Manager** as a local payload and enable it for autoload. Put it **after** kstuff and elfldr in the autoload order.
+3. **Restart the console** (or load it once by hand), **then start the game.** Always start the game *after* LILFORKgen is loaded.
+4. **One game session per load.** When you close the game, LILFORKgen stops itself (notification: *"game closed, LILFORKgen stopped"*). Load it again, or restart the PS5 with autoload, before the next game start.
 
 When frame generation starts you will see *"LILFORKgen: 60 FPS ON. Menu: hold L1+R1+Right"* (or the shortcut you picked).
 
@@ -141,7 +143,10 @@ Changing the generator applies when the menu closes (a notification shows while 
 
 LILFORKgen needs Lossless Scaling, a paid app by THS on Steam. **LILFORKgen does not include any of it.** You build a small file from your own copy that LILFORKgen loads on the PS5. Without it, LILFORKgen does nothing and the game stays at 30 FPS.
 
-1. Open the **Lossless Builder from this repository**: download the repository (green *Code* button > *Download ZIP*), unzip it and open `builder/index.html` in Chrome, Edge or Firefox, on Windows, macOS or Linux. Nothing to install. **Use this builder, not an older copy:** LILFORKgen needs the 1440p and 1080p parts, and a pack from an old builder only has a 4K part (about 120 KB instead of about 400 KB). LILFORKgen then says *"your lossless.pack has no 1440p part (old builder)"*.
+> [!IMPORTANT]
+> **Do not use the LPZ Framegen builder (lilpez.github.io) or a builder you downloaded earlier.** Build `lossless.pack` only with `builder/index.html` from this repository. Other builders can make a pack with only a 4K part (about 120 KB); LILFORKgen runs only at 1440p and 1080p and cannot use it, so the game stays at 30 FPS. A good pack is about 400 KB.
+
+1. Open the **Lossless Builder from this repository**: download the repository (green *Code* button > *Download ZIP*), unzip it and open `builder/index.html` in Chrome, Edge or Firefox, on Windows, macOS or Linux. Nothing to install. LILFORKgen needs the 1440p and 1080p parts, and a pack from an old builder only has a 4K part (about 120 KB instead of about 400 KB). LILFORKgen then says *"your lossless.pack has no 1440p part (old builder)"*.
 2. Update Lossless Scaling on Steam (**3.2.2 or newer** is needed), then find `Lossless.dll` in its folder, usually
    `C:\Program Files (x86)\Steam\steamapps\common\Lossless Scaling\Lossless.dll`
    (in Steam: right click Lossless Scaling > Manage > Browse local files).

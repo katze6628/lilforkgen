@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LPZ Lossless Builder</title>
+<title>LILFORKgen Lossless Builder</title>
 <style>
   :root { --bg:#0c0f18; --panel:#141927; --line:#262d42; --txt:#e6e9f2; --dim:#8a94a8; --acc:#48a0ff; --ok:#40d678; --warn:#ffb24d; --bad:#ff7a6e; }
   * { box-sizing:border-box; }
@@ -29,8 +29,8 @@
 </head>
 <body>
 <main>
-  <h1><b>LPZ</b> Lossless Builder</h1>
-  <p class="sub">Turns your own Lossless Scaling into a pack that LPZ Framegen can load on the PS5.</p>
+  <h1><b>LILFORK</b>gen Lossless Builder</h1>
+  <p class="sub">Turns your own Lossless Scaling into a pack that LILFORKgen can load on the PS5, with the 1440p and 1080p parts LILFORKgen needs. Use this builder for LILFORKgen, not the LPZ Framegen one.</p>
 
   <div class="card">
     <h2>Before you start</h2>
@@ -60,12 +60,12 @@
     <h2>3. Copy it to the PS5</h2>
     <ol>
       <li>With the game closed, send the file by FTP to <code>/data/lfg/lossless.pack</code>.</li>
-      <li>Start the game. In the LPZ menu, <b>Generator</b> can now be switched to <b>Lossless</b>.</li>
-      <li>If Lossless stays grey, the pack is missing, damaged, or made for another LPZ version: build it again with the builder that came with your LPZ.</li>
+      <li>Load LILFORKgen and start the game. Lossless is used automatically.</li>
+      <li>If LILFORKgen says the pack is missing or has no 1440p/1080p part, build it again with this builder. A good pack is about 400 KB.</li>
     </ol>
   </div>
   <p class="small" id="ver"></p>
-  <p class="small">Part of LPZ Framegen (GPL-3.0). Uses opengnm-psbc and Mesa (MIT) compiled to WebAssembly, and Pyodide (MPL-2.0). Lossless Scaling is a product of THS; nothing of it is included in this page.</p>
+  <p class="small">Part of LILFORKgen (GPL-3.0), based on the LPZ Lossless Builder from LPZ Framegen by Lilpez. Uses opengnm-psbc and Mesa (MIT) compiled to WebAssembly, and Pyodide (MPL-2.0). Lossless Scaling is a product of THS; nothing of it is included in this page.</p>
 </main>
 
 <script src="lpz_bundle.js"></script>
