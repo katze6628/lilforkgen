@@ -1,12 +1,12 @@
 name: Test report
-description: Tried LPZ Framegen on your console? Tell me how it went (it worked or it didn't).
+description: Tried LILFORKgen on your console? Tell me how it went (it worked or it didn't).
 title: "[Test] "
 labels: ["test report"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping! LPZ Framegen has only been tested on one console so far, so every report helps.
+        Thanks for helping! LILFORKgen is vibe-coded and not tested on a PS5 by the developer, so every report helps. Please do not send LILFORKgen problems to the original LPZ Framegen project.
         Reports where it **worked** are just as useful as the ones where it didn't.
 
   - type: dropdown
@@ -16,7 +16,6 @@ body:
       options:
         - Base PS5 (Fat)
         - Base PS5 (Slim)
-        - PS5 Pro
     validations:
       required: true
 
@@ -38,20 +37,21 @@ body:
       required: true
 
   - type: input
-    id: lpz
+    id: lfg
     attributes:
-      label: LPZ Framegen version
-      placeholder: "e.g. v1.1.1"
+      label: LILFORKgen build
+      description: The commit or Actions run you downloaded lilforkgen.elf from.
+      placeholder: "e.g. lilfork-c8125a2"
     validations:
       required: true
 
   - type: dropdown
-    id: hdr
+    id: output
     attributes:
-      label: HDR
+      label: Output resolution (More settings)
       options:
-        - "Off"
-        - "On"
+        - "1440p"
+        - "1080p"
     validations:
       required: true
 
@@ -87,6 +87,6 @@ body:
     attributes:
       label: Log files
       description: |
-        If it didn't work, attach these files from your PS5 (copy them with FTP, e.g. FileZilla on port 2121):
-        `/data/lfg/auto.txt`, `/data/lfg/boot3.txt` and `/data/lfg/mihawk.txt`.
+        Attach these files from your PS5 (copy them with FTP, e.g. FileZilla on port 2121):
+        `/data/lfg/LFG_LOG.txt`, and `/data/lfg/LFG_LOG_prev.txt` after a crash. For stutter, also `/data/lfg/tropecos.txt`.
         Drag the files into this box.

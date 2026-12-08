@@ -198,7 +198,7 @@ Remove LILFORKgen from PS5 Payload Manager and delete the `/data/lfg/` folder (a
 
 - `source/mihawk`: the injector (`main.c`, menu, GPU command lists) and the in-game blob. The MihawkGen pipeline code is still in the source but never runs, and its weights are removed (`weights.c` is a 16-byte placeholder).
 - `source/vg`: Guard, the block mask, the motion blur and the game-vector shaders (`*.comp`; compiled binaries in `vg/out`).
-- `source/lsfg`: builds the GPU sequence. MihawkGen: `LSFG_MIHAWK=1 LSFG_NAME=MG python mklsfg.py`. The Lossless pack: `LSFG_PSBC=1 LSFG_GUARD=1 LSFG_PACK=1` (what the builder runs).
+- `source/lsfg`: builds the GPU sequence. The Lossless pack: `LSFG_PSBC=1 LSFG_GUARD=1 LSFG_PACK=1` (what the builder runs).
 - `source/boot3`: prepares the game at launch (third display buffer and memory, resolution, lighter graphics, motion blur off, close fix).
 - `source/auto`: the resident launcher. It embeds the other two payloads: build boot3 and the injector first, then the launcher with `-DBOOT3_ELF=<path> -DMIHAWK_ELF=<path>`.
 - `source/packer`: the Lossless Builder. `opengnm-psbc` (SPIR-V to PS5 shader compiler) is compiled to WebAssembly with Emscripten (`build_wasm.sh`, with the OS-only adjustments in `patch_psbc_wasm.py`); `make_bundle.py` packs the scripts and LILFORKgen's own shaders for the page.
