@@ -13,6 +13,7 @@ It is a fork of [LPZ Framegen](https://github.com/Lilpez/LPZ-Framegen) by Lilpez
 ## What is different from LPZ Framegen
 
 - **Offline build** (`-DLPZ_OFFLINE`): no browser menu on port 7979, no "Report a problem" upload, no GitHub version check. `network=1` in `config.txt` cannot turn it back on. Everything is set from the in-game menu.
+- **Only 1440p and 1080p output** (no 4K): less work per frame for steadier pacing.
 - **Stable build** (`-DLPZ_STABLE`): starts with *Input lag* on *Smoother* (frame queue of 3) for steadier pacing, at the cost of a little more input delay.
 - **Fixes:** the browser menu (when it is on) only answers requests to the console's IP and only takes setting changes from its own page; a slow client can no longer stall the frame generation loop; a memory leak and a possible endless loop in the game detection are fixed; uploads to the GPU stop at once when the game closes.
 - **Planned:** a lightweight generator of its own that uses only the game's motion vectors and depth, with a fixed GPU cost per frame.
@@ -21,7 +22,7 @@ Settings and logs stay in `/data/lpz/`, so an existing LPZ Framegen setup keeps 
 
 ### For the steadiest 60 FPS
 
-- *Performance* preset, *Render resolution* 60%, *Lighter graphics* on, *Output resolution* 4K.
+- *Performance* preset, *Render resolution* 60%, *Lighter graphics* on, *Output resolution* 1440p (or 1080p on a 1080p screen).
 - SDR, a 60 Hz TV or monitor with 120 Hz off.
 - No other FPS, resolution or motion blur patch running at the same time.
 
@@ -51,7 +52,7 @@ When frame generation starts you will see *"LILFORKgen: 60 FPS on. Menu: hold L1
 
 LILFORKgen does not need any other FPS unlocker. When the game starts, it applies only what frame generation needs:
 
-- **internal resolution of 60%** (2304x1296 on a 4K output), or 50% if you pick it in the menu. At 1440p and 1080p output the game renders at the same size or less (see *Output resolution*);
+- **1440p or 1080p output** instead of 4K, and a lower internal resolution to match (see *Output resolution*);
 - **motion blur off** (the game's own blur smears the generated frames);
 - fixes for the **error when closing the game** (CE-108255-1) and for **weather variation**;
 - **lighter shadows and fog** (*Lighter graphics*, on by default) for GPU headroom. Turn it off in *More settings* if you prefer the game's own, or if another patch sets them;
@@ -94,7 +95,7 @@ Changing the generator applies when the menu closes (a notification shows while 
 | Image fixes | *Full* (every image fix, as in Balanced) or *Light* (character and subtitle fixes, as in Performance). |
 | Sharpness | Sharpening of the final image (4 is the default). |
 | Render resolution | **60%** (recommended) or **50%**. 50% is unstable and shows visual glitches. Applies the next time the game starts. |
-| Output resolution | **4K** (default), **1440p**, **1080p** or **Auto** (the PS5's video output). 1440p and 1080p are beta: the in-game phone and the map are not scaled right yet. At 1440p the game renders at the same size as 4K at 60% (2304x1296); at 1080p, at 1920x1080. Applies the next time the game starts. |
+| Output resolution | **1440p** (default) or **1080p**. LILFORKgen has no 4K output: a smaller output means less work per frame for the generator. Old settings with 4K or Auto become 1440p. At 1440p the game renders at 2304x1296; at 1080p, at 1920x1080. Applies the next time the game starts. |
 | Input lag | *Lower lag* (default, frame queue of 2) or *Smoother* (3: steadier pacing, a little more delay). |
 | FPS counter | Shows the frame rate in the corner: the frame rate on screen in large type, the game's own below. |
 | Lighter graphics | Lighter shadows and fog (on by default). Applies the next time the game starts. |
@@ -135,7 +136,8 @@ Nothing to set up: if HDR is on in the PS5 settings, LILFORKgen just works in HD
 - **MihawkGen and the big map:** the map can look rough while it scrolls (its motion estimation misses there). Lossless handles it.
 - **Hair** can still look a little soft in motion; the game gives no motion vectors for it.
 - Firmware 9.60: generated frames may never reach the screen (not fixed yet).
-- **1440p and 1080p output are beta.** The in-game phone screen fills only part of the phone, 3D prompts are out of place, and the map pointer is off center. Keep *Output resolution* on 4K (the default) for now: the PS5 scales it to your screen.
+- **The 1440p and 1080p outputs still have display bugs from the original project:** the in-game phone screen fills only part of the phone, 3D prompts are out of place, and the map pointer is off center. These are not fixed yet.
+- **HDR:** in HDR the PS5 always outputs 4K. At 1080p the game then stays at 4K output; at 1440p it renders at 1440p inside a 4K screen. Use SDR to get a real 1440p or 1080p output.
 
 ## Reporting a problem
 

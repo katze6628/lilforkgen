@@ -112,7 +112,7 @@ static int g_modo_saved = 0, g_fluxo_saved = 0;        /* modo/fluxo gravados: s
  * saida=1440) tambem troca a tabela de modos de video (o jogo ve uma tela 1440p); res_1440: escala da cena em 1440p
  * (nativo: % de 2560x1440, 50..100; sem nativo: % do 4K, 50..66). -1 = nao estava no arquivo */
 static int g_tv_res;   /* (06/12) Auto: a resolucao da TV que o boot3 achou (/data/lpz/tv_res.txt), so para mostrar */
-static int g_saida = 0, g_saida_boot = -1,   /* (0068) sem a chave = 4K: o Auto deixava o mapa e o celular errados nas telas 1080p (issue #98) */
+static int g_saida = 1440, g_saida_boot = -1,   /* (LILFORKgen) so 1440p ou 1080p, padrao 1440p */   /* (0068) sem a chave = 4K: o Auto deixava o mapa e o celular errados nas telas 1080p (issue #98) */
        g_nativo = -1, g_res1440 = -1, g_res1080 = -1, g_saida_cb = -1, g_ui1440 = -1;   /* (1080p) saida=1080, res_1080 */
 static int g_out_res;   /* (1440p/1080p) 1440 ou 1080: saida menor que 4K nesta sessao (0 = 4K). Antes g_out1440: (1440p) saida 2560x1440 nesta sessao: o motion blur fica desligado (rastros e chuviscos no carro, captura 06/12) */
 static int g_native;       /* o injetor achou o 1440p nativo ligado nesta sessao (tabela de modos em 2560x1440) */
@@ -170,7 +170,7 @@ static void settings_load(void) {
       if (cfg_int(l, "guard_fx", &v) && v >= 0 && v < 64) g_set.fx = v;
       if (cfg_int(l, "motion_blur", &v) && v >= 0 && v < 4) { g_set.blur = v; have_blur = 1; }
       if (cfg_int(l, "preset_v3", &v) && v >= 0 && v < NPRESET) { g_set.preset = v; have_preset = 1; }   /* (a chave antiga "preset" tinha outra numeracao: ignorada) */
-      if (cfg_int(l, "saida", &v)) g_saida = v == 1440 || v == 1080 || v == -1 ? v : 0;   /* (1440p/1080p) -1 = Auto; sem a chave = 4K (0068) */
+      if (cfg_int(l, "saida", &v)) g_saida = v == 1080 ? 1080 : 1440;   /* (LILFORKgen) 4K (0) e Auto (-1) antigos viram 1440p */   /* (1440p/1080p) -1 = Auto; sem a chave = 4K (0068) */
       if (cfg_int(l, "res_1080", &v)) g_res1080 = v;
       if (cfg_int(l, "nativo", &v)) g_nativo = v != 0;
       if (cfg_int(l, "res_1440", &v)) g_res1440 = v;
@@ -370,7 +370,7 @@ static void menu_view(struct md_view *v) {
     ROW(MD_VALUE, g_sel == AV_RES, 0, 2, (int8_t)(RES_VAL[g_set.res] > 50 ? 1 : 0), 0, (uint8_t)(g_set.res != g_res_boot || RES_VAL[g_set.res] <= 50), "Render resolution", val[0]);
     /* (1440p/1080p) Output resolution: 4K (padrao), 1440p, 1080p; vale depois de reiniciar o jogo (laranja ate la) */
     { const char *tv = g_tv_res == 1440 ? "Auto (1440p)" : g_tv_res == 1080 || g_tv_res == 720 ? "Auto (1080p)" : g_tv_res == 2160 ? "Auto (4K)" : "Auto";
-      snprintf(val[2], sizeof val[2], "%s%s", g_saida == -1 ? tv : g_saida == 1080 ? "1080p" : g_saida == 1440 ? "1440p" : "4K", g_saida != g_saida_boot ? " (restart)" : ""); }
+      (void)tv; snprintf(val[2], sizeof val[2], "%s%s", g_saida == 1080 ? "1080p" : "1440p", g_saida != g_saida_boot ? " (restart)" : ""); }
     ROW(MD_VALUE, g_sel == AV_NAT, 0, 0, 0, 0, (uint8_t)(g_saida != g_saida_boot), "Output resolution", val[2]);
     ROW(MD_GAP, 0, 0, 24, 0, 0, 0, 0, 0);
     ROW(MD_VALUE, g_sel == AV_FILA, 0, 0, 0, 0, 0, "Input lag", g_set.fila == 3 ? "Smoother" : g_set.fila ? "Lower lag" : "Unlimited");
@@ -437,8 +437,7 @@ static void menu_change(int page, int sel, uint32_t pressed) {
   case AV_FPS: g_set.fps = !g_set.fps; break;
   case AV_WEATHER: g_weather = !g_weather; if (g_weather != g_weather_boot) snprintf(g_msg, sizeof g_msg, "  Weather fix applies after game restart"); break;
   case AV_VIG: g_no_vig = !g_no_vig; if (g_no_vig != g_vig_boot) snprintf(g_msg, sizeof g_msg, "  Vignette applies after game restart"); break;
-  case AV_NAT: { static const int OUTS[4] = {0, 1440, 1080, -1}; int k = g_saida == -1 ? 3 : g_saida == 1080 ? 2 : g_saida == 1440 ? 1 : 0;   /* (0068) 4K -> 1440p -> 1080p -> Auto */
-    g_saida = OUTS[(k + 4 + d) % 4]; if (g_saida == 1440) g_nativo = 1; }   /* (1440p) liga com a tabela de modos (nativo); 1080p e sempre nativo */
+  case AV_NAT: { (void)d; g_saida = g_saida == 1080 ? 1440 : 1080; if (g_saida == 1440) g_nativo = 1; }   /* (LILFORKgen) so 1440p <-> 1080p */   /* (1440p) liga com a tabela de modos (nativo); 1080p e sempre nativo */
     if (g_saida != g_saida_boot) snprintf(g_msg, sizeof g_msg, "  Output resolution applies after game restart"); break;
   case AV_HDR: g_hdr_opt = !g_hdr_opt; snprintf(g_msg, sizeof g_msg, "  HDR option applies after game restart"); break;
   case AV_CMENU: g_set.c_menu = (g_set.c_menu + NCOMBOS + d) % NCOMBOS;
