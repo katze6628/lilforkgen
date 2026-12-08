@@ -39,6 +39,7 @@ LILFORKgen follows its own variant of **KISS** ("keep it simple, stupid") and th
 - **After a crash** the next start shows a notification and points to `LFG_LOG_prev.txt`.
 
 **Display**
+- **Short version badge:** the menu badge shows only the build (for example `7c6f864`); the full `lilfork-…` name ran into the *More settings* title.
 - **Black and white menu:** the in-game menu is black with white text and white switches (only warnings stay amber), so it can't be mistaken for the blue LPZ Framegen menu.
 - **Only 1440p and 1080p output** (default 1440p). No 4K: a smaller output means less work per frame and steadier pacing. Old settings with 4K or Auto become 1440p. If the game still ends up at 4K (the 1440p/1080p patch could not be applied), frame generation does not start and the notification says so.
 - **No HDR.** In HDR the PS5 always outputs 4K, so frame generation does not start in HDR; the game keeps running at 30 FPS and a notification asks you to turn HDR off.

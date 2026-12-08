@@ -298,6 +298,8 @@ static void ui_build(void) {
 #ifndef LPZ_VERSION
 #define LPZ_VERSION "v1.2.1"
 #endif
+/* (LILFORKgen) the badge shows only the commit ("lilfork-" dropped): the full name ran into the More settings title */
+#define MENU_VER (strncmp(LPZ_VERSION, "lilfork-", 8) ? LPZ_VERSION : LPZ_VERSION + 8)
 #include "menu_draw.h"
 static const char *combo_pretty(int i) {   /* "L1+R1+Right" -> "L1 + R1 + Right" */
   static char b[2][40]; static int k; char *o = b[k ^= 1]; const char *p = COMBOS[i].name; int n = 0;
@@ -311,7 +313,7 @@ static void menu_view(struct md_view *v) {
   if (!g_page) {
     const struct preset *pr = &PRESETS[PRESET_PADRAO];   /* (LILFORKgen) Performance only: one dot */
     int nvis = 1, kvis = 0;
-    ROW(MD_HEADER, 0, 0, 0, 0, 0, 0, "60 FPS keeps running behind this menu", LPZ_VERSION);
+    ROW(MD_HEADER, 0, 0, 0, 0, 0, 0, "60 FPS keeps running behind this menu", MENU_VER);
     ROW(MD_TOGGLE, g_sel == IT_FG, (uint8_t)g_set.fg, 0, 0, 0, 0, "Frame generation", 0);
     ROW(MD_VALUE, g_sel == IT_GEN, 0, 0, 0, (uint8_t)!lossless_ready(), 0, "Generator", gen_name());   /* cinza: Lossless indisponivel */
     if (HDR_LIM) {   /* HDR: only Performance exists (the other fixes and the blur need the game vectors) */
@@ -330,7 +332,7 @@ static void menu_view(struct md_view *v) {
     else { ROW(MD_HELP, 0, 0, 0, 0, 0, 0, g_h1, 0); ROW(MD_HELP, 0, 0, 0, 0, 0, 0, g_h2, 0); }
     ROW(MD_FOOTER, 0, 0, 0, 0, 0, 0, "Close", combo_pretty(g_set.c_menu));
   } else {
-    ROW(MD_HEADER, 0, 1, 0, 0, 0, 0, "More settings", LPZ_VERSION);   /* (0026) cabecalho baixo (on = 1) */
+    ROW(MD_HEADER, 0, 1, 0, 0, 0, 0, "More settings", MENU_VER);   /* (0026) low header (on = 1) */
     /* (LILFORKgen) no "Image fixes" row: Performance only, its fixes are fixed */
     snprintf(val[1], sizeof val[1], "%s", g_set.sharp ? (char[2]){(char)('0' + g_set.sharp), 0} : "Off");
     ROW(MD_VALUE, g_sel == AV_SHARP, 0, NSHARP - 1, (int8_t)(g_set.sharp - 1), 0, 0, "Sharpness", val[1]);
