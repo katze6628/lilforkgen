@@ -193,7 +193,7 @@ static int apply_saida(pid_t pid, int out) {   /* frozen, before the swapchain e
   if (vi_on("1080p") || vi_on("720p")) {   /* they change TAA2U (the scene scale): 1440p/1080p cannot live with them */
     fprintf(g_log, "%dp: VI-Patch %s option is on (changes the same scale): not applied, output stays 4K\n", out, vi_on("1080p") ? "1080p" : "720p"); return 0; }
   for (int i = 0; i < 3; i++) {
-    uint8_t c6[6]; if (kernel_proc_copyout(pid, BASE + OUT_RVA[i], c6, 6) || memcmp(c6, OUT_ORIG[i], 6)) {
+    uint8_t c6[6] = {0}; if (kernel_proc_copyout(pid, BASE + OUT_RVA[i], c6, 6) || memcmp(c6, OUT_ORIG[i], 6)) {
       /* (LILFORKgen) say who: the same mov-immediate that LPZ writes means another LPZ/LILFORKgen copy already patched it */
       int lpz = (c6[0] == 0xb8 || c6[0] == 0xb9) && c6[5] == 0x90;
       fprintf(g_log, "output %dp: location %d differs (%02x %02x %02x %02x %02x %02x: %s), output stays 4K\n", out, i,

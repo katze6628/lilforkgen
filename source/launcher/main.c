@@ -187,7 +187,6 @@ int main(void) {
     if (r) { if (find_game() > 0) last_pid = find_game(); idle(10); continue; }
     /* 2. wait for the game to open and the 3rd buffer to be registered */
     pid_t pid = -1;
-    last_pid = -1;
     /* (fix 0003) game patch gives up after 10 min without the game (it checks every 1 ms); without it nobody prepares the game:
      * start it again, right after it exits (601 s), until the game opens */
     { time_t t0 = time(NULL);
@@ -242,7 +241,6 @@ int main(void) {
       if (lpz_power_ok() && !access("/data/lfg/repouso_parou", F_OK)) { remove("/data/lfg/repouso_parou");   /* (0070) */
         logf2("PS5 woke up: frame gen had turned itself off before rest mode");
         notify("LILFORKgen: 60 FPS turned off for rest mode. Restart the game to turn it back on"); } }   /* (0059) with the frame gen running (page with it) notices the close within 0.1 s (was up to 2 s) */
-    last_pid = pid;
     snprintf(line, sizeof line, "cycle %d: game closed", ciclo); logf2(line);
     /* (LILFORKgen) one session only: the game closed, the launcher exits. Nothing keeps running in the background until the next load. */
     logf2("one session only: game closed, exiting. Load LILFORKgen again before the next game start");

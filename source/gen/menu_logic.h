@@ -221,7 +221,7 @@ static void ui_build(void) {
 #define LPZ_VERSION "v1.2.1"
 #endif
 /* (LILFORKgen) the badge shows only the commit ("lilfork-" dropped): the full name ran into the More settings title */
-#define MENU_VER (strncmp(LPZ_VERSION, "lilfork-", 8) ? LPZ_VERSION : LPZ_VERSION + 8)
+#define MENU_VER (strncmp(LPZ_VERSION, "lilfork-", 8) ? LPZ_VERSION : &LPZ_VERSION[8])
 #include "menu_draw.h"
 static const char *combo_pretty(int i) {   /* "L1+R1+Right" -> "L1 + R1 + Right" */
   static char b[2][40]; static int k; char *o = b[k ^= 1]; const char *p = COMBOS[i].name; int n = 0;
