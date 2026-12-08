@@ -1,10 +1,10 @@
-// LPZ Framegen - frame gen com os vetores do jogo (vg). Comum a todos os passes.
-// Textura do jogo (vetores/profundidade): EW x EH (push). Area desenhada nesta frame (resolucao dinamica):
-// EXT[0] x EXT[1] (medida pelo passe vg_ext). Vetores do jogo: pixels de EW x EH, do atual para o anterior.
+// Frame gen with the game's vectors (vg). Shared by all passes.
+// Game texture (vectors/depth): EW x EH (push). Area drawn in this frame (dynamic resolution):
+// EXT[0] x EXT[1] (measured by the vg_ext pass). Game vectors: in EW x EH pixels, from the current frame to the previous one.
 #extension GL_EXT_samplerless_texture_functions : require
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(push_constant) uniform Params { int EW, EH; } pc;
-const float T = 0.5;   // instante do quadro gerado (0 = anterior, 1 = atual)
+const float T = 0.5;   // moment of the generated frame (0 = previous, 1 = current)
 // Output (the game's display buffers): 3840x2160 unless compiled for another swapchain (-DOUT_W=2560 -DOUT_H=1440).
 // OSI/OSF scale a distance given in 4K output pixels to this output (constants: the 4K build compiles to the same SPIR-V).
 // The game's HUD layer stays 3840x2160 at a 1440p swapchain (its post/UI still run at 4K): the 4K build reads it at the
@@ -17,7 +17,7 @@ const float T = 0.5;   // instante do quadro gerado (0 = anterior, 1 = atual)
 #define OSF(x) ((x) * float(OUT_W) / 3840.0)
 // 8x8-block mask of the drawn area (vg_maska/b/c -> vg_guard): grid, and where its planes live in the mask buffer
 // (summary, horizontal pass, final mask, reference depth). The 1440p pipes take render sizes up to 2560x1440.
-#if OUT_W != 2560   /* 4K e 1080p (cena ate 2304x1296): a grade do 4K */
+#if OUT_W != 2560   /* 4K and 1080p (scene up to 2304x1296): the 4K grid */
 #define MTW 288
 #define MTH 162
 #define MB1 400000

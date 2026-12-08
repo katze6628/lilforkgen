@@ -252,7 +252,7 @@ static uint32_t g_tr_last; static uint64_t g_tr_n;   /* g_tr_bad: further up */
  *   jogo_ms  = interval between this game delivery and the previous one (33.3 = normal; larger = the game itself was late)
  *   antes_ms = the interval of the previous delivery;  trocas = flips on screen between the two (2 = right)
  *   pend/pos = pending frames in the queue on arrival / after the limiter;  espera = us the limiter held
- *   gcq      = state of the game's command queue;  tela = buffer on screen */
+ *   gcq      = state of the game's command queue;  screen = buffer on screen */
 static FILE *g_trf; static uint32_t g_trf_lines, g_dbl_last;
 /* game time between deliveries, split by frame gen [0] off / [1] on: total, late (> 34.5 ms) and sum */
 static uint64_t g_it_n[2], g_it_late[2]; static double g_it_sum[2], g_it_max[2];

@@ -1,24 +1,24 @@
-"""LPZ Framegen - le os compute shaders do LSFG (modo performance, SPIR-V fp16 nativo) do Lossless.dll
-instalado pelo jogador (Steam) e grava spv/<id>.spv com os bindings renumerados em ordem (como o lsfg-vk).
-Nada do Lossless Scaling vai para o repositorio: os .spv ficam so no PC do jogador.
+"""Reads the LSFG compute shaders (performance mode, native fp16 SPIR-V) from the Lossless.dll the player installed
+(Steam) and writes spv/<id>.spv with the bindings renumbered in order (like lsfg-vk).
+Nothing from Lossless Scaling goes into the repository: the .spv files stay on the player's PC.
 
-(0016) Nao depende mais do numero do recurso no DLL (antes: id + 49, fixo, e qualquer atualizacao do Lossless Scaling que
-mudasse a numeracao dava "KeyError"). Agora le todos os SPIR-V do DLL e procura so os 25 que o PS5 usa pelo conteudo:
-tipos das bindings (binds.B) e tamanho do grupo (local size), na mesma ordem relativa, preferindo o bloco fp16. Os ids de saida continuam
-os de sempre (255, 256, 280-302), entao o resto do builder nao muda.
+(0016) No longer depends on the resource number in the DLL (before: id + 49, fixed, and any Lossless Scaling update that
+changed the numbering gave "KeyError"). Now it reads every SPIR-V in the DLL and finds the 25 the PS5 uses by their content:
+binding types (binds.B) and group size (local size), in the same relative order, preferring the fp16 block. The output ids
+stay the same (255, 256, 280-302), so the rest of the builder does not change.
 
-(0030) DLL sem SPIR-V (so DirectX) e de Lossless Scaling anterior a 3.2.2: a pagina pede para atualizar na Steam.
+(0030) A DLL without SPIR-V (DirectX only) is from a Lossless Scaling older than 3.2.2: the page asks to update it in Steam.
 """
 import struct, sys, os
 DLL = sys.argv[1] if len(sys.argv) > 1 else None
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'spv')
 SPV_MAGIC = 0x07230203
 IDS = [255, 256] + [290, 291, 292, 293] + [298, 299, 300, 301, 302] + [280, 282, 283, 284, 285] + [286, 287, 288, 289, 281, 294, 295, 296, 297]
-# tamanho do grupo de cada shader usado (o resto e 8x8)
+# group size of each shader used (the rest is 8x8)
 LOCAL = {255: (32, 32, 1), 302: (32, 32, 1), 256: (16, 16, 1)}
 
 def resources(d):
-    """todos os recursos do PE (qualquer tipo, qualquer idioma), em ordem de (tipo, id)"""
+    """all PE resources (any type, any language), in (type, id) order"""
     pe = struct.unpack_from('<I', d, 0x3c)[0]
     if d[pe:pe + 4] != b'PE\0\0': raise ValueError('not a Windows DLL')
     nsec, = struct.unpack_from('<H', d, pe + 6); opt_sz, = struct.unpack_from('<H', d, pe + 20)
@@ -48,7 +48,7 @@ def resources(d):
     return out
 
 def info(w):
-    """(tipos das bindings na ordem set/binding, local size, usa fp16) de um modulo SPIR-V"""
+    """(binding types in set/binding order, local size, uses fp16) of a SPIR-V module"""
     dec = {}; ty = {}; var = []; ls = None; caps = set(); o = 5
     while o < len(w):
         ln, op = w[o] >> 16, w[o] & 0xffff
@@ -57,7 +57,7 @@ def info(w):
         if op == 17: caps.add(a[0])                                   # OpCapability
         elif op == 71 and len(a) >= 3: dec.setdefault(a[0], {})[a[1]] = a[2]   # OpDecorate
         elif op == 16 and len(a) >= 5 and a[1] == 17: ls = tuple(a[2:5])        # OpExecutionMode LocalSize
-        elif op == 25: ty[a[0]] = ('img', a[6])                       # OpTypeImage (Sampled: 1 = textura, 2 = storage)
+        elif op == 25: ty[a[0]] = ('img', a[6])                       # OpTypeImage (Sampled: 1 = texture, 2 = storage)
         elif op == 26: ty[a[0]] = ('smp',)                            # OpTypeSampler
         elif op == 27: ty[a[0]] = ('simg',)                           # OpTypeSampledImage
         elif op == 30: ty[a[0]] = ('st',)                             # OpTypeStruct
@@ -81,11 +81,11 @@ def info(w):
     return tuple(k for _, k in b), ls, 9 in caps
 
 def dxbc_list(d):
-    """os shaders DirectX (DXBC) do DLL, na ordem dos recursos (diagnostico)"""
+    """the DirectX (DXBC) shaders in the DLL, in resource order (diagnostics)"""
     return [b for _, b in resources(d) if b[:4] == b'DXBC']
 
 def find(d, B):
-    """acha os 25 shaders pelo conteudo. Devolve {id: bytes} ou levanta erro explicando o que o DLL tem"""
+    """finds the 25 shaders by content. Returns {id: bytes} or raises an error explaining what the DLL has"""
     mods = [b for _, b in resources(d) if len(b) >= 20 and struct.unpack_from('<I', b)[0] == SPV_MAGIC]
     if not mods:
         n = d.count(b'DXBC')
@@ -94,12 +94,12 @@ def find(d, B):
     return find_mods(mods, B)
 
 def find_mods(mods, B):
-    """a busca da 0016 sobre uma lista de modulos SPIR-V"""
+    """the 0016 search over a list of SPIR-V modules"""
     sig = [info(list(struct.unpack('<%dI' % (len(b) // 4), b[:len(b) // 4 * 4]))) for b in mods]
     want = {i: (tuple(B[i]), LOCAL.get(i, (8, 8, 1))) for i in IDS}
     def ok(j, i): return 0 <= j < len(sig) and sig[j][:2] == want[i]
-    # 1) mesma ordem relativa de sempre (255 e o 2o do bloco; 302 o ultimo): procura o deslocamento em que todos batem,
-    #    preferindo o bloco fp16 (o Lossless tem o mesmo bloco em fp16 e em fp32)
+    # 1) the usual relative order (255 is the 2nd of the block; 302 the last): look for the offset where all match,
+    #    preferring the fp16 block (Lossless has the same block in fp16 and in fp32)
     first = min(IDS); best = None
     for s in range(len(sig)):
         if all(ok(s + i - first, i) for i in IDS):
@@ -108,8 +108,8 @@ def find_mods(mods, B):
     if best:
         s = best[0]
         return {i: mods[s + i - first] for i in IDS}, 'block at #%d, fp16 %d/%d' % (s, best[1], len(IDS))
-    # 2) nao achou o conjunto na ordem de sempre: varios shaders tem as mesmas bindings, entao casar um por um poderia
-    #    montar um pacote errado sem aviso. Melhor dizer o que faltou.
+    # 2) the set was not found in the usual order: several shaders have the same bindings, so matching them one by one could
+    #    build a wrong pack without warning. Better to say what is missing.
     miss = [i for i in IDS if not any(ok(j, i) for j in range(len(sig)))]
     if miss: raise RuntimeError('MISSING: %d of the %d shaders the PS5 needs are not in this DLL (%d SPIR-V shaders found; first missing: %d)' % (len(miss), len(IDS), len(sig), miss[0]))
     raise RuntimeError('CHANGED: the shaders are in this DLL but in a different order than the builder knows (%d SPIR-V shaders found)' % len(sig))
@@ -129,7 +129,7 @@ def renumber(w):
     return w
 
 def write(got):
-    """grava spv/<id>.spv (bindings renumeradas) para cada shader achado"""
+    """writes spv/<id>.spv (bindings renumbered) for each shader found"""
     os.makedirs(OUT, exist_ok=True)
     for i in sorted(got):
         b = got[i]

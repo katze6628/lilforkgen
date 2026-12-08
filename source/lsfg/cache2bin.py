@@ -1,5 +1,5 @@
-"""tira o codigo do shader do cache do pipeline do RADV (sem precisar do disassembler LLVM):
-procura code_size (u32) seguido, 132 bytes depois, do codigo que termina em s_endpgm."""
+"""takes the shader code out of the RADV pipeline cache (without the LLVM disassembler):
+looks for code_size (u32) followed, 132 bytes later, by code that ends in s_endpgm."""
 import struct, sys
 def extract(path):
     d = open(path, 'rb').read(); found = []
@@ -16,5 +16,5 @@ if __name__ == '__main__':
         try:
             old = open('out/%s.bin' % sid, 'rb').read()
         except OSError: old = b''
-        print(sid, len(c), 'em', at, 'igual ao .bin' if c == old else ('(sem .bin)' if not old else 'DIFERENTE do .bin %d' % len(old)))
+        print(sid, len(c), 'at', at, 'same as the .bin' if c == old else ('(no .bin)' if not old else 'DIFFERENT from the .bin %d' % len(old)))
         if len(sys.argv) and '--write' in sys.argv: pass

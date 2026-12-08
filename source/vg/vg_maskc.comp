@@ -1,12 +1,12 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
-// MASCARA EM BLOCOS, 2o e 3o passes (30/11): junta os resumos dos blocos vizinhos, primeiro na horizontal (pc.EH > 0 no
-// 1o uso... ver DIR) e depois na vertical, 7 blocos para cada lado (56 px: o maior anel fixo que o Guard olha; pixel
-// rapido, que olha mais longe, ja vem marcado para o Guard conferir sempre). Marcas finais por bloco: 1 = pode haver
-// personagem (a ate 1 bloco), 2 = perto de HUD, 4 = "perto de borda" (na vizinhanca ha movimento diferente ou
-// profundidade bem diferente: a condicao que abre o Guard publicado).
-// DIR = 0: horizontal, le o resumo (0) e grava em 400000. DIR = 1: vertical, le 400000 e grava a mascara em 800000.
+// BLOCK MASK, 2nd and 3rd passes (30/11): combines the summaries of neighbouring blocks, first horizontally (pc.EH > 0 on
+// first use... see DIR) and then vertically, 7 blocks to each side (56 px: the largest fixed ring Guard looks at; a fast
+// pixel, which looks further, is already marked for Guard to always check). Final marks per block: 1 = there may be a
+// character (within 1 block), 2 = near the HUD, 4 = "near an edge" (in the neighbourhood there is different motion or
+// very different depth: the condition that opens the published Guard).
+// DIR = 0: horizontal, reads the summary (0) and writes at 400000. DIR = 1: vertical, reads 400000 and writes the mask at 800000.
 const int DIR = 1;
 layout(std430, binding = 0) buffer RES { float v[]; } res;
 const int TW = MTW, TH = MTH;
@@ -23,7 +23,7 @@ void main() {
 		mmn = min(mmn, vec2(res.v[c + 2], res.v[c + 4])); mmx = max(mmx, vec2(res.v[c + 3], res.v[c + 5]));
 		uint fq = uint(res.v[c + 7] + 0.5);
 		if (abs(i) <= 1) f |= fq;
-		if (abs(i) <= 4 && (fq & 8u) != 0u) leg = true;   // HUD a ate 4 blocos (32 px): onde o gerador pode ter arrastado copia dele
+		if (abs(i) <= 4 && (fq & 8u) != 0u) leg = true;   // HUD within 4 blocks (32 px): where the generator may have dragged a copy of it
 	}
 	f = (f & 7u) | (leg ? 8u : 0u);
 	int own = src + (t.y * TW + t.x) * 8;

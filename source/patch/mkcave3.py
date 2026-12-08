@@ -1,31 +1,31 @@
-"""LPZ boot3 - rotina que substitui a chamada do jogo a sceVideoOutRegisterBuffers2 (0x851e0d5): 3o buffer de tela.
-Na 1a vez: se o jogo esta em HDR (byte de formato 24 em 0xE7BBA94, o mesmo que o jogo le logo antes do registro),
-NAO acrescenta nada (estado 3) - o jogo fica como sem o LPZ (em HDR a frame gen nao funciona ainda, e o 3o buffer
-junto dos buffers de 10 bits travou o console ao fechar o jogo). Em SDR: aloca e mapeia um buffer 4K (32 MiB), poe
-na tabela do jogo logo apos os dele e registra count+1. Depois segue para o stub original.
-Estado (CAVE_STATE): +0 estado (2 = pronto, 3 = HDR: nada feito), +4 indice do 3o, +8 va, +0x10 phys, +0x18 rc alloc,
-+0x1c rc map, +0x20 count original, +0x24 opcoes (bit 0: HDR experimental ligado - acrescenta o 3o buffer tambem em HDR;
-o atributo do registro e o do proprio jogo, entao o buffer sai em 2:10:10:10 como os dele).
-(0037) +0x28 entrada guardada (1 = guardada, 2 = devolvida), +0x2c flag da 2a saida do jogo (0xE7BBAAC), +0x30 endereco da
-entrada, +0x40..0x5f a entrada original. O jogo tem uma tabela de 6 buffers (0xE3BEE20): os da tela principal e, logo depois
-(a partir do indice count), os da 2a saida de video (sceVideoOutOpen tipo 1, registrada em 0x851e1c8 logo depois da principal).
-O 3o buffer vai em tabela[count], que com a 2a saida ligada ja e o 1o buffer dela: as duas saidas registravam o NOSSO buffer.
-Agora a rotina chama o registro ela mesma e devolve a entrada original antes da 2a saida registrar.
-(0039) +0x60 tipo da memoria do 3o buffer: 11 em SDR, 12 em HDR (formato 24). O tipo 12 e o que o gk-lzp-lsfg
-(github.com/gangouskhan/gk-lzp-lsfg) e o ps5-mvfg usam para buffer de tela HDR extra; o 11 com os buffers de 10 bits
-foi o caso que travou o console ao fechar o jogo em HDR.
-(0069) o jogo pode registrar os buffers de tela de novo (ex.: abre em HDR e troca para SDR com o HDR do PS5 ligado e o do
-jogo desligado): o conjunto novo vinha sem o nosso buffer e o PS5 descartava a troca para o quadro gerado (contador 60, tela
-30; 4 de 30 sessoes da v1.3.x, issue #67). Agora todo registro seguinte acrescenta o MESMO buffer (va ja mapeada) e guarda/
-devolve a entrada da 2a saida como no 1o. +0x64 quantos registros seguintes, +0x68 o formato do ultimo. Monta com o clang (sintaxe Intel); enderecos absolutos (eboot em 0x400000)."""
+"""Game patch (formerly boot3): routine that replaces the game's call to sceVideoOutRegisterBuffers2 (0x851e0d5): 3rd display buffer.
+First time: if the game is in HDR (format byte 24 at 0xE7BBA94, the same one the game reads right before registering),
+it adds NOTHING (state 3) - the game stays as without LPZ (frame gen did not work in HDR yet, and the 3rd buffer
+next to the 10-bit buffers froze the console when closing the game). In SDR: allocates and maps a 4K buffer (32 MiB), puts it
+in the game's table right after its own and registers count+1. Then goes on to the original stub.
+State (CAVE_STATE): +0 state (2 = ready, 3 = HDR: nothing done), +4 index of the 3rd, +8 va, +0x10 phys, +0x18 rc alloc,
++0x1c rc map, +0x20 original count, +0x24 options (bit 0: experimental HDR on - adds the 3rd buffer in HDR too;
+the registration attribute is the game's own, so the buffer comes out as 2:10:10:10 like its own).
+(0037) +0x28 entry saved (1 = saved, 2 = given back), +0x2c the game's 2nd output flag (0xE7BBAAC), +0x30 address of the
+entry, +0x40..0x5f the original entry. The game has a table of 6 buffers (0xE3BEE20): those of the main screen and, right after
+(from index count), those of the 2nd video output (sceVideoOutOpen type 1, registered at 0x851e1c8 right after the main one).
+The 3rd buffer goes in table[count], which with the 2nd output on is already its 1st buffer: both outputs registered OUR buffer.
+Now the routine calls the registration itself and gives the original entry back before the 2nd output registers.
+(0039) +0x60 memory type of the 3rd buffer: 11 in SDR, 12 in HDR (format 24). Type 12 is what gk-lzp-lsfg
+(github.com/gangouskhan/gk-lzp-lsfg) and ps5-mvfg use for an extra HDR display buffer; 11 with the 10-bit buffers
+was the case that froze the console when closing the game in HDR.
+(0069) the game can register the display buffers again (e.g. it opens in HDR and switches to SDR with the PS5's HDR on and the
+game's off): the new set came without our buffer and the PS5 dropped the flip to the generated frame (counter 60, screen
+30; 4 of 30 sessions of v1.3.x, issue #67). Now every later registration adds the SAME buffer (va already mapped) and saves/
+gives back the 2nd output's entry as in the 1st. +0x64 how many later registrations, +0x68 the format of the last. Assembled with clang (Intel syntax); absolute addresses (eboot at 0x400000)."""
 import os, subprocess, tempfile
 B = 0x400000
-# (0038) a rotina nao tem mais endereco fixo: vive no fim do .eh_frame do juego (shared/ehcave.h, ideia do Kuri - LPZ),
-# fora das cavernas de .text que o VI-Patch usa (0x8F6BC00 era a do "Gyro aim"). Ela so usa enderecos absolutos (movabs)
-# e saltos internos, entao roda em qualquer lugar; a chamada do gancho e montada pelo boot3 com o endereco real.
-STATE = B + 0xE7C6F80          # (v1.2.1) era 0xE7C7F00: outros patches do jogo (VI Patch) guardam dados la; ideia do PR #12/#25
-AUXF = B + 0xE7BBAAC           # (0037) 1 = o jogo abre a 2a saida de video (buffers dela na tabela logo apos os da tela)
-FMT = B + 0xE7BBA94            # formato dos buffers de tela do jogo: 28 SDR (8 bits), 24 HDR (10 bits)
+# (0038) the routine no longer has a fixed address: it lives at the end of the game's .eh_frame (shared/ehcave.h, idea from Kuri - LPZ),
+# outside the .text caves VI-Patch uses (0x8F6BC00 was the "Gyro aim" one). It only uses absolute addresses (movabs)
+# and internal jumps, so it runs anywhere; the hook call is assembled by the game patch with the real address.
+STATE = B + 0xE7C6F80          # (v1.2.1) was 0xE7C7F00: other game patches (VI Patch) keep data there; idea from PR #12/#25
+AUXF = B + 0xE7BBAAC           # (0037) 1 = the game opens the 2nd video output (its buffers in the table right after the screen ones)
+FMT = B + 0xE7BBA94            # format of the game's display buffers: 28 SDR (8 bits), 24 HDR (10 bits)
 REG2, ALLOC, MAP, DMSIZE = B + 0x8f678e0, B + 0x8f669f0, B + 0x8f66a10, B + 0x8f66a00
 HOOK = B + 0x851e0d5
 src = f"""
@@ -167,8 +167,8 @@ open(s, 'w').write(src)
 subprocess.check_call([llvm + 'clang.exe', '-target', 'x86_64-unknown-none', '-c', s, '-o', o])
 subprocess.check_call([llvm + 'llvm-objcopy.exe', '-O', 'binary', '--only-section=.text', o, b])
 code = open(b, 'rb').read()
-# (0037) sem o jmp REG2 no fim: a rotina chama o registro e volta (ret) para devolver a entrada da 2a saida
-assert len(code) <= 0x280, len(code)   # EH_CAVE3_MAX: o blob do mihawk comeca em +0x280 (0069)
+# (0037) no jmp REG2 at the end: the routine calls the registration and comes back (ret) to give back the 2nd output's entry
+assert len(code) <= 0x280, len(code)   # EH_CAVE3_MAX: the frame gen blob starts at +0x280 (0069)
 assert code[-1] == 0xc3, "a rotina termina em ret"
 with open('cave.h', 'w', newline='\n') as f:
     f.write('#define CAVE_STATE %#xULL\n#define CAVE_HOOK %#xULL\n' % (STATE, HOOK))

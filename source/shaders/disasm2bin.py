@@ -1,6 +1,6 @@
-"""Extrai o codigo de maquina (hex das linhas ';') da secao disasm do RADV_DEBUG=shaders.
-O disassembler abrevia instrucoes iguais seguidas: "(then repeated N times)" - a instrucao anterior e repetida N vezes
-(sem isso o codigo sai com instrucoes a menos e os desvios que passam por ali caem no lugar errado)."""
+"""Extracts the machine code (hex of the ';' lines) from the disasm section of RADV_DEBUG=shaders.
+The disassembler shortens repeated identical instructions: "(then repeated N times)" - the previous instruction is repeated N times
+(without this the code comes out with instructions missing and the jumps across that spot land in the wrong place)."""
 import sys, re, struct
 lines = open(sys.argv[1]).read().split("disasm:", 1)[1].splitlines()
 out = bytearray(); last = b""

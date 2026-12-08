@@ -1,19 +1,19 @@
 #version 450
-// LPZ Framegen - contador de FPS (0019), desenhado no buffer de tela (4K, RGBA8 ou 10 bits no HDR, tiled).
-//   em destaque: o FPS na tela (com a frame gen), grande e branco, com "FPS" na cor do menu
-//   discreto:    "GAME 30", o FPS do proprio jogo, pequeno e cinza
-// Mesmas cores do menu (menu_draw.h): painel 0.047/0.059/0.094, azul 0.282/0.627/1.0, cinza 0.541/0.580/0.651.
-// Letras desenhadas por tracos (distancia ate segmentos e arcos), com borda suave: nao precisa de textura de fonte.
-// Mesma interface do contador antigo (1 imagem, 3 push), entao serve nos pacotes ja gerados.
+// FPS counter (0019), drawn in the display buffer (4K, RGBA8 or 10 bits in HDR, tiled).
+//   highlighted: the FPS on screen (with frame gen), large and white, with "FPS" in the menu colour
+//   discreet:    "GAME 30", the game's own FPS, small and grey
+// Same colours as the menu (menu_draw.h): panel 0.047/0.059/0.094, blue 0.282/0.627/1.0, grey 0.541/0.580/0.651.
+// Letters drawn from strokes (distance to segments and arcs), with a soft edge: no font texture needed.
+// Same interface as the old counter (1 image, 3 push), so it works with packs already built.
 layout(local_size_x = 8, local_size_y = 8) in;
 layout(binding = 0, rgba8) uniform image2D target;
 layout(push_constant) uniform Params {
-	uint real10;   // FPS do jogo x10
-	uint tela10;   // FPS na tela x10 (jogo + gerados)
-	uint on;       // bit 0: desenha; bit 1: HDR (PQ): cores mais baixas, como o menu
+	uint real10;   // the game's FPS x10
+	uint tela10;   // FPS on screen x10 (game + generated)
+	uint on;       // bit 0: draw; bit 1: HDR (PQ): lower colours, like the menu
 } pc;
 
-// (1440p) -DOVS=0.6667: o mesmo contador em 2/3 (as medidas abaixo sao em pixels 4K)
+// (1440p) -DOVS=0.6667: the same counter at 2/3 (the sizes below are in 4K pixels)
 #ifdef OVS
 #define SC(x) ((x) * OVS)
 #define US(x) ((x) / OVS)
@@ -21,10 +21,10 @@ layout(push_constant) uniform Params {
 #define SC(x) (x)
 #define US(x) (x)
 #endif
-const ivec2 ORG = ivec2(48, 48);       // canto do painel (dentro da caixa antiga de 273 x 112)
+const ivec2 ORG = ivec2(48, 48);       // panel corner (inside the old 273 x 112 box)
 const vec2 PANEL = vec2(236.0, 108.0);
 const float RAD = 18.0;
-const float BIG = 52.0, SMALL = 22.0;  // altura das letras
+const float BIG = 52.0, SMALL = 22.0;  // letter height
 const float BIG_Y = 12.0, SMALL_Y = 76.0, TX = 24.0;
 
 const vec3 C_PANEL = vec3(0.047, 0.059, 0.094);
@@ -34,7 +34,7 @@ const vec3 C_DIM = vec3(0.541, 0.580, 0.651);
 
 float sdBox(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
 float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
-// arco de circulo: centro c, raio r, de a0 ate a1 (radianos, sentido anti-horario com y para baixo = horario na tela)
+// circle arc: centre c, radius r, from a0 to a1 (radians, counter-clockwise with y down = clockwise on screen)
 float arc(vec2 p, vec2 c, float r, float a0, float a1) {
 	vec2 d = p - c; float a = atan(d.y, d.x);
 	float m = mod(a - a0, 6.2831853), span = mod(a1 - a0, 6.2831853);
@@ -42,7 +42,7 @@ float arc(vec2 p, vec2 c, float r, float a0, float a1) {
 	return min(length(p - (c + r * vec2(cos(a0), sin(a0)))), length(p - (c + r * vec2(cos(a1), sin(a1)))));
 }
 const float PI = 3.1415927;
-// glifo em caixa 0.6 x 1.0 (y para baixo); devolve a distancia ate o traco
+// glyph in a 0.6 x 1.0 box (y down); returns the distance to the stroke
 float glyph(int ch, vec2 p) {
 	float d = 1e3;
 	switch (ch) {
@@ -52,10 +52,10 @@ float glyph(int ch, vec2 p) {
 	case 3: d = min(arc(p, vec2(0.3, 0.26), 0.26, PI * 1.05, PI * 0.5), arc(p, vec2(0.3, 0.75), 0.25, PI * 1.5, PI * 0.95)); break;
 	case 4: d = min(min(seg(p, vec2(0.46, 0.0), vec2(0.46, 1.0)), seg(p, vec2(0.46, 0.0), vec2(0.0, 0.7))), seg(p, vec2(0.0, 0.7), vec2(0.6, 0.7))); break;
 	case 5: d = min(min(seg(p, vec2(0.56, 0.0), vec2(0.06, 0.0)), seg(p, vec2(0.06, 0.0), vec2(0.03, 0.45))), arc(p, vec2(0.3, 0.68), 0.3, PI * 1.2, PI * 0.85)); break;
-	case 6: d = min(abs(length(p - vec2(0.3, 0.7)) - 0.3), arc(p, vec2(0.7, 0.7), 0.7, PI, PI * 1.4)); break;   // (0032) haste curva, saindo da bolinha
+	case 6: d = min(abs(length(p - vec2(0.3, 0.7)) - 0.3), arc(p, vec2(0.7, 0.7), 0.7, PI, PI * 1.4)); break;   // (0032) curved stem, coming out of the loop
 	case 7: d = min(seg(p, vec2(0.0, 0.0), vec2(0.6, 0.0)), seg(p, vec2(0.6, 0.0), vec2(0.18, 1.0))); break;
 	case 8: d = min(abs(length(p - vec2(0.3, 0.24)) - 0.23), abs(length(p - vec2(0.3, 0.73)) - 0.27)); break;
-	case 9: d = min(abs(length(p - vec2(0.3, 0.3)) - 0.3), arc(p, vec2(-0.1, 0.3), 0.7, 0.0, PI * 0.4)); break;   // (0032) idem, de cabeca para baixo
+	case 9: d = min(abs(length(p - vec2(0.3, 0.3)) - 0.3), arc(p, vec2(-0.1, 0.3), 0.7, 0.0, PI * 0.4)); break;   // (0032) the same, upside down
 	case 10: d = min(min(seg(p, vec2(0.04, 0.0), vec2(0.04, 1.0)), seg(p, vec2(0.04, 0.0), vec2(0.56, 0.0))), seg(p, vec2(0.04, 0.48), vec2(0.46, 0.48))); break;   // F
 	case 11: d = min(min(seg(p, vec2(0.04, 0.0), vec2(0.04, 1.0)), seg(p, vec2(0.04, 0.0), vec2(0.3, 0.0))), min(seg(p, vec2(0.04, 0.54), vec2(0.3, 0.54)), arc(p, vec2(0.3, 0.27), 0.27, PI * 1.5, PI * 0.5))); break;   // P
 	case 12: d = min(min(arc(p, vec2(0.3, 0.26), 0.26, PI * 0.83, PI * 1.83), seg(p, vec2(0.075, 0.39), vec2(0.525, 0.61))), arc(p, vec2(0.3, 0.74), 0.26, PI * 1.83, PI * 0.83)); break;   // S
@@ -86,28 +86,28 @@ void main() {
 #endif
 	vec3 bg = imageLoad(target, p).rgb;
 	float hdr = (pc.on & 2u) != 0u ? 0.58 : 1.0;
-	vec3 c = mix(bg, C_PANEL * hdr, pa);   // (0022) painel OPACO: no quadro gerado, o que a frame gen fez com os numeros embaixo (copias deslocadas) nao aparece
-	// faixa azul na esquerda (como o destaque do menu)
+	vec3 c = mix(bg, C_PANEL * hdr, pa);   // (0022) OPAQUE panel: in the generated frame, what frame gen did to the numbers underneath (shifted copies) does not show
+	// blue band on the left (like the menu highlight)
 	float bar = sdBox(q - vec2(11.0, PANEL.y * 0.5), vec2(2.5, PANEL.y * 0.5 - 22.0), 2.5);
 	c = mix(c, C_ACC * hdr, clamp(0.5 - SC(bar), 0.0, 1.0) * pa);
-	// qual texto cai neste pixel: so um glifo por pixel (o shader fica pequeno)
+	// which text falls on this pixel: only one glyph per pixel (keeps the shader small)
 	uint fg = min((pc.tela10 + 5u) / 10u, 999u), gm = min((pc.real10 + 5u) / 10u, 999u);
 	int nd = ndig(fg), ng = ndig(gm);
-	float bw = BIG * 0.78 * float(nd), lx = TX + bw + 8.0, gx = TX + SMALL * (0.8 * 4.0 + 0.45);   // (0023) bw = celulas inteiras
+	float bw = BIG * 0.78 * float(nd), lx = TX + bw + 8.0, gx = TX + SMALL * (0.8 * 4.0 + 0.45);   // (0023) bw = whole cells
 	int ch = -1; float h = SMALL, adv = 0.8; vec2 o = vec2(0.0); vec3 col = C_DIM;
 	if (q.y < BIG_Y + BIG + 6.0) {
-		if (q.x < lx - 3.0) { ch = 0; h = BIG; adv = 0.78; o = vec2(TX, BIG_Y); col = C_WHITE; }             // FPS na tela, grande e branco
-		else { ch = 10; o = vec2(lx, BIG_Y + BIG - SMALL); col = C_ACC; }                                       // "FPS" em azul
+		if (q.x < lx - 3.0) { ch = 0; h = BIG; adv = 0.78; o = vec2(TX, BIG_Y); col = C_WHITE; }             // FPS on screen, large and white
+		else { ch = 10; o = vec2(lx, BIG_Y + BIG - SMALL); col = C_ACC; }                                       // "FPS" in blue
 	} else {
-		if (q.x < gx - 3.0) { ch = 13; o = vec2(TX, SMALL_Y); }                                                // "GAME", cinza
-		else { ch = 0; adv = 0.78; o = vec2(gx, SMALL_Y); }                                                    // FPS do jogo, cinza
+		if (q.x < gx - 3.0) { ch = 13; o = vec2(TX, SMALL_Y); }                                                // "GAME", grey
+		else { ch = 0; adv = 0.78; o = vec2(gx, SMALL_Y); }                                                    // the game's FPS, grey
 	}
 	vec2 l = (q - o) / h; int i = int(floor(l.x / adv));
 	if (ch == 0) { int n = h == BIG ? nd : ng; uint v = h == BIG ? fg : gm; ch = (i >= 0 && i < n) ? dig(v, n, i) : -1; }
 	else if (ch == 10) ch = (i >= 0 && i < 3) ? 10 + i : -1;          // F P S
 	else ch = i == 0 ? 13 : i == 1 ? 14 : i == 2 ? 15 : i == 3 ? 16 : -1;   // G A M E
 	if (ch >= 0 && l.y > -0.2 && l.y < 1.2) {
-		float d = glyph(ch, vec2(l.x - float(i) * adv - (adv - 0.6) * 0.5, l.y)) * h;   // (0023) glifo no meio da celula: o traco nao passa da borda (era cortado reto = "quadrado")
+		float d = glyph(ch, vec2(l.x - float(i) * adv - (adv - 0.6) * 0.5, l.y)) * h;   // (0023) glyph in the middle of the cell: the stroke does not cross the edge (it was cut straight = "square")
 		c = mix(c, col * hdr, clamp(SC(h * (h == BIG ? 0.077 : 0.088) - d) + 0.5, 0.0, 1.0));
 	}
 	imageStore(target, p, vec4(c, 1.0));

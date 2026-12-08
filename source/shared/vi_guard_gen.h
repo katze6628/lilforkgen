@@ -1,5 +1,5 @@
 /* GENERADO por tools/gen_vi_guard.py desde ref/VI-Patch - no editar */
-/* (0038) trazido do Kuri - LPZ (github.com/kuribox/LPZ-kuri, GPL-3.0-or-later), sem mudanca */
+/* (0038) taken from Kuri - LPZ (github.com/kuribox/LPZ-kuri, GPL-3.0-or-later), unchanged */
 #pragma once
 struct vi_grp { const char *name; unsigned char def, hard; };
 static const struct vi_grp VI_GRPS[] = {

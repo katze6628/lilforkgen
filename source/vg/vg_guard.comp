@@ -1,33 +1,33 @@
 #version 450
 #extension GL_GOOGLE_include_directive : require
 #include "common.glsl"
-// GUARD (filtro como o dos apps de PC): o Lossless ja gerou o quadro no 3o buffer. Cada pixel dele e CONFERIDO:
-// a cor tem que existir na vizinhanca do lugar onde o movimento do jogo diz que ele estava no quadro atual ou no
-// anterior (teste de caixa min/max, como o antialiasing temporal). So o pixel que nao existe em nenhum dos dois
-// (fantasma inventado) e trocado pela versao segura (atual deslocado pelo vetor). O resto fica 100% Lossless.
-// monta o quadro gerado em 4K: busca no atual e no anterior pelo vetor do meio do caminho, com as checagens
-// (o atual confere? o anterior tem algo mais perto na frente?) e o HUD/legenda parado no lugar.
+// GUARD (a filter like the PC apps'): Lossless already generated the frame in the 3rd buffer. Each of its pixels is CHECKED:
+// the colour must exist near the place where the game's motion says it was in the current or the
+// previous frame (min/max box test, like temporal antialiasing). Only a pixel that exists in neither
+// (an invented ghost) is replaced by the safe version (current frame moved by the vector). The rest stays 100% Lossless.
+// builds the generated frame in 4K: looks in the current and previous frames along the half-way vector, with the checks
+// (does the current one match? does the previous one have something nearer in front?) and the still HUD/subtitles in place.
 layout(binding = 0) uniform sampler samp;
-layout(binding = 1) uniform texture2D prevt;   // quadro anterior (4K, do jogo)
-layout(binding = 2) uniform texture2D curt;    // quadro atual
-layout(binding = 3) uniform texture2D mvt;     // vetores do jogo
-layout(binding = 4) uniform texture2D dpt;     // profundidade do jogo (atual)
-layout(binding = 5) uniform texture2D pdt;     // profundidade do quadro anterior (nossa copia)
-layout(binding = 6) uniform texture2D uit;     // camada do HUD do jogo (4K, fundo preto)
-layout(std430, binding = 7) readonly buffer MSK { uint m[]; } msk;   // mascara em blocos de 8x8 (vg_maskc), a partir de 800000
+layout(binding = 1) uniform texture2D prevt;   // previous frame (4K, from the game)
+layout(binding = 2) uniform texture2D curt;    // current frame
+layout(binding = 3) uniform texture2D mvt;     // game vectors
+layout(binding = 4) uniform texture2D dpt;     // game depth (current)
+layout(binding = 5) uniform texture2D pdt;     // depth of the previous frame (our copy)
+layout(binding = 6) uniform texture2D uit;     // the game's HUD layer (4K, black background)
+layout(std430, binding = 7) readonly buffer MSK { uint m[]; } msk;   // mask in 8x8 blocks (vg_maskc), from 800000
 layout(std430, binding = 8) readonly buffer EXTB { uint e[]; } ext;
-layout(std430, binding = 10) readonly buffer UI { uint w[]; } ui;   // chaves do menu (palavra 12): 1 legenda, 2 faixa preta na borda, 4 textos que passam, 16 zona do carro sem conferencia, 32 sem conferencia geral (Performance)
-layout(binding = 9, rgba8) uniform image2D outi;                // 3o buffer: entra o do Lossless, sai o final   // 3o buffer de tela
+layout(std430, binding = 10) readonly buffer UI { uint w[]; } ui;   // menu switches (word 12): 1 subtitles, 2 black band at the edge, 4 passing texts, 16 car zone without check, 32 no general check (Performance)
+layout(binding = 9, rgba8) uniform image2D outi;                // 3rd buffer: Lossless's frame comes in, the final one goes out (3rd display buffer)
 const vec2 OS = vec2(float(OUT_W), float(OUT_H));
-// (1440p nativo, do thegl0w) a camada do HUD do jogo continua 3840x2160 com a tela em 2560x1440: HUDI leva o pixel da saida
-// para o pixel dela. Em 4K e o proprio pixel (mesmo SPIR-V de antes)
+// (native 1440p, from thegl0w) the game's HUD layer stays 3840x2160 with the screen at 2560x1440: HUDI maps the output pixel
+// to its pixel. In 4K it is the pixel itself (same SPIR-V as before)
 #if OUT_W == 3840
 #define HUDI(o) (o)
 #else
 #define HUDI(o) clamp(ivec2(round((vec2(o) + 0.5) * vec2(textureSize(uit, 0)) / OS - 0.5)), ivec2(0), textureSize(uit, 0) - 1)
 #endif
 vec3 samp4k(texture2D t, vec2 o) { return textureLod(sampler2D(t, samp), (o + 0.5) / OS, 0.0).rgb; }
-// vetor "dilatado" (como no TAA): o do pixel mais PERTO da camera na vizinhanca 3x3 (cabelo pontilhado anda junto)
+// "dilated" vector (like TAA): the one of the pixel NEAREST the camera in the 3x3 neighbourhood (dotted hair moves together)
 void dil(ivec2 p, int RW, int RH, out vec2 m, out float d) {
 	d = -1.0; m = vec2(0.0);
 	for (int j = 0; j < 9; j++) {
@@ -37,9 +37,9 @@ void dil(ivec2 p, int RW, int RH, out vec2 m, out float d) {
 	}
 }
 float maxc(vec3 v) { return max(v.r, max(v.g, v.b)); }
-// diferenca RELATIVA ao brilho do lugar (limite fixo falhava no escuro e com a exposicao mudando)
+// difference RELATIVE to the brightness of the spot (a fixed limit failed in the dark and with changing exposure)
 float rdif(vec3 x, vec3 y, vec3 a, vec3 b) { return maxc(abs(x - y)) / max(0.06, max(maxc(a), maxc(b))); }
-// quanto de HUD ha neste ponto (alfa ou cor da camada do HUD; o fundo dela e preto/transparente)
+// how much HUD there is at this point (alpha or colour of the HUD layer; its background is black/transparent)
 #if OUT_W == 3840
 float hudat(vec2 o) { vec4 u = texelFetch(uit, clamp(ivec2(round(o)), ivec2(0), ivec2(3839, 2159)), 0); return max(u.a, maxc(u.rgb)); }
 #else
@@ -49,18 +49,18 @@ void main() {
 	ivec2 o = ivec2(gl_GlobalInvocationID.xy);
 	if (o.x >= OUT_W || o.y >= OUT_H) return;
 	int RW = max(int(ext.e[0]), 1), RH = max(int(ext.e[1]), 1);
-	vec2 s = vec2(RW, RH) / OS;                                  // saida -> area desenhada
+	vec2 s = vec2(RW, RH) / OS;                                  // output -> drawn area
 	float k = float(RW) / float(pc.EW);
 	vec2 r = (vec2(o) + 0.5) * s - 0.5;
 	ivec2 ri = clamp(ivec2(round(r)), ivec2(0), ivec2(RW - 1, RH - 1));
-	// SAIDA RAPIDA (custo): HUD -> pixel do atual; cena parada ou longe de mudanca brusca de movimento -> fica o do
-	// Lossless sem conferir (e onde ele quase nunca erra). So perto da personagem/objetos que se movem diferente segue.
-	// (0021) HUD: so o PARADO (igual no atual e no anterior: legenda, textos fixos) vem do atual; o que mudou (mapa que
-	// rola, icones de missao que andam com a camera) fica com o gerado, a 60 FPS
+	// FAST EXIT (cost): HUD -> pixel of the current frame; still scene or far from a sharp change in motion -> Lossless's pixel
+	// stays unchecked (where it almost never errs). Only near the character/objects that move differently does it go on.
+	// (0021) HUD: only the STILL part (the same in current and previous: subtitles, fixed texts) comes from the current frame; what changed (a
+	// scrolling map, mission icons that move with the camera) stays generated, at 60 FPS
 	if (hudat(vec2(o)) > 0.02) {
 		vec3 hc = texelFetch(curt, o, 0).rgb;
-		// (0024) decide pela REGIAO: so fica o atual se o HUD opaco em volta (8 pontos a 96 px) tambem esta parado. Mapa grande
-		// rolando / minimapa girando: a regiao inteira fica com o gerado (decidir pixel a pixel picotava as estradas do mapa)
+		// (0024) decides by REGION: the current frame is kept only if the opaque HUD around it (8 points at 96 px) is still too. A big map
+		// scrolling / minimap turning: the whole region stays generated (deciding pixel by pixel chopped up the map's roads)
 		bool still = maxc(abs(hc - texelFetch(prevt, o, 0).rgb)) < 0.03;
 		for (int j = 0; j < 8 && still; j++) {
 			ivec2 q = clamp(o + ivec2(round(vec2(cos(float(j) * 0.7853982), sin(float(j) * 0.7853982)) * OSF(96.0))), ivec2(0), ivec2(OUT_W - 1, OUT_H - 1));
@@ -71,19 +71,19 @@ void main() {
 	}
 	if (ext.e[2] < uint(RW * RH) / 4000u) return;
 	uint F = ui.w[12];
-	if ((F & 0x80000000u) != 0u) return;   // HDR (experimental): sem a camada do HUD certa o Guard nao pode agir; fica o gerador
-	bool NOV = (F & 0x40000000u) != 0u;   // SEM VETORES (HDR, 30/11): em HDR a textura de vetores do jogo nao serve; so o que usa profundidade e a camada do HUD
+	if ((F & 0x80000000u) != 0u) return;   // HDR (experimental): without the right HUD layer Guard cannot act; the generator's frame stays
+	bool NOV = (F & 0x40000000u) != 0u;   // NO VECTORS (HDR, 30/11): in HDR the game's vector texture is unusable; only what uses depth and the HUD layer
 	bool LEG = (F & 1u) != 0u, BORDA = (F & 2u) != 0u && !NOV, UNIF = (F & 4u) != 0u && !NOV, ZONA = (F & 16u) != 0u;
-	bool LEVE = NOV || (F & 32u) != 0u;   // PERFORMANCE: so personagem, legenda e luz em volta do HUD; a conferencia geral nao roda
-	{   // HUD: o translucido (fundo do mapa) fica com o gerador; o OPACO (letra da legenda, icones) e o quadro atual (parado, exato)
+	bool LEVE = NOV || (F & 32u) != 0u;   // PERFORMANCE: only character, subtitles and the light around the HUD; the general check does not run
+	{   // HUD: the translucent part (map background) stays with the generator; the OPAQUE part (subtitle letters, icons) is the current frame (still, exact)
 		vec4 hu = texelFetch(uit, HUDI(o), 0);
 		if (max(hu.a, maxc(hu.rgb)) > 0.02) {
 			if (LEG && hu.a >= 0.9) imageStore(outi, o, vec4(texelFetch(curt, o, 0).rgb, 1.0));
 			return;
 		}
 	}
-	// FAIXA PRETA NA BORDA (v1.2): o gerador puxa de fora da tela e poe preto perto da borda quando a imagem anda. Gerado
-	// bem mais escuro que os dois reais no mesmo lugar, a ate 240 px da borda: o atual deslocado pelo vetor (ou no lugar).
+	// BLACK BAND AT THE EDGE (v1.2): the generator pulls from outside the screen and puts black near the edge when the image moves. Generated
+	// much darker than both real frames at the same spot, up to 240 px from the edge: the current frame moved by the vector (or in place).
 	if (BORDA) {
 		float db = float(min(min(o.x, OUT_W - 1 - o.x), min(o.y, OUT_H - 1 - o.y)));
 		if (db < OSF(240.0)) {
@@ -98,12 +98,12 @@ void main() {
 			}
 		}
 	}
-	uint mk = msk.m[MB2 + min(ri.y >> 3, MTH - 1) * MTW + min(ri.x >> 3, MTW - 1)];   // 1 personagem, 2 perto de HUD, 4 perto de borda, 8 HUD a ate 4 blocos
-	// FANTASMA DO HUD (legenda/icones, v1.2): o HUD esta pintado nos quadros do jogo e o gerador o arrasta com a cena
-	// (copias da legenda acima/abaixo quando o chao se move). Se a origem deste pixel (pelo vetor do jogo) cai em cima do
-	// HUD no atual ou no anterior, o que veio dali e HUD arrastado: usa o fundo do outro quadro.
-	// LEGENDA SEM VETORES (HDR): perto do HUD, o pixel do gerador que NAO existe entre o atual e o anterior no mesmo lugar
-	// (bem mais claro ou bem mais escuro que os dois) e copia da letra arrastada: fica o quadro atual.
+	uint mk = msk.m[MB2 + min(ri.y >> 3, MTH - 1) * MTW + min(ri.x >> 3, MTW - 1)];   // 1 character, 2 near the HUD, 4 near an edge, 8 HUD within 4 blocks
+	// HUD GHOST (subtitles/icons, v1.2): the HUD is painted into the game's frames and the generator drags it with the scene
+	// (copies of the subtitles above/below when the ground moves). If the origin of this pixel (by the game's vector) lands on the
+	// HUD in the current or previous frame, what came from there is dragged HUD: use the background of the other frame.
+	// SUBTITLES WITHOUT VECTORS (HDR): near the HUD, a generator pixel that does NOT exist between current and previous at the same spot
+	// (much brighter or much darker than both) is a copy of a dragged letter: the current frame is kept.
 	if (NOV && LEG && (mk & 8u) != 0u) {
 		vec3 g0 = imageLoad(outi, o).rgb, c0n = texelFetch(curt, o, 0).rgb, p0n = texelFetch(prevt, o, 0).rgb;
 		vec3 lo = min(c0n, p0n) - 0.10, hi = max(c0n, p0n) + 0.10;
@@ -112,7 +112,7 @@ void main() {
 	if (!NOV && LEG && (mk & 8u) != 0u) {
 		vec2 mg = texelFetch(mvt, ri, 0).xy * k;
 		if (dot(mg, mg) > 0.25) {
-			vec2 gco = (r - mg * (1.0 - T) + 0.5) / s - 0.5, gpo = (r + mg * T + 0.5) / s - 0.5;   // em pixels 4K
+			vec2 gco = (r - mg * (1.0 - T) + 0.5) / s - 0.5, gpo = (r + mg * T + 0.5) / s - 0.5;   // in 4K pixels
 			float hc = hudat(gco), hp = hudat(gpo);
 			for (int j = 0; j < 4; j++) {
 				vec2 d = vec2(j == 0 ? 2.0 : j == 1 ? -2.0 : 0.0, j == 2 ? 2.0 : j == 3 ? -2.0 : 0.0);
@@ -121,7 +121,7 @@ void main() {
 			if (hc > 0.02 || hp > 0.02) {
 				vec3 c0h = texelFetch(curt, o, 0).rgb, p0h = texelFetch(prevt, o, 0).rgb;
 				if (rdif(imageLoad(outi, o).rgb, c0h, c0h, p0h) > 0.15) {
-					// parado na tela (sombra do seu carro, o proprio carro): o atual no mesmo lugar; senao, busca pelo movimento
+					// still on screen (your car's shadow, the car itself): the current frame at the same spot; otherwise, search along the motion
 					if (maxc(abs(c0h - p0h)) < 0.06) { imageStore(outi, o, vec4(c0h, 1.0)); return; }
 					vec3 bg = hc <= 0.02 ? samp4k(curt, gco) : hp <= 0.02 ? samp4k(prevt, gpo) : c0h;
 					imageStore(outi, o, vec4(bg, 1.0)); return;
@@ -131,16 +131,16 @@ void main() {
 	}
 	if ((mk & 7u) == 0u && !UNIF) return;
 	if (LEVE && (mk & 3u) == 0u) return;
-	// PERSONAGEM, SO A SILHUETA (unica mudanca sobre o Guard publicado, 30/11). O Guard publicado DECIDE pixel a pixel
-	// comparando cores; na cabeca/cabelo a decisao fica no limite e muda de um quadro para o outro (flicker). Aqui o pixel
-	// DELA e calculado: o vetor do ponto mais perto da vizinhanca leva ate o quadro atual; se la esta tao perto quanto ela,
-	// EM PE (no chao cada linha da tela para baixo fica mais perto da camera; num corpo nao) e com o MESMO vetor, o pixel
-	// sai do quadro real. Peso = cobertura (gradual: borda suave, cabelo de profundidade pontilhada).
-	// NADA de fundo aqui: sombra, chao e o rastro em volta ficam com o Guard publicado (que protege o que acompanha a
-	// camera - carro, sombra dele - e pega o rastro do que passa). Trocar o fundo pelo vetor aqui quebrava as sombras.
-	// Escala dos vetores neste bloco: a medida em gravacao (vetor em pixels de uma largura de 1920).
+	// CHARACTER, ONLY THE SILHOUETTE (the only change over the published Guard, 30/11). The published Guard DECIDES pixel by pixel
+	// by comparing colours; on the head/hair the decision sits on the edge and changes from one frame to the next (flicker). Here HER
+	// pixel is computed: the vector of the nearest point in the neighbourhood leads to the current frame; if it is as near there as she is,
+	// UPRIGHT (on the ground each screen row down is nearer the camera; on a body it is not) and with the SAME vector, the pixel
+	// comes from the real frame. Weight = coverage (gradual: soft edge, hair with dotted depth).
+	// NO background here: shadow, ground and the trail around stay with the published Guard (which protects what follows the
+	// camera - car, its shadow - and catches the trail of what passes). Replacing the background by the vector here broke the shadows.
+	// Vector scale in this block: the one measured in recordings (vector in pixels of a 1920 width).
 	if ((mk & 1u) != 0u) {
-		float dref = uintBitsToFloat(msk.m[MREF]);   // profundidade de referencia (calculada uma vez no passe da mascara)
+		float dref = uintBitsToFloat(msk.m[MREF]);   // reference depth (computed once in the mask pass)
 		if (dref > 0.0) {
 			float kc = k * float(pc.EW) / 1920.0, lim = dref * 0.6;
 			ivec2 lm = ivec2(RW - 1, RH - 1); int dy = max(RH * 3 / 100, 8);
@@ -150,19 +150,19 @@ void main() {
 				float dq = texelFetch(dpt, q, 0).x;
 				if (dq > bd) { bd = dq; bm = texelFetch(mvt, q, 0).xy * kc; bq = q; }
 			}
-			if (NOV) bm = vec2(0.0);   // sem vetores: ela vem do quadro atual NO MESMO LUGAR (a camera a acompanha; fica estavel, sem piscar)
-			// perto e em pe (o ponto 3% da tela abaixo nao esta bem mais perto)
+			if (NOV) bm = vec2(0.0);   // no vectors: she comes from the current frame AT THE SAME SPOT (the camera follows her; stable, no blinking)
+			// near and upright (the point 3% of the screen below is not much nearer)
 			if (bd >= lim && texelFetch(dpt, clamp(bq + ivec2(0, dy), ivec2(0), lm), 0).x <= bd * 1.07) {
 				vec2 src = r - bm * (1.0 - T);
 				ivec2 si = ivec2(round(src));
 				float tolm = 1.5 + 0.15 * length(bm);
 				int n = 0;
-				for (int j = 0; j < 9; j++) {   // cobertura 3x3 colada na origem (sem anel de fundo em volta dela)
+				for (int j = 0; j < 9; j++) {   // 3x3 coverage stuck to the origin (no ring of background around her)
 					ivec2 q = clamp(si + ivec2(j % 3 - 1, j / 3 - 1), ivec2(0), lm);
 					if (texelFetch(dpt, q, 0).x >= lim && (NOV || length(texelFetch(mvt, q, 0).xy * kc - bm) <= tolm)) n++;
 				}
 				float a = smoothstep(3.0, 6.0, float(n));
-				if (a > 0.0) {   // tem que ter fundo bem mais longe por perto (chao visto de cima nao tem: nao e "ela")
+				if (a > 0.0) {   // there must be background much further away nearby (ground seen from above has none: it is not "her")
 					bool fundo = false; float e = float(RW) / 2304.0;
 					for (int j = 0; j < 16 && !fundo; j++) {
 						float an = float(j & 7) * 0.7854 + float(j >> 3) * 0.39;
@@ -174,12 +174,12 @@ void main() {
 				vec2 so = (src + 0.5) / s - 0.5;
 				if (a > 0.0 && all(greaterThanEqual(so, vec2(1.0))) && all(lessThan(so, OS - 2.0)) && hudat(so) <= 0.02) {
 					imageStore(outi, o, vec4(mix(imageLoad(outi, o).rgb, samp4k(curt, so), a), 1.0));
-					if (a > 0.999) return;   // miolo dela: pronto. Borda (peso parcial): o Guard publicado ainda confere o resto
+					if (a > 0.999) return;   // her core: done. Edge (partial weight): the published Guard still checks the rest
 				}
 			}
 		}
 	}
-	if ((mk & 2u) != 0u) {   // LUZ EM VOLTA DO HUD (30/11)
+	if ((mk & 2u) != 0u) {   // LIGHT AROUND THE HUD (30/11)
 		bool ph = false;
 		for (int j = 0; j < 8 && !ph; j++) {
 			float an = float(j) * 0.7854;
@@ -198,44 +198,44 @@ void main() {
 			}
 		}
 	}
-	// ZONA DO CARRO (30/11, pedido do usuario): no centro-baixo da tela (onde ficam o carro que voce dirige, a sombra e o
-	// chao embaixo dele) a conferencia geral do Guard deixava uma linha dividida embaixo do carro; o gerador sozinho
-	// acerta ali. Nessa zona fica so a personagem (bloco acima); o resto e do gerador.
-	// (v1.2.1) Performance: a conferencia geral roda SO nos blocos da personagem (limpa a borda da cabeca/cabelo ao girar a
-	// camera, como no Balanced); no resto da tela fica o gerador. Sem vetores (HDR) continua sem.
+	// CAR ZONE (30/11, user request): in the lower middle of the screen (where the car you drive, its shadow and the
+	// ground under it are) Guard's general check left a split line under the car; the generator alone
+	// gets it right there. In this zone only the character stays (block above); the rest is the generator's.
+	// (v1.2.1) Performance: the general check runs ONLY in the character blocks (cleans the edge of the head/hair when turning the
+	// camera, like in Balanced); on the rest of the screen the generator's frame stays. Without vectors (HDR) it still does not.
 	if (LEVE && (NOV || (mk & 1u) == 0u)) return;
 	if (ZONA && o.x > OSI(960) && o.x < OSI(2880) && o.y > OSI(1188)) return;
-	if ((mk & 4u) == 0u && !UNIF) return;   // longe de bordas (mascara): o pixel do gerador fica como esta
+	if ((mk & 4u) == 0u && !UNIF) return;   // far from edges (mask): the generator's pixel stays as it is
 	{
 		vec2 m0 = texelFetch(mvt, ri, 0).xy * k; float d00 = texelFetch(dpt, ri, 0).x;
 		float rr0 = clamp(length(m0) * 1.0 + 6.0, 6.0, 160.0);
 		bool near = false;
-		// 3 aneis: o do proprio movimento, um perto (12) e um longe (56 px da area desenhada): pega o fantasma que o
-		// Lossless deixa atras de algo RAPIDO (carro) mesmo quando o fundo ali esta quase parado
+		// 3 rings: the one of its own motion, a near one (12) and a far one (56 px of the drawn area): catches the ghost
+		// Lossless leaves behind something FAST (a car) even when the background there is almost still
 		for (int j = 0; j < 12 && (mk & 4u) != 0u; j++) {
 			float an = float(j & 3) * 1.5708 + 0.785 + float(j >> 2) * 0.39;
 			float rj = j < 4 ? rr0 : j < 8 ? 12.0 : 56.0;
 			ivec2 q = clamp(ivec2(round(r + vec2(cos(an), sin(an)) * rj)), ivec2(0), ivec2(RW - 1, RH - 1));
 			vec2 mq = texelFetch(mvt, q, 0).xy * k; float dq = texelFetch(dpt, q, 0).x;
 			float rel = length(mq - m0);
-			// algo perto se move diferente o bastante para o fantasma dele chegar ate aqui
+			// something nearby moves differently enough for its ghost to reach here
 			if ((rel > 2.0 + 0.2 * length(m0) && (j < 8 || rel * 0.8 + 6.0 > rj)) || dq > d00 * 1.6 + 1e-6 || d00 > dq * 1.6 + 1e-6) near = true;
 		}
 		if (!near && UNIF) {
-			// TEXTOS QUE PASSAM / duplicados (v1.2, "uniforme"): longe de bordas o movimento e o mesmo da vizinhanca. O quadro
-			// atual e o anterior, deslocados pelo vetor do jogo, devem bater; se batem e o gerador fez algo diferente (texto
-			// duplicado, placa/reflexo manchado), fica o deslocado. Protecoes: o que esta PARADO NA TELA e o gerador acertou
-			// (carro, sombra dele) nao entra; busca que cai em cima do HUD usa o outro lado; some aos poucos perto da borda.
+			// PASSING / duplicated TEXTS (v1.2, "uniform"): away from edges the motion is the same as the neighbourhood. The current
+			// and previous frames, moved by the game's vector, should match; if they match and the generator did something else (duplicated
+			// text, smeared sign/reflection), the moved one is kept. Protections: what is STILL ON SCREEN and the generator got right
+			// (car, its shadow) is left out; a search that lands on the HUD uses the other side; fades out near the edge.
 			vec2 ucr = r - m0 * (1.0 - T), upr = r + m0 * T;
 			vec2 uco = (ucr + 0.5) / s - 0.5, upo = (upr + 0.5) / s - 0.5;
 			if (dot(m0, m0) > 1.0 && all(greaterThanEqual(uco, vec2(1.0))) && all(lessThan(uco, OS - 2.0)) && all(greaterThanEqual(upo, vec2(1.0))) && all(lessThan(upo, OS - 2.0))) {
 				vec3 ucs = samp4k(curt, uco), ups = samp4k(prevt, upo), G0 = imageLoad(outi, o).rgb;
-				float agree = rdif(ucs, ups, ucs, ups);                     // o vetor explica a cena?
-				float off = min(maxc(abs(G0 - ucs)), maxc(abs(G0 - ups))); // o gerador saiu do que o vetor diz?
+				float agree = rdif(ucs, ups, ucs, ups);                     // does the vector explain the scene?
+				float off = min(maxc(abs(G0 - ucs)), maxc(abs(G0 - ups))); // did the generator leave what the vector says?
 				float w = smoothstep(0.10, 0.25, off / max(0.06, max(maxc(ucs), maxc(ups)))) * (1.0 - smoothstep(0.08, 0.20, agree));
 				if (w > 0.0) {
 					vec3 c0u = texelFetch(curt, o, 0).rgb, p0u = texelFetch(prevt, o, 0).rgb;
-					if (maxc(abs(c0u - p0u)) < 0.06 && maxc(abs(G0 - c0u)) < 0.06) w = 0.0;      // parado na tela e o gerador acertou
+					if (maxc(abs(c0u - p0u)) < 0.06 && maxc(abs(G0 - c0u)) < 0.06) w = 0.0;      // still on screen and the generator got it right
 					float da = min(min(uco.x, OS.x - uco.x), min(uco.y, OS.y - uco.y)), db = min(min(upo.x, OS.x - upo.x), min(upo.y, OS.y - upo.y));
 					w *= smoothstep(2.0, OSF(40.0), min(da, db));
 					bool hc2 = hudat(uco) > 0.02 || hudat(uco + vec2(2.5, 0.0)) > 0.02 || hudat(uco - vec2(2.5, 0.0)) > 0.02;
@@ -246,9 +246,9 @@ void main() {
 			}
 			return;
 		}
-		if (!near) return;                                      // longe de bordas: o pixel do Lossless fica como esta
+		if (!near) return;                                      // far from edges: Lossless's pixel stays as it is
 	}
-	// de que ponto do quadro atual vem este pixel (sem os passes de projecao): ponto fixo sp = r - v(sp) * (1 - T)
+	// which point of the current frame this pixel comes from (without the projection passes): fixed point sp = r - v(sp) * (1 - T)
 	vec2 mh = vec2(0.0); float dh = 0.0;
 	{
 		ivec2 lmx = ivec2(RW - 1, RH - 1);
@@ -256,7 +256,7 @@ void main() {
 		for (int j = 0; j < 3; j++) { sa = clamp(ivec2(round(r - ma * (1.0 - T))), ivec2(0), lmx); ma = texelFetch(mvt, sa, 0).xy * k; }
 		float da = texelFetch(dpt, sa, 0).x;
 		bool oka = length(r - ma * (1.0 - T) - vec2(sa)) <= 1.5;
-		// candidato do objeto mais perto na vizinhanca (o que passa na frente cobre o fundo)
+		// candidate of the nearest object in the neighbourhood (what passes in front covers the background)
 		float bd2 = -1.0; vec2 mb = vec2(0.0);
 		for (int j = 0; j < 12; j++) {
 			float an = float(j & 3) * 1.5708 + float(j >> 2) * 0.5236; float rj = j < 4 ? 4.0 : j < 8 ? 9.0 : 18.0;
@@ -273,35 +273,35 @@ void main() {
 			if (okb && (db > da || !oka)) { mh = mb; dh = db; }
 		}
 	}
-	vec2 cr = r - mh * (1.0 - T), pr = r + mh * T;               // no atual / no anterior (area desenhada)
-	vec2 co = (cr + 0.5) / s - 0.5, po = (pr + 0.5) / s - 0.5;   // em pixels 4K
+	vec2 cr = r - mh * (1.0 - T), pr = r + mh * T;               // in the current / in the previous frame (drawn area)
+	vec2 co = (cr + 0.5) / s - 0.5, po = (pr + 0.5) / s - 0.5;   // in 4K pixels
 	ivec2 cri = clamp(ivec2(round(cr)), ivec2(0), ivec2(RW - 1, RH - 1)), pri = clamp(ivec2(round(pr)), ivec2(0), ivec2(RW - 1, RH - 1));
 	vec2 mc = texelFetch(mvt, cri, 0).xy * k;
 	bool c_ok = length(mc - mh) < 1.0 + 0.1 * length(mh);
 	bool p_ok = texelFetch(pdt, pri, 0).x <= dh * 1.15 + 1e-5;
-	// busca fora da imagem (o chao escoando pela borda) nao vale
+	// a search outside the image (the ground flowing out over the edge) does not count
 	bool cin = all(greaterThanEqual(co, vec2(1.0))) && all(lessThan(co, OS - 2.0)) && all(greaterThanEqual(cr, vec2(0.0))) && all(lessThan(cr, vec2(RW - 1, RH - 1)));
 	bool pin = all(greaterThanEqual(po, vec2(1.0))) && all(lessThan(po, OS - 2.0)) && all(greaterThanEqual(pr, vec2(0.0))) && all(lessThan(pr, vec2(RW - 1, RH - 1)));
-	c_ok = c_ok && cin && hudat(co) < 0.02;                 // nao buscar pixel em cima do HUD
+	c_ok = c_ok && cin && hudat(co) < 0.02;                 // do not fetch a pixel on top of the HUD
 	p_ok = p_ok && pin && hudat(po) < 0.02;
-	if (!(c_ok || p_ok)) return;                                // nao da para conferir: fica o do gerador (ja esta no buffer)
-	vec3 G = imageLoad(outi, o).rgb;                            // o pixel que o gerador fez
+	if (!(c_ok || p_ok)) return;                                // cannot check: the generator's pixel stays (already in the buffer)
+	vec3 G = imageLoad(outi, o).rgb;                            // the pixel the generator made
 	const float TOL = 0.045;
-	// caixa de cores (min/max) na vizinhanca 3x3 do lugar certo no atual; se o pixel existe ali, esta certo (saida cedo)
+	// colour box (min/max) in the 3x3 neighbourhood of the right spot in the current frame; if the pixel exists there, it is right (early exit)
 	if (c_ok) {
 		vec3 mn = vec3(1.0), mx = vec3(0.0);
 		for (int j = 0; j < 9; j++) { vec3 a = samp4k(curt, co + vec2(float(j % 3 - 1), float(j / 3 - 1)) * 1.5); mn = min(mn, a); mx = max(mx, a); }
 		if (all(greaterThanEqual(G, mn - TOL)) && all(lessThanEqual(G, mx + TOL))) return;
 	}
-	// idem no anterior
+	// the same in the previous frame
 	if (p_ok) {
 		vec3 mn = vec3(1.0), mx = vec3(0.0);
 		for (int j = 0; j < 9; j++) { vec3 a = samp4k(prevt, po + vec2(float(j % 3 - 1), float(j / 3 - 1)) * 1.5); mn = min(mn, a); mx = max(mx, a); }
 		if (all(greaterThanEqual(G, mn - TOL)) && all(lessThanEqual(G, mx + TOL))) return;
 	}
-	// PARADO NA TELA (a "mascara reativa" dos apps de PC): sombra e luz andam com o carro/camera, mas o vetor ali e o do
-	// asfalto. Se o pixel do gerador existe no MESMO lugar da tela no atual E no anterior, e coisa que acompanha a camera
-	// (carro, sombra dele): fica como o gerador fez. (Fantasma de algo que passou nao esta nos dois -> continua pego.)
+	// STILL ON SCREEN (the "reactive mask" of the PC apps): shadow and light move with the car/camera, but the vector there is the
+	// asphalt's. If the generator's pixel exists at the SAME screen spot in the current AND previous frame, it follows the camera
+	// (car, its shadow): it stays as the generator made it. (A ghost of something that passed is not in both -> still caught.)
 	{
 		vec3 mn = vec3(1.0), mx = vec3(0.0);
 		for (int j = 0; j < 9; j++) { vec3 a = samp4k(curt, vec2(o) + vec2(float(j % 3 - 1), float(j / 3 - 1)) * 1.5); mn = min(mn, a); mx = max(mx, a); }
@@ -311,11 +311,11 @@ void main() {
 			if (all(greaterThanEqual(G, mn - TOL)) && all(lessThanEqual(G, mx + TOL))) return;
 		}
 	}
-	// inventado (nao existe em nenhum dos dois): versao segura (atual deslocado pelo vetor; senao o anterior)
+	// invented (exists in neither): safe version (current frame moved by the vector; otherwise the previous one)
 	vec3 cs = samp4k(curt, co), ps = samp4k(prevt, po);
 	vec3 res = c_ok ? cs : ps;
 	{
-		// cabelo pontilhado (profundidade alternando entre vizinhos): mistura suave, o vetor nao tem o balanco do cabelo
+		// dotted hair (depth alternating between neighbours): soft blend, the vector does not have the hair's sway
 		float d0 = texelFetch(dpt, cri, 0).x; int flips = 0;
 		for (int j = 0; j < 4; j++) {
 			ivec2 q = clamp(cri + ivec2(j == 0 ? 1 : j == 1 ? -1 : 0, j == 2 ? 1 : j == 3 ? -1 : 0), ivec2(0), ivec2(RW - 1, RH - 1));
